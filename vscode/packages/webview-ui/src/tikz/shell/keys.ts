@@ -23,11 +23,15 @@ export function isTextField(target: EventTarget | null): boolean {
   if (target.isContentEditable) return true;
   const tag = target.tagName;
   if (tag === 'TEXTAREA' || tag === 'SELECT' || tag.startsWith('VSCODE-')) return true;
-  return tag === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type);
+  return (
+    tag === 'INPUT' &&
+    !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type)
+  );
 }
 
 export function installKeys(store: Store, canvas: CanvasController): () => void {
-  const onCanvas = (target: EventTarget | null) => target === document.body || target === canvas.root;
+  const onCanvas = (target: EventTarget | null) =>
+    target === document.body || target === canvas.root;
 
   const down = (event: KeyboardEvent) => {
     if (event.defaultPrevented || isTextField(event.target)) return;
@@ -52,16 +56,21 @@ export function installKeys(store: Store, canvas: CanvasController): () => void 
       return done();
     }
     if (mod) {
-      if (key === 'z') event.shiftKey ? store.redo() : store.undo();
-      else if (key === 'y') store.redo();
+      if (key === 'z') {
+        if (event.shiftKey) store.redo();
+        else store.undo();
+      } else if (key === 'y') store.redo();
       else if (key === 'a') commands.selectAll(store, canvas);
       else if (key === 'd') commands.duplicate(store);
-      else if (key === 'g') event.shiftKey ? commands.ungroup(store) : commands.group(store);
-      else if (key === '0') canvas.fit();
+      else if (key === 'g') {
+        if (event.shiftKey) commands.ungroup(store);
+        else commands.group(store);
+      } else if (key === '0') canvas.fit();
       else if (key === '1') canvas.zoomTo(100);
       else if (key === '=' || key === '+') canvas.zoomBy(1.25);
       else if (key === '-') canvas.zoomBy(0.8);
-      else if (key === ']') commands.reorder(store, event.shiftKey ? 'bringToFront' : 'bringForward');
+      else if (key === ']')
+        commands.reorder(store, event.shiftKey ? 'bringToFront' : 'bringForward');
       else if (key === '[') commands.reorder(store, event.shiftKey ? 'sendToBack' : 'sendBackward');
       else return; // Copy, cut and paste arrive as clipboard events; everything else is the host's.
       return done();
@@ -81,7 +90,8 @@ export function installKeys(store: Store, canvas: CanvasController): () => void 
     }
     if (key === 'Enter') {
       if (!onCanvas(target)) return;
-      if (!canvas.finishPath() && store.state.selection.length === 1) canvas.editText(store.state.selection[0]);
+      if (!canvas.finishPath() && store.state.selection.length === 1)
+        canvas.editText(store.state.selection[0]);
       return done();
     }
     if (key === '!' || (event.shiftKey && event.code === 'Digit1')) {

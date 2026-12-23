@@ -75,10 +75,15 @@ class FakeHost {
     if (message.type === 'request') {
       setTimeout(
         () =>
-          this.answer(message).then(
+          void this.answer(message).then(
             (result) => this.send({ type: 'response', id: message.id, ok: true, result }),
             (error: Error) =>
-              this.send({ type: 'response', id: message.id, ok: false, error: { message: error.message } }),
+              this.send({
+                type: 'response',
+                id: message.id,
+                ok: false,
+                error: { message: error.message },
+              }),
           ),
         message.method === 'applyChange' ? this.applyDelayMs : 0,
       );
@@ -88,7 +93,9 @@ class FakeHost {
     if (message.name === 'ready') this.onReady?.();
     else if (message.name === 'undo' || message.name === 'redo') {
       const [from, to] =
-        message.name === 'undo' ? [this.undoStack, this.redoStack] : [this.redoStack, this.undoStack];
+        message.name === 'undo'
+          ? [this.undoStack, this.redoStack]
+          : [this.redoStack, this.undoStack];
       const next = from.pop();
       if (next === undefined) return;
       to.push(this.source);
@@ -113,7 +120,9 @@ class FakeHost {
       }
       case 'loadGraphics': {
         const { names } = params as { names: string[] };
-        return Object.fromEntries(names.map((n) => [n, this.images.get(n) ?? { status: 'missing' }]));
+        return Object.fromEntries(
+          names.map((n) => [n, this.images.get(n) ?? { status: 'missing' }]),
+        );
       }
       case 'importImage': {
         const p = params as TikzProtocol['requests']['importImage']['params'];
@@ -138,7 +147,8 @@ class FakeHost {
         return [];
       case 'renderPreview': {
         const { version } = params as { version: number };
-        if (this.previewResult === 'no-tex') return { ok: false, kind: 'no-tex', problems: [], version };
+        if (this.previewResult === 'no-tex')
+          return { ok: false, kind: 'no-tex', problems: [], version };
         if (this.previewResult === 'failed') {
           return {
             ok: false,

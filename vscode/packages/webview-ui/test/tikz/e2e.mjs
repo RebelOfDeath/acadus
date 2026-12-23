@@ -3,6 +3,7 @@
 //
 //   node packages/webview-ui/esbuild.tikz.mjs   (run it in packages/webview-ui)
 //   node packages/webview-ui/test/tikz/e2e.mjs [--shots <dir>] [--only <substring>]
+/* global window, document, DataTransfer, ClipboardEvent, File, DragEvent -- functions passed to the page run in the browser */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -59,7 +60,8 @@ const helpers = {
     await page.waitForTimeout(60);
   },
   source: () => page.evaluate(() => window.fakeHost.source),
-  client: (x, y) => page.evaluate(([px, py]) => window.__tikz.canvas.clientOf({ x: px, y: py }), [x * PT, y * PT]),
+  client: (x, y) =>
+    page.evaluate(([px, py]) => window.__tikz.canvas.clientOf({ x: px, y: py }), [x * PT, y * PT]),
   /** A point of the element with this node name or id: its center, moved by fractions of its size. */
   async on(key, fx = 0, fy = 0) {
     return page.evaluate(
@@ -86,7 +88,11 @@ const helpers = {
   },
   snap: (on) => page.evaluate((on) => window.__tikz.store.setSettings({ snap: on }), on),
   edits: () => page.evaluate(() => window.fakeHost.edits.map((e) => e.label)),
-  state: () => page.evaluate(() => ({ selection: window.__tikz.store.state.selection, message: window.__tikz.store.state.message })),
+  state: () =>
+    page.evaluate(() => ({
+      selection: window.__tikz.store.state.selection,
+      message: window.__tikz.store.state.message,
+    })),
   async shot(name) {
     if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) });
   },
@@ -105,7 +111,8 @@ const changedOnly = (before, after, allowed) => {
   const b = after.split('\n');
   assert.equal(b.length, a.length, `line count changed:\n${after}`);
   a.forEach((line, i) => {
-    if (line !== b[i]) assert.ok(allowed.test(line), `unexpected change of line: ${line} -> ${b[i]}`);
+    if (line !== b[i])
+      assert.ok(allowed.test(line), `unexpected change of line: ${line} -> ${b[i]}`);
   });
 };
 
@@ -154,7 +161,11 @@ const tests = {
     const a = await h.client(0, 1);
     const b = await h.client(0, 0);
     // Stop 4 px short of the height of the encoder.
-    await h.drag(start, { x: start.x + 3, y: start.y + (b.y - a.y) - 4 }, { hold: () => h.shot('snap-guides') });
+    await h.drag(
+      start,
+      { x: start.x + 3, y: start.y + (b.y - a.y) - 4 },
+      { hold: () => h.shot('snap-guides') },
+    );
     await h.settle();
     near(coords(await h.source(), 'dec')[1], 0, 0.001, 'dec y is exactly aligned');
   },
@@ -168,7 +179,10 @@ const tests = {
     await h.drag(corner, { x: corner.x + 60, y: corner.y + 40 });
     await h.settle();
     const source = await h.source();
-    assert.match(source, /\\node\[box, minimum width=[\d.]+(cm|pt|mm), minimum height=[\d.]+(cm|pt|mm)\] \(enc\)/);
+    assert.match(
+      source,
+      /\\node\[box, minimum width=[\d.]+(cm|pt|mm), minimum height=[\d.]+(cm|pt|mm)\] \(enc\)/,
+    );
     assert.deepEqual(await h.edits(), ['Resize']);
   },
 
@@ -193,7 +207,11 @@ const tests = {
     await page.mouse.click(box.x, box.y);
     const center = await h.on('enc');
     const top = await h.on('enc', 0, 0.5);
-    await h.drag({ x: top.x, y: top.y - 22 }, { x: center.x - (center.y - top.y + 22), y: center.y }, { modifiers: ['Shift'] });
+    await h.drag(
+      { x: top.x, y: top.y - 22 },
+      { x: center.x - (center.y - top.y + 22), y: center.y },
+      { modifiers: ['Shift'] },
+    );
     await h.settle();
     assert.match(await h.source(), /\\node\[box, rotate=90\] \(enc\)/);
   },
@@ -217,7 +235,12 @@ const tests = {
   },
 
   async 'connecting reaches a node under the arrows that already end on it'() {
-    await h.open(FIGURE.replace('\\end{tikzpicture}', '  \\draw (-3,0) -- (dec);\n  \\draw (8,1) -- (dec);\n\\end{tikzpicture}'));
+    await h.open(
+      FIGURE.replace(
+        '\\end{tikzpicture}',
+        '  \\draw (-3,0) -- (dec);\n  \\draw (8,1) -- (dec);\n\\end{tikzpicture}',
+      ),
+    );
     await page.keyboard.press('c');
     // Both ends are dropped on top of a line that runs into the node.
     await h.drag(await h.on('enc'), await h.client(5.4, 1));
@@ -226,7 +249,9 @@ const tests = {
   },
 
   async 'an unnamed node is named when an arrow attaches to it'() {
-    await h.open('\\begin{tikzpicture}\n  \\node[draw] at (0,0) {A};\n  \\node[draw] at (3,0) {B};\n\\end{tikzpicture}\n');
+    await h.open(
+      '\\begin{tikzpicture}\n  \\node[draw] at (0,0) {A};\n  \\node[draw] at (3,0) {B};\n\\end{tikzpicture}\n',
+    );
     await page.keyboard.press('c');
     await h.drag(await h.on('path:0'), await h.on('path:1'));
     await h.settle();
@@ -238,7 +263,12 @@ const tests = {
   },
 
   async 'a path endpoint dropped on a node attaches to it'() {
-    await h.open(FIGURE.replace('\\end{tikzpicture}', '  \\draw[->] (0,-1.2) -- (2,-1.2);\n\\end{tikzpicture}'));
+    await h.open(
+      FIGURE.replace(
+        '\\end{tikzpicture}',
+        '  \\draw[->] (0,-1.2) -- (2,-1.2);\n\\end{tikzpicture}',
+      ),
+    );
     const mid = await h.client(1, -1.2);
     await page.mouse.click(mid.x, mid.y);
     await h.drag(await h.client(2, -1.2), await h.on('dec', -0.2, 0));
@@ -256,9 +286,15 @@ const tests = {
       return h.source();
     };
     let s = await draw('r', [7, -1], [9, -2]);
-    assert.match(s, /\\node\[draw, shape=rectangle, minimum width=2cm, minimum height=1cm\] \(box1\) at \(8,-1\.5\) \{\};/);
+    assert.match(
+      s,
+      /\\node\[draw, shape=rectangle, minimum width=2cm, minimum height=1cm\] \(box1\) at \(8,-1\.5\) \{\};/,
+    );
     s = await draw('o', [7, -3], [9, -4]);
-    assert.match(s, /shape=ellipse, minimum width=2cm, minimum height=1cm\] \(ellipse1\) at \(8,-3\.5\)/);
+    assert.match(
+      s,
+      /shape=ellipse, minimum width=2cm, minimum height=1cm\] \(ellipse1\) at \(8,-3\.5\)/,
+    );
     s = await draw('l', [0, -4], [2, -5]);
     assert.match(s, /\\draw \(0,-4\) -- \(2,-5\);/);
     s = await draw('a', [3, -4], [5, -5]);
@@ -283,14 +319,21 @@ const tests = {
     await h.shot('text-editor');
     await page.keyboard.press('Enter');
     await h.settle();
-    assert.match(await h.source(), /\\node \(text1\) at \(2\.5,2\.5\) \{Loss \$\\mathcal\{L\}\$\};/);
+    assert.match(
+      await h.source(),
+      /\\node \(text1\) at \(2\.5,2\.5\) \{Loss \$\\mathcal\{L\}\$\};/,
+    );
   },
 
   async 'draw a path and a freehand stroke'() {
     await h.open(FIGURE);
     await h.snap(false);
     await page.keyboard.press('p');
-    for (const p of [[0, -4], [1, -5], [2, -4]]) {
+    for (const p of [
+      [0, -4],
+      [1, -5],
+      [2, -4],
+    ]) {
       const c = await h.client(...p);
       await page.mouse.click(c.x, c.y);
     }
@@ -367,7 +410,9 @@ const tests = {
 
   async 'marquee, group, ungroup, duplicate, copy and paste'() {
     await h.open(FIGURE);
-    await h.drag(await h.client(-1.5, 2), await h.client(6.5, -0.5), { hold: () => h.shot('marquee') });
+    await h.drag(await h.client(-1.5, 2), await h.client(6.5, -0.5), {
+      hold: () => h.shot('marquee'),
+    });
     assert.equal((await h.state()).selection.length, 2);
     await page.keyboard.press('ControlOrMeta+g');
     await h.settle();
@@ -392,14 +437,18 @@ const tests = {
     assert.match(await h.source(), /\(enc2\)/);
     const copied = await page.evaluate(() => {
       const data = new DataTransfer();
-      document.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
+      document.dispatchEvent(
+        new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
       return data.getData('text/plain');
     });
     assert.match(copied, /\(enc2\)/);
     await page.evaluate((text) => {
       const data = new DataTransfer();
       data.setData('text/plain', text);
-      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      document.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
     }, copied);
     await page.waitForTimeout(300);
     await h.settle();
@@ -419,28 +468,42 @@ const tests = {
   async 'drop a PNG'() {
     await h.open(FIGURE);
     const at = await h.client(8, 0);
-    await page.evaluate(async ([x, y]) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 90;
-      canvas.height = 60;
-      const g = canvas.getContext('2d');
-      g.fillStyle = '#3a7bd5';
-      g.fillRect(0, 0, 90, 60);
-      g.fillStyle = '#ffd166';
-      g.beginPath();
-      g.arc(45, 30, 20, 0, 7);
-      g.fill();
-      const blob = await new Promise((r) => canvas.toBlob(r));
-      const data = new DataTransfer();
-      data.items.add(new File([blob], 'sample.png', { type: 'image/png' }));
-      const target = document.querySelector('.tz-canvas');
-      for (const type of ['dragover', 'drop']) {
-        target.dispatchEvent(new DragEvent(type, { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }));
-      }
-    }, [at.x, at.y]);
+    await page.evaluate(
+      async ([x, y]) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 90;
+        canvas.height = 60;
+        const g = canvas.getContext('2d');
+        g.fillStyle = '#3a7bd5';
+        g.fillRect(0, 0, 90, 60);
+        g.fillStyle = '#ffd166';
+        g.beginPath();
+        g.arc(45, 30, 20, 0, 7);
+        g.fill();
+        const blob = await new Promise((r) => canvas.toBlob(r));
+        const data = new DataTransfer();
+        data.items.add(new File([blob], 'sample.png', { type: 'image/png' }));
+        const target = document.querySelector('.tz-canvas');
+        for (const type of ['dragover', 'drop']) {
+          target.dispatchEvent(
+            new DragEvent(type, {
+              dataTransfer: data,
+              clientX: x,
+              clientY: y,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        }
+      },
+      [at.x, at.y],
+    );
     await page.waitForFunction(() => window.fakeHost.source.includes('includegraphics'));
     await h.settle();
-    assert.match(await h.source(), /\\node\[inner sep=0pt\] \(image1\) at \([\d.,]+\) \{\\includegraphics\{figures\/sample\.png\}\};/);
+    assert.match(
+      await h.source(),
+      /\\node\[inner sep=0pt\] \(image1\) at \([\d.,]+\) \{\\includegraphics\{figures\/sample\.png\}\};/,
+    );
     near(coords(await h.source(), 'image1')[0], 8, 0.1, 'image x');
     await page.waitForSelector('.tz-content image');
     await h.shot('image');
@@ -455,13 +518,17 @@ const tests = {
     await h.open(FIGURE);
     const start = await h.on('enc', -0.3, 0);
     const typed = FIGURE.replace('at (0,0)', 'at (0,0.5)');
-    await h.drag(start, { x: start.x + 80, y: start.y }, {
-      hold: async () => {
-        await page.evaluate((s) => window.fakeHost.type(s), typed);
-        await page.waitForTimeout(300);
-        await page.mouse.move(start.x + 120, start.y, { steps: 3 });
+    await h.drag(
+      start,
+      { x: start.x + 80, y: start.y },
+      {
+        hold: async () => {
+          await page.evaluate((s) => window.fakeHost.type(s), typed);
+          await page.waitForTimeout(300);
+          await page.mouse.move(start.x + 120, start.y, { steps: 3 });
+        },
       },
-    });
+    );
     await h.settle();
     assert.equal(await h.source(), typed);
     assert.match((await h.state()).message ?? '', /cancelled/);
@@ -471,16 +538,23 @@ const tests = {
     await h.open(FIGURE);
     await h.snap(false);
     const start = await h.on('enc', -0.3, 0);
-    const typed = FIGURE.replace('{Decoder}', '{Decoder $g_\\phi$}').replace('\\begin{tikzpicture}', '% typed\n\\begin{tikzpicture}');
+    const typed = FIGURE.replace('{Decoder}', '{Decoder $g_\\phi$}').replace(
+      '\\begin{tikzpicture}',
+      '% typed\n\\begin{tikzpicture}',
+    );
     const a = await h.client(0, 0);
     const b = await h.client(0, 2);
-    await h.drag(start, { x: start.x, y: start.y + (b.y - a.y) / 2 }, {
-      hold: async () => {
-        await page.evaluate((s) => window.fakeHost.type(s), typed);
-        await page.waitForTimeout(300);
-        await page.mouse.move(start.x, start.y + (b.y - a.y), { steps: 4 });
+    await h.drag(
+      start,
+      { x: start.x, y: start.y + (b.y - a.y) / 2 },
+      {
+        hold: async () => {
+          await page.evaluate((s) => window.fakeHost.type(s), typed);
+          await page.waitForTimeout(300);
+          await page.mouse.move(start.x, start.y + (b.y - a.y), { steps: 4 });
+        },
       },
-    });
+    );
     await h.settle();
     const source = await h.source();
     assert.ok(source.includes('% typed') && source.includes('$g_\\phi$'), source);
@@ -495,7 +569,9 @@ const tests = {
     await page.keyboard.press('Delete');
     await page.waitForTimeout(30);
     await page.evaluate((s) => window.fakeHost.type(s), FIGURE.replace('{Decoder}', '{Head}'));
-    await page.waitForFunction(() => !window.fakeHost.source.includes('(enc)'), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => !window.fakeHost.source.includes('(enc)'), undefined, {
+      timeout: 5000,
+    });
     await page.evaluate(() => (window.fakeHost.applyDelayMs = 0));
     await h.settle();
     assert.match(await h.source(), /\{Head\}/);
@@ -526,7 +602,10 @@ const tests = {
   },
 
   async 'preview, problems, libraries and the context menu'() {
-    const figure = FIGURE.replace('\\end{tikzpicture}', '  \\draw[->] (enc) -- (dec);\n\\end{tikzpicture}');
+    const figure = FIGURE.replace(
+      '\\end{tikzpicture}',
+      '  \\draw[->] (enc) -- (dec);\n\\end{tikzpicture}',
+    );
     await h.open(figure);
     const at = await h.on('enc', -0.3, 0);
     await page.mouse.click(at.x, at.y, { button: 'right' });

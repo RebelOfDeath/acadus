@@ -54,7 +54,11 @@ export function Header(props: {
         {selection.length > 1 && open?.editable ? (
           <div class="tz-header__group" role="group" aria-label="Align and distribute">
             {ALIGN.map(([mode, label]) => (
-              <ToolButton icon={`align-${mode}`} label={label} onClick={() => commands.align(store, mode)} />
+              <ToolButton
+                icon={`align-${mode}`}
+                label={label}
+                onClick={() => commands.align(store, mode)}
+              />
             ))}
             <ToolButton
               icon="distribute-horizontal"
@@ -86,11 +90,21 @@ export function Header(props: {
         ) : null}
         <div class="tz-header__group" role="group" aria-label="Zoom">
           <ToolButton icon="minus" label="Zoom out" onClick={() => canvas?.zoomBy(0.8)} />
-          <button type="button" class="tz-zoom" title="Zoom to 100 percent" onClick={() => canvas?.zoomTo(100)}>
+          <button
+            type="button"
+            class="tz-zoom"
+            title="Zoom to 100 percent"
+            onClick={() => canvas?.zoomTo(100)}
+          >
             {Math.round((props.scale / PX_PER_PT) * 100)}%
           </button>
           <ToolButton icon="plus" label="Zoom in" onClick={() => canvas?.zoomBy(1.25)} />
-          <ToolButton icon="fit" label="Fit picture" shortcut="Shift 1" onClick={() => canvas?.fit()} />
+          <ToolButton
+            icon="fit"
+            label="Fit picture"
+            shortcut="Shift 1"
+            onClick={() => canvas?.fit()}
+          />
         </div>
         <div class="tz-segments" role="group" aria-label="View">
           {(
@@ -100,12 +114,21 @@ export function Header(props: {
               ['tex', 'TeX'],
             ] as [ViewMode, string][]
           ).map(([mode, label]) => (
-            <button type="button" aria-pressed={props.view === mode} onClick={() => props.onView(mode)}>
+            <button
+              type="button"
+              aria-pressed={props.view === mode}
+              onClick={() => props.onView(mode)}
+            >
               {label}
             </button>
           ))}
         </div>
-        <ToolButton icon="panel" label="Side panel" pressed={props.panel} onClick={() => props.onPanel(!props.panel)} />
+        <ToolButton
+          icon="panel"
+          label="Side panel"
+          pressed={props.panel}
+          onClick={() => props.onPanel(!props.panel)}
+        />
       </div>
     </header>
   );

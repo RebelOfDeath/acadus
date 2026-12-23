@@ -12,7 +12,11 @@ function Picture(props: { svg: string; actual: boolean }) {
     return () => URL.revokeObjectURL(next);
   }, [props.svg]);
   return url ? (
-    <img class={props.actual ? 'tz-preview__image tz-preview__image--actual' : 'tz-preview__image'} src={url} alt="The picture as TeX draws it" />
+    <img
+      class={props.actual ? 'tz-preview__image tz-preview__image--actual' : 'tz-preview__image'}
+      src={url}
+      alt="The picture as TeX draws it"
+    />
   ) : null;
 }
 
@@ -23,8 +27,8 @@ function Problems(props: { store: Store; result: Extract<PreviewResult, { ok: fa
       <div class="tz-empty">
         <h2>TeX is not installed</h2>
         <p>
-          The preview compiles the picture with latexmk and dvisvgm. Install TeX Live or MacTeX and update the preview.
-          Editing on the canvas works without it.
+          The preview compiles the picture with latexmk and dvisvgm. Install TeX Live or MacTeX and
+          update the preview. Editing on the canvas works without it.
         </p>
       </div>
     );
@@ -37,7 +41,11 @@ function Problems(props: { store: Store; result: Extract<PreviewResult, { ok: fa
           <li>
             <span>{problem.message}</span>
             {problem.line !== undefined ? (
-              <button type="button" class="acadus-link" onClick={() => store.openSource(lineAt(store.source, problem.line!))}>
+              <button
+                type="button"
+                class="acadus-link"
+                onClick={() => store.openSource(lineAt(store.source, problem.line!))}
+              >
                 Line {problem.line}
               </button>
             ) : null}
@@ -62,15 +70,28 @@ export function Preview(props: { store: Store }) {
   return (
     <section class="tz-preview" aria-label="TeX preview">
       <div class="tz-preview__bar">
-        <button type="button" class="tz-text-button" disabled={previewRunning} onClick={() => void store.renderPreview()}>
+        <button
+          type="button"
+          class="tz-text-button"
+          disabled={previewRunning}
+          onClick={() => void store.renderPreview()}
+        >
           {previewRunning ? 'Compiling' : 'Update'}
         </button>
         <label>
-          <input type="checkbox" checked={settings.autoPreview} onChange={(e) => store.setSettings({ autoPreview: e.currentTarget.checked })} />
+          <input
+            type="checkbox"
+            checked={settings.autoPreview}
+            onChange={(e) => store.setSettings({ autoPreview: e.currentTarget.checked })}
+          />
           Automatic
         </label>
         <label>
-          <input type="checkbox" checked={actual} onChange={(e) => setActual(e.currentTarget.checked)} />
+          <input
+            type="checkbox"
+            checked={actual}
+            onChange={(e) => setActual(e.currentTarget.checked)}
+          />
           Actual size
         </label>
         <span class="tz-preview__state" role="status">
@@ -94,14 +115,22 @@ export function Preview(props: { store: Store }) {
           <option value="tex">Standalone TeX</option>
         </select>
       </div>
-      <div class={preview?.outdated ? 'tz-preview__page tz-preview__page--outdated' : 'tz-preview__page'}>
+      <div
+        class={
+          preview?.outdated ? 'tz-preview__page tz-preview__page--outdated' : 'tz-preview__page'
+        }
+      >
         {result?.ok ? (
           <Picture svg={result.svg} actual={actual} />
         ) : result ? (
           <Problems store={store} result={result} />
         ) : (
           <div class="tz-empty">
-            <p>{previewRunning ? 'Compiling the picture with TeX.' : 'Update to see the picture as TeX draws it.'}</p>
+            <p>
+              {previewRunning
+                ? 'Compiling the picture with TeX.'
+                : 'Update to see the picture as TeX draws it.'}
+            </p>
           </div>
         )}
       </div>

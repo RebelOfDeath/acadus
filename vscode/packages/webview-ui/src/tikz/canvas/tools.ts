@@ -5,7 +5,7 @@ import type { Point } from '../model/geometry';
 import type { Segment } from '../model/freehand';
 import type { SceneIndex } from '../model/scene';
 import { addNodeName, freeName } from '../model/source';
-import type { Change, Store } from '../store';
+import type { Store } from '../store';
 
 /** One end of an arrow: a place, and the node it is attached to. */
 export interface End {
@@ -68,7 +68,8 @@ export function addArrow(store: Store, from: End, to: End, arrow: boolean): Prom
       .sort((a, b) => b.from - a.from);
     for (const item of unnamed) {
       const next = addNodeName(source, item.from, names.get(item.id)!);
-      if (next === undefined) return { ok: false, reason: 'Give the node a name to attach arrows to it.' } as Change;
+      if (next === undefined)
+        return { ok: false, reason: 'Give the node a name to attach arrows to it.' };
       source = next;
     }
     const reference = (end: (typeof ends)[number]) => {
@@ -88,11 +89,19 @@ export function addArrow(store: Store, from: End, to: End, arrow: boolean): Prom
         ...(toAnchor ? { toAnchor } : {}),
       },
     };
-    return source === index.snapshot.source ? store.apply(action) : store.applyTo(source, () => action);
+    return source === index.snapshot.source
+      ? store.apply(action)
+      : store.applyTo(source, () => action);
   });
 }
 
-export function addPath(store: Store, start: Point, segments: readonly Segment[], closed: boolean, label = 'Draw path') {
+export function addPath(
+  store: Store,
+  start: Point,
+  segments: readonly Segment[],
+  closed: boolean,
+  label = 'Draw path',
+) {
   return store.transaction(label, () =>
     store.apply({
       kind: 'addPath',

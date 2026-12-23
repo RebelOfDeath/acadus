@@ -1,4 +1,10 @@
-import type { EditAction, EditHandle, ResizeRole, SnapContext, SnapResult } from '@acadus/tikz-engine';
+import type {
+  EditAction,
+  EditHandle,
+  ResizeRole,
+  SnapContext,
+  SnapResult,
+} from '@acadus/tikz-engine';
 import { BLOCK_DRAG_TYPE, type Tool } from '../editor';
 import { simplify, smooth, type Segment } from '../model/freehand';
 import {
@@ -22,7 +28,16 @@ import type { SceneIndex } from '../model/scene';
 import type { Gesture, Store } from '../store';
 import { type Draft, type Handle, overlayMarkup } from './overlay';
 import { SvgLayer } from './svgLayer';
-import { addArrow, addPath, addShape, anchorsOf, type AnchorPoint, dropBlock, type End, wp } from './tools';
+import {
+  addArrow,
+  addPath,
+  addShape,
+  anchorsOf,
+  type AnchorPoint,
+  dropBlock,
+  type End,
+  wp,
+} from './tools';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HIT_PX = 5;
@@ -72,11 +87,23 @@ interface EditDrag {
 
 type Drag =
   | { kind: 'pan'; screen: Point; camera: Camera }
-  | { kind: 'press'; screen: Point; world: Point; leaf: string | undefined; collapse: string | undefined }
+  | {
+      kind: 'press';
+      screen: Point;
+      world: Point;
+      leaf: string | undefined;
+      collapse: string | undefined;
+    }
   | MoveState
   | EditDrag
   | { kind: 'marquee'; start: Point; now: Point; base: string[] }
-  | { kind: 'shape'; tool: 'rectangle' | 'ellipse' | 'text'; start: Point; now: Point; screen: Point }
+  | {
+      kind: 'shape';
+      tool: 'rectangle' | 'ellipse' | 'text';
+      start: Point;
+      now: Point;
+      screen: Point;
+    }
   | { kind: 'line'; arrow: boolean; from: End; to: End; screen: Point }
   | { kind: 'freehand'; points: Point[] }
   | { kind: 'pen'; index: number };
@@ -123,7 +150,10 @@ export class CanvasController {
   #paperCenter = 0;
   readonly #cleanup: (() => void)[] = [];
 
-  constructor(root: HTMLElement, readonly store: Store) {
+  constructor(
+    root: HTMLElement,
+    readonly store: Store,
+  ) {
     this.root = root;
     this.#svg.setAttribute('class', 'tz-scene');
     this.#svg.setAttribute('aria-hidden', 'true');
@@ -237,11 +267,19 @@ export class CanvasController {
         this.#hover = undefined;
         this.#guides = [];
       }
-      if (this.#editor && this.#index?.nodeText(this.#editor.id)?.text !== this.#editor.original) this.#closeEditor();
+      if (this.#editor && this.#index?.nodeText(this.#editor.id)?.text !== this.#editor.original)
+        this.#closeEditor();
     }
-    if (this.#activeHandle && !selection.some((id) => this.#activeHandle!.startsWith(`handle:${id}:`)))
+    if (
+      this.#activeHandle &&
+      !selection.some((id) => this.#activeHandle!.startsWith(`handle:${id}:`))
+    )
       this.#activeHandle = undefined;
-    if (this.#pendingEdit !== undefined && selection.length === 1 && selection[0] !== this.#pendingEdit) {
+    if (
+      this.#pendingEdit !== undefined &&
+      selection.length === 1 &&
+      selection[0] !== this.#pendingEdit
+    ) {
       this.#pendingEdit = undefined;
     }
     this.schedule();
@@ -266,7 +304,7 @@ export class CanvasController {
   }
 
   zoomTo(percent: number): void {
-    this.zoomBy((percent / 100) * PX_PER_PT / this.camera.scale);
+    this.zoomBy(((percent / 100) * PX_PER_PT) / this.camera.scale);
   }
 
   setPaperWidth(widthPt: number | undefined, label: string): void {
@@ -275,7 +313,11 @@ export class CanvasController {
     const bounds = this.#index?.bounds;
     this.#paperCenter = bounds ? (bounds.minX + bounds.maxX) / 2 : 0;
     if (widthPt && bounds) {
-      const wide = { ...bounds, minX: this.#paperCenter - widthPt / 2, maxX: this.#paperCenter + widthPt / 2 };
+      const wide = {
+        ...bounds,
+        minX: this.#paperCenter - widthPt / 2,
+        maxX: this.#paperCenter + widthPt / 2,
+      };
       this.#setCamera(fitCamera(unionBounds([bounds, wide]), this.width, this.height));
     }
     this.schedule();
@@ -416,13 +458,18 @@ export class CanvasController {
     else if (tool === 'path') {
       const at = this.#snapPoint(world, event);
       const first = this.#pen[0];
-      if (first && this.#pen.length > 1 && distance(toScreen(this.camera, first.at), screen) <= HANDLE_PX) {
+      if (
+        first &&
+        this.#pen.length > 1 &&
+        distance(toScreen(this.camera, first.at), screen) <= HANDLE_PX
+      ) {
         this.#finishPen(true);
         return;
       }
       const last = this.#pen.at(-1);
       // The second press of a double-click adds no point.
-      if (!last || distance(toScreen(this.camera, last.at), screen) > DRAG_PX) this.#pen.push({ at });
+      if (!last || distance(toScreen(this.camera, last.at), screen) > DRAG_PX)
+        this.#pen.push({ at });
       this.#drag = { kind: 'pen', index: this.#pen.length - 1 };
     }
     this.schedule();
@@ -437,18 +484,28 @@ export class CanvasController {
       return;
     }
     const leaf = index.hit(world, HIT_PX / this.camera.scale);
-    if (this.entered && (!leaf || !index.ancestors(leaf).includes(this.entered))) this.entered = undefined;
+    if (this.entered && (!leaf || !index.ancestors(leaf).includes(this.entered)))
+      this.entered = undefined;
     const target = leaf ? index.target(leaf, this.entered) : undefined;
     if (!target) {
       const group = selection.length > 1 ? index.boundsOf(selection) : null;
       const inside =
-        group && world.x >= group.minX && world.x <= group.maxX && world.y >= group.minY && world.y <= group.maxY;
+        group &&
+        world.x >= group.minX &&
+        world.x <= group.maxX &&
+        world.y >= group.minY &&
+        world.y <= group.maxY;
       if (inside && !additive) {
         this.#drag = { kind: 'press', screen, world, leaf: undefined, collapse: undefined };
         return;
       }
       if (!additive) this.store.select([]);
-      this.#drag = { kind: 'marquee', start: world, now: world, base: additive ? [...selection] : [] };
+      this.#drag = {
+        kind: 'marquee',
+        start: world,
+        now: world,
+        base: additive ? [...selection] : [],
+      };
       return;
     }
     this.#activeHandle = undefined;
@@ -581,7 +638,8 @@ export class CanvasController {
       }
     } else if (drag.kind === 'freehand') {
       const points = simplify(drag.points, 1.5 / this.camera.scale);
-      if (points.length > 1) void addPath(this.store, points[0]!, smooth(points), false, 'Draw freehand');
+      if (points.length > 1)
+        void addPath(this.store, points[0]!, smooth(points), false, 'Draw freehand');
     }
     this.schedule();
   }
@@ -677,7 +735,10 @@ export class CanvasController {
     this.#guides = [];
     if (drag.snap) {
       const b = drag.bounds;
-      const corner = (x: number, y: number) => ({ ...wp(this.store, { x, y }), role: 'corner' as const });
+      const corner = (x: number, y: number) => ({
+        ...wp(this.store, { x, y }),
+        role: 'corner' as const,
+      });
       const result = this.store.engine.snapSelectionTranslation({
         context: drag.snap,
         ...(drag.targets ? { previousTargets: drag.targets } : {}),
@@ -688,7 +749,10 @@ export class CanvasController {
             corner(b.minX, b.maxY),
             corner(b.maxX, b.minY),
             corner(b.maxX, b.maxY),
-            { ...wp(this.store, { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }), role: 'center' },
+            {
+              ...wp(this.store, { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }),
+              role: 'center',
+            },
           ],
         },
         rawDelta: wp(this.store, delta),
@@ -798,7 +862,8 @@ export class CanvasController {
     const { selection, tool, open } = this.store.state;
     const none = { handles: [], stems: [] as [Point, Point][] };
     const id = selection[0];
-    if (!index || selection.length !== 1 || !id || tool !== 'select' || !open?.editable) return none;
+    if (!index || selection.length !== 1 || !id || tool !== 'select' || !open?.editable)
+      return none;
     const item = index.items.get(id);
     if (!item?.bounds) return none;
     const handles: ResizeHandle[] = [];
@@ -818,13 +883,21 @@ export class CanvasController {
         ['bottom-left', b.minX, b.minY, 'nesw-resize'],
         ['left', b.minX, my, 'ew-resize'],
       ];
-      const small = (b.maxX - b.minX) * this.camera.scale < 28 || (b.maxY - b.minY) * this.camera.scale < 28;
+      const small =
+        (b.maxX - b.minX) * this.camera.scale < 28 || (b.maxY - b.minY) * this.camera.scale < 28;
       for (const [role, x, y, cursor] of roles) {
         if (small && !role.includes('-')) continue;
         handles.push({ shape: 'box', at: { x, y }, role, cursor });
       }
-      handles.push({ shape: 'rotate', at: { x: mx, y: b.maxY + 22 / this.camera.scale }, cursor: 'grab' });
-      stems.push([{ x: mx, y: b.maxY }, { x: mx, y: b.maxY + 22 / this.camera.scale }]);
+      handles.push({
+        shape: 'rotate',
+        at: { x: mx, y: b.maxY + 22 / this.camera.scale },
+        cursor: 'grab',
+      });
+      stems.push([
+        { x: mx, y: b.maxY },
+        { x: mx, y: b.maxY + 22 / this.camera.scale },
+      ]);
     } else if (item.kind !== 'node' && item.kind !== 'scope') {
       const all = index.handles.get(id) ?? [];
       let previous: EditHandle | undefined;
@@ -837,7 +910,8 @@ export class CanvasController {
           edit,
           active: edit.id === this.#activeHandle,
         });
-        if (control && previous && previous.kind === 'path-point') stems.push([previous.world, edit.world]);
+        if (control && previous && previous.kind === 'path-point')
+          stems.push([previous.world, edit.world]);
         if (!control && previous?.kind === 'path-control') stems.push([previous.world, edit.world]);
         previous = edit;
       }
@@ -886,10 +960,16 @@ export class CanvasController {
       const turned = Math.atan2(world.y - center.y, world.x - center.x) - drag.startAngle;
       let angle = drag.baseAngle + (turned * 180) / Math.PI;
       if (event.shiftKey) angle = Math.round(angle / 15) * 15;
-      else if (!bypass && Math.abs(angle - Math.round(angle / 90) * 90) < 4) angle = Math.round(angle / 90) * 90;
+      else if (!bypass && Math.abs(angle - Math.round(angle / 90) * 90) < 4)
+        angle = Math.round(angle / 90) * 90;
       angle = ((((Math.round(angle) + 180) % 360) + 360) % 360) - 180;
       const isNode = drag.gesture.index.items.get(drag.id)?.kind === 'node';
-      action = { kind: 'rotateElement', elementId: drag.id, angleDeg: angle, mode: isNode ? 'property' : 'center-pivot' };
+      action = {
+        kind: 'rotateElement',
+        elementId: drag.id,
+        angleDeg: angle,
+        mode: isNode ? 'property' : 'center-pivot',
+      };
     } else {
       let to = world;
       if (drag.snap) {
@@ -958,7 +1038,9 @@ export class CanvasController {
     if (points.length > 1) {
       const segments: Segment[] = [];
       const join = (from: PenPoint, to: PenPoint): Segment =>
-        from.out || to.in ? { to: to.at, control1: from.out ?? from.at, control2: to.in ?? to.at } : { to: to.at };
+        from.out || to.in
+          ? { to: to.at, control1: from.out ?? from.at, control2: to.in ?? to.at }
+          : { to: to.at };
       for (let i = 1; i < points.length; i++) segments.push(join(points[i - 1]!, points[i]!));
       const curvedClose = closed && (points.at(-1)!.out || points[0]!.in);
       if (curvedClose) segments.push(join(points.at(-1)!, points[0]!));
@@ -1018,8 +1100,15 @@ export class CanvasController {
     const { box } = editor;
     const lines = box.value.split('\n');
     const longest = Math.max(...lines.map((l) => l.length), 4);
-    const width = Math.max(150, Math.min(420, longest * 8 + 24), (bounds.maxX - bounds.minX) * this.camera.scale);
-    const at = toScreen(this.camera, { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 });
+    const width = Math.max(
+      150,
+      Math.min(420, longest * 8 + 24),
+      (bounds.maxX - bounds.minX) * this.camera.scale,
+    );
+    const at = toScreen(this.camera, {
+      x: (bounds.minX + bounds.maxX) / 2,
+      y: (bounds.minY + bounds.maxY) / 2,
+    });
     box.rows = lines.length;
     box.style.width = `${width}px`;
     box.style.left = `${Math.max(4, Math.min(this.width - width - 4, at.x - width / 2))}px`;
@@ -1031,7 +1120,8 @@ export class CanvasController {
     if (!editor) return;
     const text = editor.box.value;
     this.#closeEditor();
-    if (text !== editor.original) void this.store.run({ kind: 'updateNodeText', elementId: editor.id, text }, 'Edit text');
+    if (text !== editor.original)
+      void this.store.run({ kind: 'updateNodeText', elementId: editor.id, text }, 'Edit text');
   }
 
   #closeEditor(): void {
@@ -1100,7 +1190,11 @@ export class CanvasController {
 
   #dragOver(event: DragEvent): void {
     const types = event.dataTransfer?.types ?? [];
-    if (types.includes('Files') || types.includes('text/uri-list') || types.includes(BLOCK_DRAG_TYPE)) {
+    if (
+      types.includes('Files') ||
+      types.includes('text/uri-list') ||
+      types.includes(BLOCK_DRAG_TYPE)
+    ) {
       event.preventDefault();
       event.dataTransfer!.dropEffect = 'copy';
     }
@@ -1166,7 +1260,9 @@ export class CanvasController {
     const index = this.#index!;
     const drag = this.#drag;
     const offset =
-      drag?.kind === 'move' ? { x: drag.delta.x - drag.baked.x, y: drag.delta.y - drag.baked.y } : { x: 0, y: 0 };
+      drag?.kind === 'move'
+        ? { x: drag.delta.x - drag.baked.x, y: drag.delta.y - drag.baked.y }
+        : { x: 0, y: 0 };
     const selected = state.selection.flatMap((id) => {
       const bounds = index.items.get(id)?.bounds;
       return bounds ? [shiftBounds(bounds, offset)] : [];
@@ -1183,7 +1279,11 @@ export class CanvasController {
     const anchorsOn = this.#anchorsOn;
     const anchors = anchorsOn
       ? anchorsOf(index, anchorsOn)
-          .filter((a) => ['center', 'north', 'south', 'east', 'west'].includes(a.anchor) || a.anchor === this.#activeAnchor?.anchor)
+          .filter(
+            (a) =>
+              ['center', 'north', 'south', 'east', 'west'].includes(a.anchor) ||
+              a.anchor === this.#activeAnchor?.anchor,
+          )
           .map((a) => ({ at: a.at, active: a.anchor === this.#activeAnchor?.anchor }))
       : [];
 
@@ -1217,15 +1317,21 @@ export class CanvasController {
   #draft(): Draft | undefined {
     const drag = this.#drag;
     if (drag?.kind === 'shape' && drag.tool !== 'text') {
-      return { kind: drag.tool === 'ellipse' ? 'ellipse' : 'rect', area: boundsFromCorners(drag.start, drag.now) };
+      return {
+        kind: drag.tool === 'ellipse' ? 'ellipse' : 'rect',
+        area: boundsFromCorners(drag.start, drag.now),
+      };
     }
-    if (drag?.kind === 'line') return { kind: 'line', from: drag.from.at, to: drag.to.at, arrow: drag.arrow };
+    if (drag?.kind === 'line')
+      return { kind: 'line', from: drag.from.at, to: drag.to.at, arrow: drag.arrow };
     if (drag?.kind === 'freehand') return { kind: 'polyline', points: drag.points };
     const first = this.#pen[0];
     if (!first) return undefined;
     const segments = this.#pen.slice(1).map((p, i) => {
       const from = this.#pen[i]!;
-      return from.out || p.in ? { to: p.at, control1: from.out ?? from.at, control2: p.in ?? p.at } : { to: p.at };
+      return from.out || p.in
+        ? { to: p.at, control1: from.out ?? from.at, control2: p.in ?? p.at }
+        : { to: p.at };
     });
     if (!this.#drag && this.#pointer) {
       const last = this.#pen.at(-1)!;
@@ -1242,9 +1348,13 @@ export class CanvasController {
     const cm = (v: number) => (v / PT_PER_CM).toFixed(2);
     if (drag.kind === 'move') return { at, text: `${cm(drag.delta.x)}, ${cm(drag.delta.y)} cm` };
     if (drag.kind === 'shape' && drag.tool !== 'text') {
-      return { at, text: `${cm(Math.abs(drag.now.x - drag.start.x))} x ${cm(Math.abs(drag.now.y - drag.start.y))} cm` };
+      return {
+        at,
+        text: `${cm(Math.abs(drag.now.x - drag.start.x))} x ${cm(Math.abs(drag.now.y - drag.start.y))} cm`,
+      };
     }
-    if (drag.kind === 'edit' && drag.action?.kind === 'rotateElement') return { at, text: `${drag.action.angleDeg}°` };
+    if (drag.kind === 'edit' && drag.action?.kind === 'rotateElement')
+      return { at, text: `${drag.action.angleDeg}°` };
     if (drag.kind === 'edit' && drag.what === 'resize') {
       const b = this.#index?.items.get(this.store.state.selection[0] ?? '')?.bounds;
       if (b) return { at, text: `${cm(b.maxX - b.minX)} x ${cm(b.maxY - b.minY)} cm` };

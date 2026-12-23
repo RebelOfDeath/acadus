@@ -1,5 +1,6 @@
 // Frame time of dragging one node of a 150-node figure (with 60 arrows), in headless Chromium.
 //   node test/tikz/perf.mjs
+/* global window, performance, requestAnimationFrame, cancelAnimationFrame -- functions passed to the page run in the browser */
 import { openEditor } from './harness/page.mjs';
 
 let body = '';
@@ -15,10 +16,17 @@ const stats = (list) => {
   return `median ${at(0.5).toFixed(1)} ms, p95 ${at(0.95).toFixed(1)} ms, max ${at(1).toFixed(1)} ms (${s.length} samples)`;
 };
 await page.evaluate((s) => window.fakeHost.open(s), source);
-await page.waitForFunction(() => window.__tikz.store.state.snapshot?.source === window.fakeHost.source && !window.__tikz.store.busy);
+await page.waitForFunction(
+  () =>
+    window.__tikz.store.state.snapshot?.source === window.fakeHost.source &&
+    !window.__tikz.store.busy,
+);
 await page.evaluate(() => window.__tikz.canvas.fit());
 await page.waitForTimeout(300);
-for (const [label, pause] of [['continuous drag', 16], ['drag with rests', 140]]) {
+for (const [label, pause] of [
+  ['continuous drag', 16],
+  ['drag with rests', 140],
+]) {
   const at = await page.evaluate(() => {
     const { canvas, store } = window.__tikz;
     const item = [...store.index.items.values()].find((i) => i.name === 'n22');
@@ -51,11 +59,20 @@ for (const [label, pause] of [['continuous drag', 16], ['drag with rests', 140]]
   });
   console.log(`${label}: work per event and paint ${stats(work)}`);
   console.log(`${label}: time between frames ${stats(gaps)}`);
-  const live = await page.evaluate(() => ({ dragging: window.__tikz.canvas.busy, temporary: window.__tikz.store.state.snapshot.source !== window.fakeHost.source, selected: window.__tikz.store.state.selection }));
+  const live = await page.evaluate(() => ({
+    dragging: window.__tikz.canvas.busy,
+    temporary: window.__tikz.store.state.snapshot.source !== window.fakeHost.source,
+    selected: window.__tikz.store.state.selection,
+  }));
   console.log(`${label}: ${JSON.stringify(live)}`);
   await page.mouse.up();
   await page.waitForTimeout(500);
-  console.log('edits', await page.evaluate(() => window.fakeHost.edits.map((e) => e.label + ' ' + e.text.slice(0, 30))));
+  console.log(
+    'edits',
+    await page.evaluate(() =>
+      window.fakeHost.edits.map((e) => e.label + ' ' + e.text.slice(0, 30)),
+    ),
+  );
   await page.waitForFunction(() => !window.__tikz.store.busy);
   await page.waitForTimeout(400);
 }

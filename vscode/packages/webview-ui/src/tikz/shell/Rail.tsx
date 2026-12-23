@@ -42,11 +42,26 @@ export function Rail(props: { store: Store }) {
         </div>
       ))}
       <div class="tz-rail__group">
-        <ToolButton icon="image" label="Insert image" disabled={locked} onClick={() => void store.pickImages()} />
+        <ToolButton
+          icon="image"
+          label="Insert image"
+          disabled={locked}
+          onClick={() => void store.pickImages()}
+        />
       </div>
       <div class="tz-rail__group tz-rail__end">
-        <ToolButton icon="grid" label="Grid" pressed={settings.grid} onClick={() => store.setSettings({ grid: !settings.grid })} />
-        <ToolButton icon="snap" label="Snap" pressed={settings.snap} onClick={() => store.setSettings({ snap: !settings.snap })} />
+        <ToolButton
+          icon="grid"
+          label="Grid"
+          pressed={settings.grid}
+          onClick={() => store.setSettings({ grid: !settings.grid })}
+        />
+        <ToolButton
+          icon="snap"
+          label="Snap"
+          pressed={settings.snap}
+          onClick={() => store.setSettings({ snap: !settings.snap })}
+        />
         <ToolButton icon="undo" label="Undo" disabled={locked} onClick={() => store.undo()} />
         <ToolButton icon="redo" label="Redo" disabled={locked} onClick={() => store.redo()} />
       </div>

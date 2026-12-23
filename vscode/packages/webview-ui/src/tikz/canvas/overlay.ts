@@ -31,10 +31,16 @@ export type Draft =
   | { kind: 'rect' | 'ellipse'; area: Bounds }
   | { kind: 'line'; from: Point; to: Point; arrow: boolean }
   | { kind: 'polyline'; points: Point[] }
-  | { kind: 'path'; segments: { to: Point; control1?: Point; control2?: Point }[]; start: Point; nodes: Point[] };
+  | {
+      kind: 'path';
+      segments: { to: Point; control1?: Point; control2?: Point }[];
+      start: Point;
+      nodes: Point[];
+    };
 
 const n = (value: number) => Math.round(value * 10) / 10;
-const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const escape = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 export function overlayMarkup(o: Overlay, width: number, height: number): string {
   const s = (p: Point) => toScreen(o.camera, p);
@@ -78,7 +84,8 @@ export function overlayMarkup(o: Overlay, width: number, height: number): string
       const p = s(d.from);
       const q = s(d.to);
       const a = Math.atan2(q.y - p.y, q.x - p.x);
-      const wing = (turn: number) => `${n(q.x - 9 * Math.cos(a + turn))} ${n(q.y - 9 * Math.sin(a + turn))}`;
+      const wing = (turn: number) =>
+        `${n(q.x - 9 * Math.cos(a + turn))} ${n(q.y - 9 * Math.sin(a + turn))}`;
       out += `<path class="tz-draft" d="M ${wing(0.45)} L ${n(q.x)} ${n(q.y)} L ${wing(-0.45)}"/>`;
     }
   }
@@ -88,7 +95,10 @@ export function overlayMarkup(o: Overlay, width: number, height: number): string
   if (d?.kind === 'path') {
     let path = `M ${xy(d.start)}`;
     for (const seg of d.segments) {
-      path += seg.control1 && seg.control2 ? ` C ${xy(seg.control1)}, ${xy(seg.control2)}, ${xy(seg.to)}` : ` L ${xy(seg.to)}`;
+      path +=
+        seg.control1 && seg.control2
+          ? ` C ${xy(seg.control1)}, ${xy(seg.control2)}, ${xy(seg.to)}`
+          : ` L ${xy(seg.to)}`;
     }
     out += `<path class="tz-draft" d="${path}"/>`;
     for (const p of d.nodes) {

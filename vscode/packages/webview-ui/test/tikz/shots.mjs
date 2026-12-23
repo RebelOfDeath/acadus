@@ -1,5 +1,6 @@
 // Screenshots of the diagram editor in light, dark and high contrast, for looking at it.
 //   node test/tikz/shots.mjs <output dir>
+/* global window -- functions passed to the page run in the browser */
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { openEditor } from './harness/page.mjs';
@@ -27,7 +28,11 @@ const FIGURE = String.raw`\begin{tikzpicture}[>=Stealth, block/.style={draw=blac
 
 async function settle(page) {
   await page.waitForTimeout(150);
-  await page.waitForFunction(() => window.__tikz.store.state.snapshot?.source === window.fakeHost.source && !window.__tikz.store.busy);
+  await page.waitForFunction(
+    () =>
+      window.__tikz.store.state.snapshot?.source === window.fakeHost.source &&
+      !window.__tikz.store.busy,
+  );
   await page.waitForTimeout(150);
 }
 

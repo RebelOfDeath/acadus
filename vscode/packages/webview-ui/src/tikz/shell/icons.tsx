@@ -56,7 +56,7 @@ export function ToolButton(props: {
   shortcut?: string;
   pressed?: boolean;
   disabled?: boolean;
-  onClick(): void;
+  onClick: () => void;
 }) {
   return (
     <button

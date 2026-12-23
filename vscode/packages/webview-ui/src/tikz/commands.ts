@@ -32,7 +32,10 @@ export function remove(store: Store, canvas: CanvasController): void {
     ? [...(store.index?.handles.get(ids[0] ?? '') ?? [])].find((h) => h.id === handle)
     : undefined;
   if (edit && ids.length === 1 && edit.kind === 'path-point') {
-    void store.run({ kind: 'deletePathPoint', elementId: ids[0]!, handleId: edit.id }, 'Delete point');
+    void store.run(
+      { kind: 'deletePathPoint', elementId: ids[0]!, handleId: edit.id },
+      'Delete point',
+    );
   } else if (ids.length > 0) void store.run({ kind: 'deleteElements', elementIds: ids }, 'Delete');
 }
 
@@ -69,7 +72,10 @@ export async function pasteText(store: Store, text: string): Promise<void> {
     store.notify('The clipboard holds no TikZ statements.');
     return;
   }
-  await store.run({ kind: 'pasteStatements', snippets, delta: wp(store, { x: 10, y: -10 }) }, 'Paste');
+  await store.run(
+    { kind: 'pasteStatements', snippets, delta: wp(store, { x: 10, y: -10 }) },
+    'Paste',
+  );
 }
 
 export async function pasteFromClipboard(store: Store): Promise<void> {
@@ -103,12 +109,18 @@ export function align(store: Store, mode: AlignMode): void {
 }
 
 export function distribute(store: Store, axis: 'horizontal' | 'vertical'): void {
-  void store.run({ kind: 'distributeElements', elementIds: [...store.state.selection], axis }, 'Distribute');
+  void store.run(
+    { kind: 'distributeElements', elementIds: [...store.state.selection], axis },
+    'Distribute',
+  );
 }
 
 type Direction = Extract<EditAction, { kind: 'reorderElements' }>['direction'];
 
 export function reorder(store: Store, direction: Direction): void {
   if (store.state.selection.length > 0)
-    void store.run({ kind: 'reorderElements', elementIds: [...store.state.selection], direction }, 'Reorder');
+    void store.run(
+      { kind: 'reorderElements', elementIds: [...store.state.selection], direction },
+      'Reorder',
+    );
 }

@@ -14,7 +14,9 @@ export function Notices(props: { store: Store }) {
     snapshot.semantic.scene.requiredTikzLibraries,
     `${store.context}\n${snapshot.source}`,
   );
-  const messages = [...new Set(snapshot.diagnostics.filter((d) => d.severity !== 'info').map((d) => d.message))];
+  const messages = [
+    ...new Set(snapshot.diagnostics.filter((d) => d.severity !== 'info').map((d) => d.message)),
+  ];
   const images = snapshot.model.diagnostics.map((d) => d.message);
   const problems = [...new Set([...messages, ...images])];
   const key = problems.join('\n');
@@ -22,13 +24,20 @@ export function Notices(props: { store: Store }) {
 
   return (
     <div class="tz-notices">
-      {!open.editable ? <div class="tz-notice">This document cannot be edited. You can look at it here.</div> : null}
+      {!open.editable ? (
+        <div class="tz-notice">This document cannot be edited. You can look at it here.</div>
+      ) : null}
       {libraries.length > 0 && open.editable ? (
         <div class="tz-notice">
           <span>
-            TeX needs the TikZ {libraries.length === 1 ? 'library' : 'libraries'} {libraries.join(', ')}.
+            TeX needs the TikZ {libraries.length === 1 ? 'library' : 'libraries'}{' '}
+            {libraries.join(', ')}.
           </span>
-          <button type="button" class="tz-text-button" onClick={() => void store.addLibraries(libraries)}>
+          <button
+            type="button"
+            class="tz-text-button"
+            onClick={() => void store.addLibraries(libraries)}
+          >
             Add to preamble
           </button>
         </div>
@@ -36,7 +45,12 @@ export function Notices(props: { store: Store }) {
       {problems.length > 0 && key !== dismissed ? (
         <div class="tz-notice tz-notice--list">
           <div class="tz-notice__head">
-            <button type="button" class="acadus-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <button
+              type="button"
+              class="acadus-link"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
               The canvas cannot show everything in this picture ({problems.length})
             </button>
             {first ? (

@@ -41,7 +41,9 @@ interface Statement {
     span: { from: number; to: number };
     name?: string;
     textSpan?: { from: number; to: number };
-    options?: { entries?: readonly { kind: string; key?: string; valueRaw?: string; raw: string }[] };
+    options?: {
+      entries?: readonly { kind: string; key?: string; valueRaw?: string; raw: string }[];
+    };
   }[];
 }
 
@@ -107,11 +109,13 @@ export class SceneIndex {
           walk(statement.body ?? [], statement.id);
           continue;
         }
-        const kind = statement.kind === 'Path' ? (statement.command === 'node' ? 'node' : 'path') : 'other';
+        const kind =
+          statement.kind === 'Path' ? (statement.command === 'node' ? 'node' : 'path') : 'other';
         add(statement.id, statement.span.from, statement.span.to, kind, parent);
         for (const part of statement.items ?? []) {
           if (part.kind !== 'Node') continue;
-          if (kind === 'node' && !this.#nodes.has(statement.id)) this.#nodes.set(statement.id, part);
+          if (kind === 'node' && !this.#nodes.has(statement.id))
+            this.#nodes.set(statement.id, part);
           else this.#nodes.set(part.id, part);
         }
       }
@@ -147,7 +151,9 @@ export class SceneIndex {
       }
       scope.bounds = unionBounds(inner);
     }
-    this.bounds = unionBounds([...this.items.values()].flatMap((i) => (i.bounds ? [i.bounds] : [])));
+    this.bounds = unionBounds(
+      [...this.items.values()].flatMap((i) => (i.bounds ? [i.bounds] : [])),
+    );
   }
 
   #scopeAt(from: number): string | undefined {
@@ -221,9 +227,14 @@ export class SceneIndex {
       const h = (element.nodeVisualHeight ?? element.textBlockHeight ?? 0) / 2 + tolerance / 2;
       return Math.abs(p.x - element.position.x) <= w && Math.abs(p.y - element.position.y) <= h;
     }
-    const style = element.style as { fill?: string | null; stroke?: string | null; lineWidth?: number };
-    const filled = (style.fill != null && style.fill !== 'none') || item.kind === 'node';
-    const stroked = style.stroke != null && style.stroke !== 'none';
+    const style = element.style as {
+      fill?: string | null;
+      stroke?: string | null;
+      lineWidth?: number;
+    };
+    const filled =
+      (typeof style.fill === 'string' && style.fill !== 'none') || item.kind === 'node';
+    const stroked = typeof style.stroke === 'string' && style.stroke !== 'none';
     if (!filled && !stroked) return false;
     const reach = tolerance + (style.lineWidth ?? 0.4) / 2;
     for (const line of this.#outline(element)) {
@@ -242,7 +253,7 @@ export class SceneIndex {
     else {
       const rx = element.kind === 'Circle' ? element.radius : element.rx;
       const ry = element.kind === 'Circle' ? element.radius : element.ry;
-      const turn = element.kind === 'Ellipse' ? (((element.rotation ?? 0) * Math.PI) / 180) : 0;
+      const turn = element.kind === 'Ellipse' ? ((element.rotation ?? 0) * Math.PI) / 180 : 0;
       const ring: Point[] = [];
       for (let i = 0; i <= 48; i++) {
         const a = (i / 48) * 2 * Math.PI;
@@ -255,8 +266,11 @@ export class SceneIndex {
       }
       lines = [ring];
     }
-    const t = (element as { transform?: { a: number; b: number; c: number; d: number; e: number; f: number } })
-      .transform;
+    const t = (
+      element as {
+        transform?: { a: number; b: number; c: number; d: number; e: number; f: number };
+      }
+    ).transform;
     if (t) {
       lines = lines.map((line) =>
         line.map((q) => ({ x: t.a * q.x + t.c * q.y + t.e, y: t.b * q.x + t.d * q.y + t.f })),
@@ -286,7 +300,10 @@ export class SceneIndex {
     if (!item) return false;
     if (item.kind === 'node') return true;
     return item.elements.some(
-      (e) => e.kind === 'Circle' || e.kind === 'Ellipse' || (e.kind === 'Path' && e.shapeHint === 'rectangle'),
+      (e) =>
+        e.kind === 'Circle' ||
+        e.kind === 'Ellipse' ||
+        (e.kind === 'Path' && e.shapeHint === 'rectangle'),
     );
   }
 
@@ -340,8 +357,16 @@ export function flatten(commands: Commands): Point[][] {
         const t = i / 20;
         const u = 1 - t;
         line.push({
-          x: u * u * u * at.x + 3 * u * u * t * command.c1.x + 3 * u * t * t * command.c2.x + t * t * t * command.to.x,
-          y: u * u * u * at.y + 3 * u * u * t * command.c1.y + 3 * u * t * t * command.c2.y + t * t * t * command.to.y,
+          x:
+            u * u * u * at.x +
+            3 * u * u * t * command.c1.x +
+            3 * u * t * t * command.c2.x +
+            t * t * t * command.to.x,
+          y:
+            u * u * u * at.y +
+            3 * u * u * t * command.c1.y +
+            3 * u * t * t * command.c2.y +
+            t * t * t * command.to.y,
         });
       }
       at = command.to;

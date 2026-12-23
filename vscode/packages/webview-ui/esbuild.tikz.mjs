@@ -51,10 +51,15 @@ export async function buildTikzEditor({ production, watch }) {
   }
   await build(options);
   const size = async (file) => (await stat(path.join(out, file))).size;
-  console.log(`diagram editor: editor.js ${await size('editor.js')} bytes, editor.css ${await size('editor.css')} bytes`);
+  console.log(
+    `diagram editor: editor.js ${await size('editor.js')} bytes, editor.css ${await size('editor.css')} bytes`,
+  );
 }
 
 // `node esbuild.tikz.mjs` builds the editor alone.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await buildTikzEditor({ production: process.argv.includes('--production'), watch: process.argv.includes('--watch') });
+  await buildTikzEditor({
+    production: process.argv.includes('--production'),
+    watch: process.argv.includes('--watch'),
+  });
 }

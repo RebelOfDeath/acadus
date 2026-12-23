@@ -37,7 +37,9 @@ export async function rasterizeSvg(file: Blob): Promise<Blob> {
     canvas.height = Math.round(height * scale);
     canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
     return await new Promise((resolve, reject) =>
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not draw the SVG.')))),
+      canvas.toBlob((blob) =>
+        blob ? resolve(blob) : reject(new Error('Could not draw the SVG.')),
+      ),
     );
   } finally {
     URL.revokeObjectURL(url);

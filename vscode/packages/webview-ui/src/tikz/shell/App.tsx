@@ -85,7 +85,10 @@ export function App(props: { store: Store; page: PageStateStore }) {
 
   const nothing = snapshot && snapshot.figures.length === 0 && store.source.trim() !== '';
   const broken =
-    snapshot && !nothing && store.index?.items.size === 0 && snapshot.diagnostics.some((d) => d.severity === 'error')
+    snapshot &&
+    !nothing &&
+    store.index?.items.size === 0 &&
+    snapshot.diagnostics.some((d) => d.severity === 'error')
       ? snapshot.diagnostics.find((d) => d.severity === 'error')
       : undefined;
   const blank = snapshot && !nothing && !broken && store.index?.items.size === 0;
@@ -108,7 +111,13 @@ export function App(props: { store: Store; page: PageStateStore }) {
         <Rail store={store} />
         <main class="tz-main">
           <div class="tz-stage" hidden={view === 'tex'}>
-            <div ref={stage} class="tz-canvas" tabIndex={0} role="application" aria-label="Diagram canvas. Arrow keys move the selection." />
+            <div
+              ref={stage}
+              class="tz-canvas"
+              tabIndex={0}
+              role="application"
+              aria-label="Diagram canvas. Arrow keys move the selection."
+            />
             <Notices store={store} />
             {!snapshot ? (
               <div class="tz-cover">
@@ -126,7 +135,11 @@ export function App(props: { store: Store; page: PageStateStore }) {
               <div class="tz-cover" role="alert">
                 <h2>The source cannot be read yet</h2>
                 <p>{broken.message}</p>
-                <button type="button" class="tz-text-button" onClick={() => store.openSource(broken.range)}>
+                <button
+                  type="button"
+                  class="tz-text-button"
+                  onClick={() => store.openSource(broken.range)}
+                >
                   Open the source
                 </button>
               </div>
@@ -148,10 +161,14 @@ export function App(props: { store: Store; page: PageStateStore }) {
                   tabIndex={tab === id ? 0 : -1}
                   onClick={() => setTab(id)}
                   onKeyDown={(event) => {
-                    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                    const step =
+                      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
                     if (!step) return;
                     event.preventDefault();
-                    const next = TABS[(TABS.findIndex(([t]) => t === id) + step + TABS.length) % TABS.length]![0];
+                    const next =
+                      TABS[
+                        (TABS.findIndex(([t]) => t === id) + step + TABS.length) % TABS.length
+                      ]![0];
                     setTab(next);
                     document.getElementById(`tz-tab-${next}`)?.focus();
                   }}
@@ -177,7 +194,9 @@ export function App(props: { store: Store; page: PageStateStore }) {
           Canvas is approximate
         </span>
       </footer>
-      {menu && canvas ? <ContextMenu store={store} canvas={canvas} at={menu} onClose={closeMenu} /> : null}
+      {menu && canvas ? (
+        <ContextMenu store={store} canvas={canvas} at={menu} onClose={closeMenu} />
+      ) : null}
     </div>
   );
 }

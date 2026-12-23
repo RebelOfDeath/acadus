@@ -1,4 +1,11 @@
-import type { EditAction, EditOutcome, GraphicAsset, SessionSnapshot, TikzSession, WorldPoint } from '@acadus/tikz-engine';
+import type {
+  EditAction,
+  EditOutcome,
+  GraphicAsset,
+  SessionSnapshot,
+  TikzSession,
+  WorldPoint,
+} from '@acadus/tikz-engine';
 import { createClient, type ProtocolClient, type WithCommon } from '../protocol';
 import type { MessageTransport } from '../protocol';
 import type { Editor, EditorState, Tool } from './editor';
@@ -53,9 +60,13 @@ export function smallestChange(before: string, after: string) {
   while (start < max && before.charCodeAt(start) === after.charCodeAt(start)) start++;
   if (start > 0 && isSurrogate(before.charCodeAt(start - 1), 0xd800)) start--;
   let end = 0;
-  while (end < max - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+  while (end < max - start && before[before.length - 1 - end] === after[after.length - 1 - end])
+    end++;
   if (end > 0 && isSurrogate(before.charCodeAt(before.length - end), 0xdc00)) end--;
-  return { range: { from: start, to: before.length - end }, text: after.slice(start, after.length - end) };
+  return {
+    range: { from: start, to: before.length - end },
+    text: after.slice(start, after.length - end),
+  };
 }
 const isSurrogate = (unit: number, first: number) => unit >= first && unit < first + 0x400;
 
@@ -76,14 +87,19 @@ export function mapAction(action: EditAction, map: IdMap): EditAction | undefine
   const walk = (value: Record<string, unknown>): Record<string, unknown> => {
     const out: Record<string, unknown> = { ...value };
     for (const [key, v] of Object.entries(out)) {
-      if (/^(elementId|handleId|nodeSourceId|nodeId|hostPathSourceId|anchorElementId|targetId|matrixSourceId|parentSourceId|childSourceId|siblingSourceId|axisId|plotId)$/.test(key)) {
+      if (
+        /^(elementId|handleId|nodeSourceId|nodeId|hostPathSourceId|anchorElementId|targetId|matrixSourceId|parentSourceId|childSourceId|siblingSourceId|axisId|plotId)$/.test(
+          key,
+        )
+      ) {
         if (typeof v === 'string') out[key] = id(v);
       } else if (key === 'elementIds' && Array.isArray(v)) out[key] = v.map((x: string) => id(x));
-      else if (key === 'actions' && Array.isArray(v)) out[key] = v.map((x) => walk(x as Record<string, unknown>));
+      else if (key === 'actions' && Array.isArray(v))
+        out[key] = v.map((x) => walk(x as Record<string, unknown>));
     }
     return out;
   };
-  const mapped = walk(action as unknown as Record<string, unknown>) as unknown as EditAction;
+  const mapped = walk(action) as unknown as EditAction;
   return lost ? undefined : mapped;
 }
 
@@ -293,7 +309,12 @@ export class Store implements Editor {
   #onDocument(document: { source: string; version: number; context: string }): void {
     const contextChanged = document.context !== this.#context;
     if (document.version < this.#doc.version) return;
-    if (document.version === this.#doc.version && document.source === this.#doc.source && !contextChanged) return;
+    if (
+      document.version === this.#doc.version &&
+      document.source === this.#doc.source &&
+      !contextChanged
+    )
+      return;
     this.#doc = { source: document.source, version: document.version };
     this.#context = document.context;
     for (const resolve of this.#versionWaiters.splice(0)) resolve();
@@ -312,7 +333,12 @@ export class Store implements Editor {
     let best: string | undefined;
     let size = Infinity;
     for (const item of index.items.values()) {
-      if (item.from <= range.from && range.to <= item.to && item.to - item.from < size && item.bounds) {
+      if (
+        item.from <= range.from &&
+        range.to <= item.to &&
+        item.to - item.from < size &&
+        item.bounds
+      ) {
         best = item.id;
         size = item.to - item.from;
       }
@@ -351,7 +377,9 @@ export class Store implements Editor {
       try {
         snapshot = await this.#session.update(this.#input(this.#doc.source));
       } catch (error) {
-        this.notify(`The picture could not be drawn: ${error instanceof Error ? error.message : String(error)}`);
+        this.notify(
+          `The picture could not be drawn: ${error instanceof Error ? error.message : String(error)}`,
+        );
         return;
       }
       this.renderMs = performance.now() - started;
@@ -442,8 +470,13 @@ export class Store implements Editor {
         this.#shown = new SceneIndex(snapshot);
         wanted.done?.(ms);
         const base = this.#gesture?.index ?? this.#index;
-        const selection = base ? remapIds(base, this.#shown, this.#gesture?.selection ?? this.#state.selection) : [];
-        this.#set({ snapshot, selection: selection.length > 0 ? selection : this.#state.selection });
+        const selection = base
+          ? remapIds(base, this.#shown, this.#gesture?.selection ?? this.#state.selection)
+          : [];
+        this.#set({
+          snapshot,
+          selection: selection.length > 0 ? selection : this.#state.selection,
+        });
       }
     } finally {
       this.#tempRunning = false;
@@ -463,7 +496,10 @@ export class Store implements Editor {
     if (!index || this.#stale || this.#gesture || !this.#state.open?.editable) return undefined;
     const gesture = new ActiveGesture(index, [...this.#state.selection], {
       apply: (action, tolerance) =>
-        this.#session.apply(action, tolerance === undefined ? {} : { pointerTolerancePt: tolerance }),
+        this.#session.apply(
+          action,
+          tolerance === undefined ? {} : { pointerTolerancePt: tolerance },
+        ),
       show: (source, done) => this.#showTemp(source, done),
       end: () => {
         this.#gesture = undefined;
@@ -529,7 +565,8 @@ export class Store implements Editor {
           return false;
         }
         if (answer.ok) {
-          if (result.selectIds) this.#nextSelection = { source: result.source, ids: result.selectIds };
+          if (result.selectIds)
+            this.#nextSelection = { source: result.source, ids: result.selectIds };
           if (this.#doc.version < answer.version) {
             this.#doc = { source: result.source, version: answer.version };
             this.#changed();
@@ -616,14 +653,24 @@ export class Store implements Editor {
         this.#context,
       );
       const parsed = new SceneIndex(
-        await this.#scratch.update({ source: wrapped, context: this.#context, graphics: this.#graphics }),
+        await this.#scratch.update({
+          source: wrapped,
+          context: this.#context,
+          graphics: this.#graphics,
+        }),
       );
-      const all = [...parsed.items.values()].filter((item) => item.from >= 0).sort((a, b) => a.from - b.from);
+      const all = [...parsed.items.values()]
+        .filter((item) => item.from >= 0)
+        .sort((a, b) => a.from - b.from);
       const statements = all.filter((item) => !item.parent && item.kind !== 'attached');
       const snippets = statements.map((item) => parsed.snapshot.source.slice(item.from, item.to));
-      if (snippets.length === 0) return { ok: false, reason: 'There is no TikZ statement to insert.' };
+      if (snippets.length === 0)
+        return { ok: false, reason: 'There is no TikZ statement to insert.' };
       const center = parsed.bounds
-        ? { x: (parsed.bounds.minX + parsed.bounds.maxX) / 2, y: (parsed.bounds.minY + parsed.bounds.maxY) / 2 }
+        ? {
+            x: (parsed.bounds.minX + parsed.bounds.maxX) / 2,
+            y: (parsed.bounds.minY + parsed.bounds.maxY) / 2,
+          }
         : { x: 0, y: 0 };
       const snapshot = this.#index!.snapshot;
       const figure = snapshot.figures[snapshot.figureIndex];
@@ -645,7 +692,10 @@ export class Store implements Editor {
     return this.engine.worldPoint(this.engine.pt(c.x), this.engine.pt(c.y));
   }
 
-  async insertImages(images: readonly ImportResult[] | readonly File[], at?: WorldPoint): Promise<void> {
+  async insertImages(
+    images: readonly ImportResult[] | readonly File[],
+    at?: WorldPoint,
+  ): Promise<void> {
     const target = at ?? this.#center();
     const results: ImportResult[] = [];
     for (const image of images) {
@@ -675,15 +725,28 @@ export class Store implements Editor {
 
   async #import(file: File): Promise<ImportResult> {
     const type = imageType(file);
-    if (!type) return { ok: false, needsRaster: false, reason: `${file.name} is not a PNG, JPG, PDF or SVG file.` };
+    if (!type)
+      return {
+        ok: false,
+        needsRaster: false,
+        reason: `${file.name} is not a PNG, JPG, PDF or SVG file.`,
+      };
     try {
       const send = async (name: string, mimeType: string, blob: Blob) =>
         this.client.request('importImage', { name, mimeType, dataBase64: await toBase64(blob) });
       const result = await send(file.name, type, file);
       if (result.ok || !result.needsRaster) return result;
-      return await send(file.name.replace(/\.svg$/i, '.png'), 'image/png', await rasterizeSvg(file));
+      return await send(
+        file.name.replace(/\.svg$/i, '.png'),
+        'image/png',
+        await rasterizeSvg(file),
+      );
     } catch (error) {
-      return { ok: false, needsRaster: false, reason: error instanceof Error ? error.message : String(error) };
+      return {
+        ok: false,
+        needsRaster: false,
+        reason: error instanceof Error ? error.message : String(error),
+      };
     }
   }
 
@@ -796,7 +859,11 @@ interface GestureHooks {
   show(source: string, done?: (ms: number) => void): void;
   end(): void;
   drop(): void;
-  commit(label: string, change: (map: IdMap) => Change | Promise<Change>, planned: SceneIndex): Promise<boolean>;
+  commit(
+    label: string,
+    change: (map: IdMap) => Change | Promise<Change>,
+    planned: SceneIndex,
+  ): Promise<boolean>;
   notify(message: string): void;
 }
 
@@ -814,7 +881,8 @@ class ActiveGesture implements Gesture {
     this.#original = index;
   }
 
-  map: IdMap = (id) => (this.index === this.#original ? id : remapId(this.#original, this.index, id));
+  map: IdMap = (id) =>
+    this.index === this.#original ? id : remapId(this.#original, this.index, id);
 
   apply(action: EditAction, pointerTolerancePt?: number): EditOutcome {
     if (this.cancelled) return { ok: false, reason: DRAG_LOST };
@@ -854,10 +922,11 @@ class ActiveGesture implements Gesture {
     const planned = this.index;
     return this.hooks.commit(
       label,
-      (again) => change((id) => {
-        const current = this.map(id);
-        return current === undefined ? undefined : again(current);
-      }),
+      (again) =>
+        change((id) => {
+          const current = this.map(id);
+          return current === undefined ? undefined : again(current);
+        }),
       planned,
     );
   }

@@ -59,7 +59,9 @@ export class SvgLayer {
         this.#parts.delete(id);
       }
     }
-    const changed = model.parts.filter((p) => this.#parts.get(p.partId)?.fingerprint !== p.fingerprint);
+    const changed = model.parts.filter(
+      (p) => this.#parts.get(p.partId)?.fingerprint !== p.fingerprint,
+    );
     const fresh = this.#parseParts(changed);
     let previous: SVGElement | null = null;
     for (const part of model.parts) {
@@ -72,8 +74,11 @@ export class SvgLayer {
       }
       if (!installed) continue;
       installed.sourceId = part.sourceId;
-      const wantedNext: ChildNode | null = previous ? previous.nextSibling : this.content.firstChild;
-      if (wantedNext !== installed.element) this.content.insertBefore(installed.element, wantedNext);
+      const wantedNext: ChildNode | null = previous
+        ? previous.nextSibling
+        : this.content.firstChild;
+      if (wantedNext !== installed.element)
+        this.content.insertBefore(installed.element, wantedNext);
       previous = installed.element;
     }
     this.#applyOffset();
