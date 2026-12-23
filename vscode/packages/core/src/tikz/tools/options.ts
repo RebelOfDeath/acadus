@@ -107,11 +107,16 @@ export function editOptions(
       pending.delete(key);
     }
   }
-  while (entries.length > 0 && entries[entries.length - 1]!.trim() === '') entries.pop();
+  // A list that ends in a comma, usually one entry per line, keeps it and the line break after it.
+  let end: string | undefined;
+  while (entries.length > 0 && entries[entries.length - 1]!.trim() === '') end = entries.pop();
+  if (entries.length === 0) end = undefined;
+  const lead = /^\s*\n[ \t]*/.exec(entries[entries.length - 1] ?? '')?.[0];
   for (const [key, value] of pending) {
     const entry = written(key, value);
-    entries.push(entries.length === 0 ? entry : ` ${entry}`);
+    entries.push(entries.length === 0 ? entry : `${lead ?? ' '}${entry}`);
   }
+  if (end !== undefined && entries.length > 0) entries.push(end);
   const inner = entries.join(',').replace(/^ (?=\S)/, '');
   return `[${inner}]`;
 }

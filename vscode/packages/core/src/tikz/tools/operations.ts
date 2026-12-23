@@ -44,6 +44,8 @@ const refuse: (reason: string) => never = (reason) => {
 };
 
 const CM = 28.4527559055;
+/** Nodes whose centres differ by less across a row or column count as in it: 1.5 mm. */
+const IN_LINE_PT = 0.15 * CM;
 const SIDES = [
   'left',
   'right',
@@ -446,13 +448,40 @@ export class Editing {
     }
     const refs = sorted.map((e) => e.name ?? this.startIdOf(e.id));
     let edge = vertical ? low(sorted[0]!.box) : high(sorted[0]!.box);
-    for (const ref of refs.slice(1)) {
+    for (const [position, ref] of refs.slice(1).entries()) {
       const element = this.find(ref);
       const box = element.box;
+      // A node in line with the one before it is written next to it, with the gap as TikZ reads it.
+      if (
+        op.gap !== undefined &&
+        (await this.writtenNextTo(element, refs[position]!, vertical, op.gap))
+      ) {
+        const now = this.find(ref).box;
+        edge = vertical ? low(now) : high(now);
+        continue;
+      }
       const delta = vertical ? edge - gap - high(box) : edge + gap - low(box);
       await this.moveBy(element, vertical ? 0 : delta, vertical ? delta : 0);
       edge = vertical ? low(box) + delta : high(box) + delta;
     }
+  }
+
+  private async writtenNextTo(
+    element: DescribedElement,
+    previous: string,
+    vertical: boolean,
+    gap: number,
+  ): Promise<boolean> {
+    const target = this.find(previous);
+    const statement = this.statement(element.id);
+    if (element.kind !== 'node' && element.kind !== 'image') return false;
+    if (!statement || target.name === undefined || !this.hasPositioning()) return false;
+    const mine = center(element.box);
+    const theirs = center(target.box);
+    if (Math.abs(vertical ? mine.x - theirs.x : mine.y - theirs.y) > IN_LINE_PT) return false;
+    const item = this.nodeItem(statement);
+    if (!item) return false;
+    return this.placeRelative(statement, item, vertical ? 'below' : 'right', gap, target.name);
   }
 
   // Sizes, text and styles
