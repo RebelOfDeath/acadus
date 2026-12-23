@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "rootDir": ".",
+    "paths": {
+      "@tikz-editor/core": ["./vendor/core/src/index.ts"],
+      "@tikz-editor/core/*": ["./vendor/core/src/*"],
+      "@tikz-editor/lezer-tex": ["./vendor/lezer-tex/src/index.ts"],
+      "@tikz-editor/lezer-tex/*": ["./vendor/lezer-tex/src/*"],
+      "@tikz-editor/lezer-tikz": ["./vendor/lezer-tikz/src/index.ts"],
+      "@tikz-editor/lezer-tikz/*": ["./vendor/lezer-tikz/src/*"]
+    }
+  },
+  "include": ["src", "test"]
+}

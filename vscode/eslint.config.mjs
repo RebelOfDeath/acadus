@@ -15,6 +15,9 @@ export default defineConfig(
       'artifacts/**',
       'packages/extension/media/webview/**',
       'packages/test-fixtures/fixtures/**',
+      // The vendored TikZ engine is kept as upstream wrote it, and its declarations are generated.
+      'packages/tikz-engine/vendor/**',
+      'packages/tikz-engine/types/**',
       'docs/**',
       // Runs inside VS Code next to the extension; typed against the test suite's helpers, not part of the build.
       'scripts/capture-current/driver.ts',
