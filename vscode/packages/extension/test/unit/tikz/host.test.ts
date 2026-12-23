@@ -15,6 +15,7 @@ import {
   missingLibraries,
   preambleInsertion,
 } from '../../../src/tikz/libraries';
+import { serial } from '../../../src/tikz/serial';
 
 const picture = (name: string): string =>
   `\\begin{tikzpicture}\n\\node {${name}};\n\\end{tikzpicture}\n`;
@@ -101,6 +102,21 @@ describe('following a picture', () => {
     expect(versions.of('a', 'y')).toBe(2);
     expect(versions.of('a', 'x')).toBe(3);
     expect(versions.of('b', 'x')).toBe(1);
+  });
+});
+
+describe('edits and undo', () => {
+  it('take turns, so an undo does not overtake the edit before it', async () => {
+    const turn = serial();
+    const done: string[] = [];
+    const edit = turn(
+      () => new Promise<void>((resolve) => setTimeout(() => resolve(void done.push('edit')), 5)),
+    );
+    const failed = turn(() => Promise.reject(new Error('no')));
+    const undo = turn(() => Promise.resolve(void done.push('undo')));
+    await expect(failed).rejects.toThrow('no');
+    await Promise.all([edit, undo]);
+    expect(done).toEqual(['edit', 'undo']);
   });
 });
 

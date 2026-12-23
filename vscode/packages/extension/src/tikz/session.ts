@@ -32,6 +32,7 @@ import { resolveDropped } from './dropped';
 import { type DocumentVersions, type Followed, followPicture } from './follow';
 import { tikzHtml, type PanelState } from './html';
 import { LIBRARY_NAME, missingLibraries, preambleInsertion } from './libraries';
+import { serial } from './serial';
 
 type Events = WithCommon<TikzProtocol>;
 
@@ -90,6 +91,8 @@ export class TikzEditorSession implements vscode.Disposable {
   /** The `\acadusvalue` ids of the context the page has. */
   private valueIds = '';
   private opened = false;
+  /** Edits, undo and redo take turns, so an undo takes back the edit sent before it. */
+  private readonly turn = serial();
   private disposed = false;
   private document: vscode.TextDocument;
   /** For the integration tests. */
@@ -124,7 +127,7 @@ export class TikzEditorSession implements vscode.Disposable {
     };
     this.endpoint = new ViewEndpoint<TikzProtocol>(channel, {
       requests: {
-        applyChange: (p) => this.applyChange(p),
+        applyChange: (p) => this.turn(() => this.applyChange(p)),
         loadGraphics: ({ names }) => this.loadGraphics(names),
         importImage: (p) => this.importImage(p.name, p.dataBase64),
         pickImages: () => this.pickImages(),
@@ -142,8 +145,8 @@ export class TikzEditorSession implements vscode.Disposable {
         selection: ({ ranges }) => this.selectInSource(ranges),
         openSource: ({ range }) => void this.openSource(range),
         figure: ({ index }) => this.showFigure(index),
-        undo: () => void this.history('undo'),
-        redo: () => void this.history('redo'),
+        undo: () => void this.turn(() => this.history('undo')),
+        redo: () => void this.turn(() => this.history('redo')),
         setSettings: (settings) => void ctx.setSettings(settings),
         error: ({ message }) => {
           this.problems.push(message);
