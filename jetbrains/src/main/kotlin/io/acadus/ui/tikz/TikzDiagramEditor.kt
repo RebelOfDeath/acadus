@@ -5,6 +5,8 @@ import com.intellij.ide.ui.LafManagerListener
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CustomShortcutSet
+import com.intellij.openapi.actionSystem.KeyboardShortcut
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
@@ -31,6 +33,7 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -54,11 +57,14 @@ import org.cef.misc.IntRef
 import org.cef.misc.StringRef
 import org.cef.network.CefRequest
 import org.cef.network.CefResponse
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
 import java.beans.PropertyChangeListener
 import java.nio.file.Path
 import java.security.SecureRandom
 import java.util.Base64
 import javax.swing.JComponent
+import javax.swing.KeyStroke
 
 /** The editor-tab "file" of the diagram of one source file. Not on disk, so never restored on reopen. */
 class TikzDiagramVirtualFile(val source: VirtualFile, @Volatile var figureIndex: Int) : LightVirtualFile("${source.name} (diagram)") {
@@ -113,6 +119,7 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
         }
         serve()
         keepShortcutsInFields()
+        keepCanvasShortcuts()
         val connection = ApplicationManager.getApplication().messageBus.connect(this)
         connection.subscribe(LafManagerListener.TOPIC, LafManagerListener { applyTheme() })
         connection.subscribe(EditorColorsManager.TOPIC, EditorColorsListener { applyTheme() })
@@ -144,6 +151,33 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
                     (browser.cefBrowser.focusedFrame ?: browser.cefBrowser.mainFrame)?.let(command)
                 }
             }.registerCustomShortcutSet(shortcuts, browser.component, this)
+        }
+    }
+
+    /**
+     * The canvas's own shortcuts with Ctrl or Cmd. A keymap may give them to the IDE (Ctrl+D compares files),
+     * so this component claims them and hands them to the page as the key press it would have had.
+     */
+    private fun keepCanvasShortcuts() {
+        val modifier = if (SystemInfo.isMac) InputEvent.META_DOWN_MASK else InputEvent.CTRL_DOWN_MASK
+        for ((key, codes) in CANVAS_KEYS) {
+            for (shift in listOf(false, true)) {
+                val strokes = codes.map { code ->
+                    KeyboardShortcut(KeyStroke.getKeyStroke(code, modifier or if (shift) InputEvent.SHIFT_DOWN_MASK else 0), null)
+                }
+                object : DumbAwareAction() {
+                    override fun getActionUpdateThread() = ActionUpdateThread.EDT
+                    override fun update(e: AnActionEvent) {
+                        e.presentation.isEnabled = !typing
+                    }
+                    override fun actionPerformed(e: AnActionEvent) {
+                        execute(
+                            "(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', " +
+                                "{ key: '$key', ctrlKey: true, shiftKey: $shift, bubbles: true, cancelable: true }));",
+                        )
+                    }
+                }.registerCustomShortcutSet(CustomShortcutSet(*strokes.toTypedArray()), browser.component, this)
+            }
         }
     }
 
@@ -302,5 +336,18 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
 
     private companion object {
         val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "pdf", "svg")
+
+        /** `key` of the page's handler, and the key codes that type it. Undo, redo and the clipboard are not here. */
+        val CANVAS_KEYS = listOf(
+            "a" to listOf(KeyEvent.VK_A),
+            "d" to listOf(KeyEvent.VK_D),
+            "g" to listOf(KeyEvent.VK_G),
+            "0" to listOf(KeyEvent.VK_0, KeyEvent.VK_NUMPAD0),
+            "1" to listOf(KeyEvent.VK_1, KeyEvent.VK_NUMPAD1),
+            "=" to listOf(KeyEvent.VK_EQUALS, KeyEvent.VK_PLUS, KeyEvent.VK_ADD),
+            "-" to listOf(KeyEvent.VK_MINUS, KeyEvent.VK_SUBTRACT),
+            "]" to listOf(KeyEvent.VK_CLOSE_BRACKET),
+            "[" to listOf(KeyEvent.VK_OPEN_BRACKET),
+        )
     }
 }
