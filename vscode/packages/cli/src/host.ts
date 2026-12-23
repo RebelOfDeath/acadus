@@ -48,6 +48,8 @@ import {
   SystemClock,
   type SettingKey,
   type SettingValue,
+  TikzEngineKey,
+  tikzEngineAt,
   type WorkspaceResolver,
 } from '@acadus/core';
 import { CliPrompts, type CliPromptsOptions } from './platform/CliPrompts';
@@ -68,6 +70,14 @@ export function resourcesDir(): string {
   const found = candidates.find((dir) => existsSync(path.join(dir, 'reference.conf')));
   if (!found) throw new Error(`The Acadus resource folder was not found next to ${here}.`);
   return found;
+}
+
+/** The diagram engine: beside the bundle, or in its own package when run from source. */
+export function tikzEngineFile(): string {
+  const here = import.meta.dirname;
+  const beside = path.join(here, 'tikz-engine', 'engine.mjs');
+  if (existsSync(beside)) return beside;
+  return path.join(here, '..', '..', 'tikz-engine', 'dist', 'engine.mjs');
 }
 
 /** A registration without some of its keys (the implementation area has a stand-in manifest reader). */
@@ -115,6 +125,7 @@ export const CLI_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerExecServices,
   registerExpServices,
   registerOpsServices,
+  (registry) => registry.register(TikzEngineKey, () => tikzEngineAt(tikzEngineFile())),
 ];
 
 export interface CliHostOptions {

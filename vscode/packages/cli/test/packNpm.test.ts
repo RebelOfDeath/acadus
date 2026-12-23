@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PUBLISHED_NAME, publishedManifest } from '../scripts/pack-npm.mjs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import {
+  missingFiles,
+  PUBLISHED_NAME,
+  publishedManifest,
+  REQUIRED_FILES,
+} from '../scripts/pack-npm.mjs';
 
 const manifest = JSON.parse(
   readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'),
@@ -18,5 +25,19 @@ describe('the package published to npm', () => {
     expect(published).not.toHaveProperty('scripts');
     expect(published).not.toHaveProperty('devDependencies');
     expect(published).not.toHaveProperty('dependencies');
+  });
+
+  it('is refused without the diagram engine or its licence notices', () => {
+    const folder = mkdtempSync(path.join(os.tmpdir(), 'acadus-pack-test-'));
+    try {
+      expect(missingFiles(folder)).toContain('dist/tikz-engine/notices/README.md');
+      for (const file of REQUIRED_FILES) {
+        mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
+        writeFileSync(path.join(folder, file), '');
+      }
+      expect(missingFiles(folder)).toEqual([]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

@@ -1,6 +1,7 @@
 // Bundles the CLI into one file (dist/acadus.cjs) with the resources that core reads at run time next to
 // it (dist/resources). The package has no runtime dependencies. Run with --production to minify.
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -22,6 +23,24 @@ function copyResources() {
   });
 }
 copyResources();
+
+// The diagram engine is an ES module that the CommonJS bundle loads at run time, so it is shipped beside it,
+// with the licence notices that every build of it writes.
+function copyTikzEngine() {
+  const engine = path.resolve('..', 'tikz-engine');
+  const from = path.join(engine, 'dist');
+  // The engine takes a few seconds, so a development build reuses the one that is there.
+  if (production || !existsSync(path.join(from, 'engine.mjs'))) {
+    execFileSync(process.execPath, ['esbuild.mjs', ...(production ? ['--production'] : [])], {
+      cwd: engine,
+      stdio: 'inherit',
+    });
+  }
+  const to = path.resolve('dist', 'tikz-engine');
+  rmSync(to, { recursive: true, force: true });
+  cpSync(from, to, { recursive: true });
+}
+copyTikzEngine();
 
 // web-tree-sitter's ESM entry reads import.meta.url, which is empty in a CommonJS bundle. Alias the package
 // to its CommonJS build, as the extension does.
