@@ -8,7 +8,7 @@ All notable changes to the extension are listed here. The format follows
 
 ### Added
 
-- MCP tools that let agents read and edit TikZ diagrams: `acadus_tikz_list`, `acadus_tikz_inspect` (sizes and positions in cm, and checks for overlaps, small text, figures wider than the column and more), `acadus_tikz_edit` (move, align, connect, restyle and add elements as one change), `acadus_tikz_render` (a PNG of the compiled picture) and `acadus_tikz_import_image`. The server now has 81 tools. The JetBrains plugin does not have these five.
+- MCP tools that let agents read and edit TikZ diagrams: `acadus_tikz_list`, `acadus_tikz_inspect` (sizes and positions in cm, and checks for overlaps, small text, figures wider than the column and more), `acadus_tikz_edit` (move, align, connect, restyle and add elements as one change), `acadus_tikz_render` (a PNG of the compiled picture) and `acadus_tikz_import_image`. The server now has 81 tools. The engine stops macros, loops, plots, grids and styles that would expand without end, with a diagnostic. The JetBrains plugin does not have these five.
 
 ## [3.1.0] - 2026-12-22
 

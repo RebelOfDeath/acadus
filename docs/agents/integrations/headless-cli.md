@@ -16,6 +16,25 @@ npx @acadus-io/cli status
 npm install --global @acadus-io/cli
 ```
 
+### Diagram editing
+
+The engine that reads TikZ pictures is a second package, `@acadus-io/tikz`, which you add when you want the
+[diagram tools](../ide/mcp-tools.md#diagrams). The CLI declares it as an optional peer dependency, so npm never
+installs it unasked, and the CLI never downloads it at run time.
+
+```sh
+npm install --global @acadus-io/cli @acadus-io/tikz
+# or, without installing
+npx -p @acadus-io/cli -p @acadus-io/tikz acadus mcp
+# or, in a project
+npm install --save-dev @acadus-io/cli @acadus-io/tikz
+```
+
+The two packages have the same version. With an engine of another major or minor version the diagram tools are
+off, and the message names both versions and the update command. Without the package the five `acadus_tikz_*`
+tools are not listed, and calling one by name answers with the install command. `acadus tool check_environment`
+reports the state in `diagramEditing`. The VS Code extension has the engine inside it and needs nothing.
+
 ## Commands
 
 | Command | What it does |
@@ -65,7 +84,7 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 
 ## MCP defaults
 
-`acadus mcp` serves 70 tools. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including the 5 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 81 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
+`acadus mcp` serves 65 tools, and 70 when [`@acadus-io/tikz`](#diagram-editing) is installed. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including, with that package, the 5 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 81 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
 
 | Left out | Reason |
 |---|---|

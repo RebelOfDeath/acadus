@@ -1,4 +1,5 @@
 import { TOOL_SPECS } from '@acadus/core';
+import { isTikzTool } from '../tikzEngine';
 import type { LocalTools } from '../tools';
 import { type CommandIo, type CommandResult, UsageError } from './common';
 
@@ -22,7 +23,10 @@ export async function runTool(
   options: ToolOptions,
 ): Promise<CommandResult> {
   if (options.list) {
-    for (const spec of TOOL_SPECS) io.out(`${spec.name}\t${firstSentence(spec.description)}`);
+    for (const spec of TOOL_SPECS) {
+      if (!tools.tikz.available && isTikzTool(spec.name)) continue;
+      io.out(`${spec.name}\t${firstSentence(spec.description)}`);
+    }
     return { code: 0 };
   }
   if (!options.name)
@@ -33,6 +37,8 @@ export async function runTool(
   if (!TOOL_SPECS.some((spec) => spec.name === name)) {
     throw new UsageError(`Unknown tool '${name}'. Run \`acadus tool --list\`.`);
   }
+  // Without the engine no argument matters.
+  if (!tools.tikz.available && isTikzTool(name)) await tools.callText(name);
   let args: Record<string, unknown> = {};
   if (options.args !== undefined && options.args.trim() !== '') {
     let parsed: unknown;

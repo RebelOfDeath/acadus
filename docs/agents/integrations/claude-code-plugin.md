@@ -30,7 +30,9 @@ Install only the plugins you need. Run `/reload-plugins` or restart Claude Code 
 
 ## The acadus plugin
 
-The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves 65 IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus the 11 that need an editor ([the list](headless-cli.md#mcp-defaults)). The server needs no API key.
+The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves 65 IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus the 11 that need an editor ([the list](headless-cli.md#mcp-defaults)) and the 5 diagram tools. The server needs no API key.
+
+The diagram tools make it 70. To get them, install both packages globally with `npm install -g @acadus-io/cli @acadus-io/tikz` and restart Claude Code, so that the launcher finds that `acadus` on `PATH`. The `npx` fallback fetches the CLI alone. A CLI named in the plugin option needs `@acadus-io/tikz` installed where Node finds it from that CLI, and a built checkout already has the engine.
 
 The plugin starts the server with `bin/acadus-mcp.mjs`, which tries in order: the plugin option "Acadus command" (`ACADUS_CLI`, a command split on spaces, or a path to `acadus.cjs`), an `acadus` command on `PATH`, then `npx -y @acadus-io/cli`. Set the option with `/plugin configure acadus@acadus`. When none of them starts, the launcher serves one tool, `acadus_status`, and MCP `instructions`. Both say what it tried and how to install the CLI, so Claude can tell the person. `ACADUS_MCP_NO_NPX=1` skips the `npx` step.
 

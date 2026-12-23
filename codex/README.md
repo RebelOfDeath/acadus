@@ -10,7 +10,7 @@ workflow runs it with `--check`.
 
 | Plugin | What it adds | It needs |
 |---|---|---|
-| `acadus` | The `acadus` MCP server and the skills `acadus`, `citations`, `init`, `status` and `regenerate`. | Node 20 or newer on `PATH` and the Acadus CLI (`npm install -g @acadus-io/cli`). |
+| `acadus` | The `acadus` MCP server and the skills `acadus`, `citations`, `init`, `status` and `regenerate`. | Node 20 or newer on `PATH` and the Acadus CLI (`npm install -g @acadus-io/cli`, with `@acadus-io/tikz` added for the TikZ tools). |
 | `acadus-kb` | The `acadus-kb` skill. | `acadus-kb` (`uv tool install acadus-kb`) and its server: `codex mcp add acadus-kb -- acadus-kb --kb /path/to/knowledge-base serve mcp`. |
 | `acadus-exp` | The `acadus-exp` skill. | `acadus-exp` with its MCP extra (`uv tool install 'acadus-exp[mcp]'`) and its server: `codex mcp add acadus-exp -- acadus-exp serve mcp`. |
 | `overleaf` | Overleaf's MCP server at `https://mcp.overleaf.com/mcp` and the `overleaf` skill. | An individual Overleaf premium plan. Overleaf decides which clients may sign in. |

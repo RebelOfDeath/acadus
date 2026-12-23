@@ -152,7 +152,7 @@ the folders it touches.
 ## Releases
 
 All packages share one version, and one tag `vX.Y.Z` releases all of them from the same commit.
-The packages are acadus-kb, acadus-exp, the VS Code extension, the CLI (`@acadus-io/cli` on npm), the JetBrains plugin,
+The packages are acadus-kb, acadus-exp, the VS Code extension, the CLI (`@acadus-io/cli` on npm) with its diagram engine (`@acadus-io/tikz`), the JetBrains plugin,
 the Claude Code plugins and the Codex plugins. The tag triggers `.github/workflows/release.yml`, which checks that the tag
 is `v` plus the version of every package and then publishes:
 
@@ -161,7 +161,7 @@ is `v` plus the version of every package and then publishes:
 | PyPI | acadus-kb and acadus-exp | trusted publishing, environments `pypi-kb` and `pypi-exp` |
 | VS Code Marketplace | the VSIX | trusted publishing policy on the publisher `acadus`, and the repository variable `VSCODE_TRUSTED_PUBLISHING` set to `true` |
 | Open VSX | the VSIX | trusted publishing for the namespace `acadus` with the environment `open-vsx`, and the variable `OPENVSX_PUBLISHING` set to `true` |
-| npm | `@acadus-io/cli` (the CLI; the workspace is `@acadus/cli`, renamed by `packages/cli/scripts/pack-npm.mjs`) | trusted publishing; publish the first version by hand, then add the trusted publisher on npmjs.com |
+| npm | `@acadus-io/cli` (the CLI; the workspace is `@acadus/cli`) and `@acadus-io/tikz` (the diagram engine; the workspace is `@acadus/tikz-engine`), both packed by `packages/cli/scripts/pack-npm.mjs` | trusted publishing; the owner publishes the first version of each by hand, then adds the trusted publisher on npmjs.com |
 | JetBrains Marketplace (vendor `acadus`) | the plugin | secret `JETBRAINS_MARKETPLACE_TOKEN` in the environment `jetbrains-marketplace`, and the variable `JETBRAINS_PUBLISHING` set to `true`; the first version is uploaded by hand |
 | GitHub release | every artifact, with the changelog sections of the version | none |
 
@@ -170,7 +170,7 @@ Run the workflow by hand (workflow_dispatch) to build everything without publish
 
 To release, raise the version in every place that records it (`kb` and `exp`: `pyproject.toml`,
 `__init__.py` and `uv.lock` through `uv lock`; `vscode`: the root, `packages/extension` and
-`packages/cli` `package.json` and `package-lock.json` through `npm install`; `jetbrains/gradle.properties`;
+`packages/cli` and `packages/tikz-engine` `package.json` and `package-lock.json` through `npm install`; `jetbrains/gradle.properties`;
 the `plugin.json` of each plugin in `claude/`, then `python3 scripts/sync-codex-plugins.py` for `codex/`), give each `CHANGELOG.md` a section for the new version
 and move the Unreleased notes under it, merge, and push the tag.
 

@@ -67,6 +67,20 @@ class CheckVersions(unittest.TestCase):
         self.assertIn("claude/acadus/.claude-plugin/plugin.json", labels)
         self.assertIn("codex/acadus/plugin.json", labels)
 
+    def test_the_diagram_engine_package_is_checked(self):
+        labels = [label for label, _ in check.sources()]
+        self.assertIn("vscode/packages/tikz-engine/package.json", labels)
+        self.assertIn("vscode/package-lock.json (tikz-engine)", labels)
+
+    def test_the_release_workflow_publishes_the_engine_before_the_cli_with_the_same_guards(self):
+        workflow = (HERE.parent / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        publish = workflow[workflow.index("  publish-npm:") : workflow.index("  publish-jetbrains:")]
+        self.assertIn("for package in tikz cli; do", publish)
+        self.assertIn("is not on npm yet", publish)
+        self.assertIn("is already on npm", publish)
+        self.assertIn('npm publish "./npm-dist/acadus-io-$package-$VERSION.tgz"', publish)
+        self.assertNotIn("NODE_AUTH_TOKEN", publish)
+
     def test_every_changelog_has_a_section_for_the_version(self):
         version = run(["--quiet"])[1].strip()
         for rel in check.CHANGELOGS:

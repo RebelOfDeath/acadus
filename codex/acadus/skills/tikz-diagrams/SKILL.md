@@ -11,6 +11,13 @@ them; with its server, edit the source and compile.
 
 In Codex, pass `projectPath`, the absolute path of the folder you work in, on every `acadus_*` call. The plugin's server starts in the plugin's own folder and does not know the project.
 
+## First: are the tools there?
+
+With `acadus mcp`, the diagram tools exist only when the package `@acadus-io/tikz` is installed next to the CLI.
+When no `acadus_tikz_*` tool is listed, tell the person to run
+`npm install -g @acadus-io/cli @acadus-io/tikz` and to restart the session, and stop. Do not install it
+yourself.
+
 ## The loop
 
 1. `acadus_tikz_list` finds the pictures, with caption, label and size in cm.

@@ -7,7 +7,7 @@ section: IDE plugins
 
 The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 76 in both, and 5 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 70 of these tools without an IDE. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 65 of these tools without an IDE, and 70 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-76 tools exist in both IDEs with the same names, arguments and result fields. The 5 `acadus_tikz_*` tools exist in VS Code and `acadus mcp`, and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 70 of the 81 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+76 tools exist in both IDEs with the same names, arguments and result fields. The 5 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 70 of the 81 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -435,7 +435,7 @@ Errors:
 
 ### Diagrams
 
-These tools measure and edit TikZ pictures. They are in VS Code and `acadus mcp`, not in the JetBrains plugin. Lengths are in cm with y pointing up, and positions are the centres of elements. Measurements come from a TikZ engine that approximates TeX, so `acadus_tikz_render` is the reference for how a picture prints. The `tikz-diagrams` skill of the `acadus` plugin teaches the loop of inspecting, editing, rendering and looking.
+These tools measure and edit TikZ pictures. They are in VS Code and, with the package `@acadus-io/tikz`, in `acadus mcp`. The JetBrains plugin does not have them. Lengths are in cm with y pointing up, and positions are the centres of elements. Measurements come from a TikZ engine that approximates TeX, so `acadus_tikz_render` is the reference for how a picture prints. The `tikz-diagrams` skill of the `acadus` plugin teaches the loop of inspecting, editing, rendering and looking.
 
 An element is named by its node name or by the id `acadus_tikz_inspect` gave it. Ids belong to one state of the file. Node names stay.
 

@@ -32,6 +32,8 @@ codex plugin add acadus@acadus
 
 The `acadus` plugin gives Codex the Acadus tools and the skills `acadus:init`, `acadus:status`, `acadus:regenerate` and `acadus:tikz-diagrams`, which makes and fixes TikZ figures. Type `$` in Codex and pick one. It needs the `acadus` command too (`npm install -g @acadus-io/cli`).
 
+To let either agent measure and edit TikZ figures, also install the diagram engine: `npm install -g @acadus-io/cli @acadus-io/tikz`, then restart the agent.
+
 The `acadus-kb` and `acadus-exp` plugins add their skills. Codex cannot tell their servers which folder to use, so you add each server once:
 
 ```sh

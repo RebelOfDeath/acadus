@@ -36,7 +36,7 @@ IDE settings stay in the IDE. PyCharm keeps them in `options/acadus*.xml` and `.
 - A change that an older reader cannot accept raises the version number of the format, and the old version stays readable.
 - Writers that rewrite a file keep keys they do not know. The IDEs rewrite the manifest as a whole document, which keeps unknown keys but not YAML comments or quoting.
 - Writes to shared state files are atomic: write a temporary file next to the target and move it over.
-- Every part has the same version, and one tag `vX.Y.Z` releases them together: acadus-kb and acadus-exp on PyPI, the VS Code extension and the JetBrains plugin on their marketplaces, the CLI as `@acadus-io/cli` on npm. Each CLI reports its version with `--version`.
+- Every part has the same version, and one tag `vX.Y.Z` releases them together: acadus-kb and acadus-exp on PyPI, the VS Code extension and the JetBrains plugin on their marketplaces, the CLI as `@acadus-io/cli` and its diagram engine as `@acadus-io/tikz` on npm. The CLI works with an engine of the same major and minor version. Each CLI reports its version with `--version`.
 - Tests in each package guard the contracts: the shared fixtures for run records (`exp/fixtures/run-format/`), the manifest fixtures, and the documentation consistency tests in `kb/tests/test_docs.py` and `exp/tests/test_docs.py`.
 
 See [The .acadus folder](acadus-folder.md) for every path, and [How the parts exchange data](../integrations/data-exchange.md) for who reads what.

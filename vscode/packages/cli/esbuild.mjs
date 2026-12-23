@@ -24,23 +24,21 @@ function copyResources() {
 }
 copyResources();
 
-// The diagram engine is an ES module that the CommonJS bundle loads at run time, so it is shipped beside it,
-// with the licence notices that every build of it writes.
-function copyTikzEngine() {
+// The diagram engine is a package of its own (@acadus-io/tikz) that the CLI loads at run time, so nothing of
+// it is copied here. A checkout uses the build in packages/tikz-engine, which is made now if it is missing.
+function buildTikzEngine() {
   const engine = path.resolve('..', 'tikz-engine');
-  const from = path.join(engine, 'dist');
+  // A copy an earlier build left here would ship with the package.
+  rmSync(path.resolve('dist', 'tikz-engine'), { recursive: true, force: true });
   // The engine takes a few seconds, so a development build reuses the one that is there.
-  if (production || !existsSync(path.join(from, 'engine.mjs'))) {
+  if (production || !existsSync(path.join(engine, 'dist', 'engine.mjs'))) {
     execFileSync(process.execPath, ['esbuild.mjs', ...(production ? ['--production'] : [])], {
       cwd: engine,
       stdio: 'inherit',
     });
   }
-  const to = path.resolve('dist', 'tikz-engine');
-  rmSync(to, { recursive: true, force: true });
-  cpSync(from, to, { recursive: true });
 }
-copyTikzEngine();
+buildTikzEngine();
 
 // web-tree-sitter's ESM entry reads import.meta.url, which is empty in a CommonJS bundle. Alias the package
 // to its CommonJS build, as the extension does.
@@ -71,3 +69,5 @@ await build({
   logLevel: 'info',
 });
 chmodSync(outfile, 0o755);
+// A map left by a development build would ship with the package.
+if (production) rmSync(`${outfile}.map`, { force: true });

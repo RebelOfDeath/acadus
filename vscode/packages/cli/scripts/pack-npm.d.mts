@@ -1,10 +1,8 @@
-/** The package name the CLI is published under on npm. */
-export declare const PUBLISHED_NAME: string;
-/** The package.json that is published: the workspace's, renamed, without scripts and development dependencies. */
-export declare function publishedManifest(
-  manifest: Record<string, unknown>,
-): Record<string, unknown>;
-/** Files the package cannot go without, relative to it. */
-export declare const REQUIRED_FILES: readonly string[];
-/** The required files that `folder` does not have. */
-export declare function missingFiles(folder: string): string[];
+export const PUBLISHED_NAME: string;
+export const TIKZ_NAME: string;
+export const MAX_CLI_BYTES: number;
+export const TIKZ_REQUIRED_FILES: readonly string[];
+export function missingFiles(folder: string, required?: readonly string[]): string[];
+export function peerRange(version: string): string;
+export function publishedManifest(manifest: Record<string, unknown>): Record<string, unknown>;
+export function tikzManifest(cli: Record<string, unknown>): Record<string, unknown>;

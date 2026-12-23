@@ -8,7 +8,7 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
 
 ### Added
 
-- `acadus mcp` serves five tools for TikZ figures, `acadus_tikz_list`, `acadus_tikz_inspect`, `acadus_tikz_edit`, `acadus_tikz_render` and `acadus_tikz_import_image`, which makes 70. The package includes the diagram engine and its license notices, so it is about 7.6 MB where it was 0.9 MB.
+- Five tools for TikZ figures, `acadus_tikz_list`, `acadus_tikz_inspect`, `acadus_tikz_edit`, `acadus_tikz_render` and `acadus_tikz_import_image`. Their engine is a package of its own that you add with `npm install -g @acadus-io/cli @acadus-io/tikz`. With it `acadus mcp` serves 70 tools, without it 65. `acadus_check_environment` reports the state.
 
 ## [3.1.0] - 2026-12-22
 

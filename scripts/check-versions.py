@@ -73,9 +73,12 @@ def sources() -> list[tuple[str, object]]:
         ("vscode/package.json", lambda: json_version("vscode/package.json")),
         ("vscode/packages/extension/package.json", lambda: json_version("vscode/packages/extension/package.json")),
         ("vscode/packages/cli/package.json", lambda: json_version("vscode/packages/cli/package.json")),
+        # Published as @acadus-io/tikz, with the version of the CLI that loads it.
+        ("vscode/packages/tikz-engine/package.json", lambda: json_version("vscode/packages/tikz-engine/package.json")),
         ("vscode/package-lock.json (root)", lambda: npm_lock("")),
         ("vscode/package-lock.json (extension)", lambda: npm_lock("packages/extension")),
         ("vscode/package-lock.json (cli)", lambda: npm_lock("packages/cli")),
+        ("vscode/package-lock.json (tikz-engine)", lambda: npm_lock("packages/tikz-engine")),
         ("jetbrains/gradle.properties", lambda: gradle_properties("jetbrains/gradle.properties")),
     ]
     manifests = [*(ROOT / "claude").glob("*/.claude-plugin/plugin.json"), *(ROOT / "codex").glob("*/plugin.json")]

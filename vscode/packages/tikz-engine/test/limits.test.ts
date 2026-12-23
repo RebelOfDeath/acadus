@@ -9,7 +9,10 @@ const statement = (definitions: string): string => `${definitions}\n${picture('\
 
 const chain = Array.from(
   { length: 8 },
-  (_, level) => `s${level}/.style={${Array(10).fill(`s${level + 1}`).join(',')}}`,
+  (_, level) =>
+    `s${level}/.style={${Array(10)
+      .fill(`s${level + 1}`)
+      .join(',')}}`,
 ).join(', ');
 
 const cases: Record<string, [code: string, source: string]> = {

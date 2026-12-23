@@ -19,7 +19,8 @@ import {
   type ToolHandlers,
   UnknownToolError,
 } from '@acadus/core';
-import type { CliHost } from '../host';
+import { type CliHost, tikzEngine } from '../host';
+import { isTikzTool, withTikzState } from '../tikzEngine';
 import { preparingHandlers } from '../tools';
 import { cardResources, cardToolMeta, readCard } from './apps/resources';
 import { adaptNextSteps, SERVER_INSTRUCTIONS, servedSpecs } from './tools';
@@ -167,16 +168,26 @@ export function createMcpServer(host: CliHost, options: { version: string }): Cr
     { capabilities: { tools: {}, resources: {} }, instructions: SERVER_INSTRUCTIONS },
   );
   const asker = elicitationAsker(server);
+  // Looked up once: a package installed later is found by the next server.
+  const tikz = tikzEngine();
   const toolbox = new Toolbox({
     specs: servedSpecs(),
-    handlers: preparingHandlers(handlersWith(() => asker)),
+    handlers: preparingHandlers(
+      withTikzState(
+        handlersWith(() => asker),
+        tikz,
+      ),
+    ),
     resolver: host.resolver,
     braveMode: () => host.defaultWorkspace().platform.settings.get('acadus.mcp.braveMode'),
     log: host.log,
   });
 
+  // Without the diagram engine its tools are not offered, so they take no context from the agent.
+  const listed = () => toolbox.list().filter((spec) => tikz.available || !isTikzTool(spec.name));
+
   server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: toolbox.list().map((spec) => {
+    tools: listed().map((spec) => {
       // A card for hosts that render MCP Apps. `_meta` goes to the host, not to the model.
       const meta = cardToolMeta(spec.name);
       return {
@@ -219,6 +230,9 @@ export function createMcpServer(host: CliHost, options: { version: string }): Cr
               })
               .catch(() => undefined);
           };
+    if (!tikz.available && isTikzTool(name)) {
+      return { content: [{ type: 'text' as const, text: tikz.reason }], isError: true };
+    }
     try {
       const outcome = await toolbox.call(name, args, {
         signal: extra.signal,
