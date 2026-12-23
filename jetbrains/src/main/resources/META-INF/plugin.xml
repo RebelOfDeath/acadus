@@ -84,6 +84,10 @@
         <projectService serviceImplementation="io.acadus.settings.AcadusProjectSettings"/>
         <projectService serviceImplementation="io.acadus.engine.ManifestWriteService"/>
 
+        <!-- The visual TikZ editor: an editor tab beside the source, and a gutter icon at each picture -->
+        <fileEditorProvider implementation="io.acadus.ui.tikz.TikzDiagramEditorProvider"/>
+        <codeInsight.lineMarkerProvider language="" implementationClass="io.acadus.ui.tikz.TikzLineMarkerProvider"/>
+
         <!-- DOC3: in-IDE help mapped to docs/ vault pages, rendered on GitHub -->
         <webHelpProvider implementation="io.acadus.settings.AcadusWebHelpProvider"/>
 
@@ -161,6 +165,14 @@
             <action id="Acadus.BindFigure"
                     class="io.acadus.actions.BindFigureAction"
                     text="Acadus: Bind as Figure"/>
+            <action id="Acadus.Tikz.Edit"
+                    class="io.acadus.actions.tikz.EditTikzDiagramAction"
+                    text="Edit TikZ Diagram"
+                    description="Edit the TikZ picture at the caret on a canvas beside the source"/>
+            <action id="Acadus.Tikz.New"
+                    class="io.acadus.actions.tikz.NewTikzDiagramAction"
+                    text="New TikZ Diagram…"
+                    description="Create a .tikz file, input it at the caret, and open it on a canvas"/>
             <separator text="Literature"/>
             <action id="Acadus.CheckCitations"
                     class="io.acadus.actions.CheckCitationsAction"
@@ -278,6 +290,7 @@
         </action>
         <group id="Acadus.EditorPopupGroup" popup="false">
             <reference ref="Acadus.BindFigure"/>
+            <reference ref="Acadus.Tikz.Edit"/>
             <separator/>
             <reference ref="Acadus.ToggleBold"/>
             <reference ref="Acadus.ToggleItalic"/>
@@ -290,6 +303,7 @@
         <group id="Acadus.ProjectViewGroup" popup="false">
             <reference ref="Acadus.RegisterProducer"/>
             <reference ref="Acadus.KnowledgeBase.Add"/>
+            <reference ref="Acadus.Tikz.Edit"/>
             <action id="Acadus.Trajectory.ShowForFile" text="Idea Trajectory"
                     description="Show the trajectory of the idea this plan, implementation record, or experiment is about"
                     class="io.acadus.actions.trajectory.ShowFileIdeaTrajectoryAction"/>
