@@ -1,4 +1,3 @@
-import { useState } from 'preact/hooks';
 import type { Editor } from '../editor';
 import type { EngineModule } from '../engine';
 import { Check, Choice, ColorField, NumberField } from './controls';
@@ -20,11 +19,12 @@ export function FieldRow(props: {
   engine: EngineModule;
   field: Field;
   documentColors: ReadonlyMap<string, string>;
+  /** Change the shared style of a value that comes from one. */
+  toStyle: boolean;
 }) {
   const { editor, engine, field } = props;
-  const [toStyle, setToStyle] = useState(false);
   const style = field.style;
-  const shared = toStyle && style?.targetId !== undefined;
+  const shared = props.toStyle && style?.targetId !== undefined;
   const label = `Change ${field.label.toLowerCase()}`;
   const commit = (value: FieldValue) => {
     const action = fieldAction(engine, field, value, shared);
@@ -41,21 +41,9 @@ export function FieldRow(props: {
   if (disabled) note = <span>{field.readOnly}</span>;
   else if (style) {
     note = (
-      <>
-        <span>
-          From style {style.name}. {style.reason ?? ''}
-        </span>
-        {style.targetId ? (
-          <span class="tikz-scope" role="group" aria-label={`What ${label.toLowerCase()} changes`}>
-            <button type="button" aria-pressed={!shared} onClick={() => setToStyle(false)}>
-              This element
-            </button>
-            <button type="button" aria-pressed={shared} onClick={() => setToStyle(true)}>
-              Style {style.name}
-            </button>
-          </span>
-        ) : null}
-      </>
+      <span>
+        From style {style.name}. {style.reason ?? ''}
+      </span>
     );
   } else if (field.origin && FROM[field.origin.kind]) note = <span>{FROM[field.origin.kind]}</span>;
   if (!disabled && 'note' in property && property.note)
@@ -79,6 +67,7 @@ export function FieldRow(props: {
         <ColorField
           {...common}
           value={String(field.value ?? '')}
+          {...(field.key.includes('text') ? { emptyLabel: 'Default' } : {})}
           documentColors={props.documentColors}
           onCommit={commit}
           onPreview={preview}

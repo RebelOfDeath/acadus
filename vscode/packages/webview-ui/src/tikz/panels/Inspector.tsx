@@ -297,8 +297,25 @@ function Properties(props: {
   selectionKey: string;
 }) {
   const { editor, engine, snapshot, targets } = props;
+  const [toStyle, setToStyle] = useState(false);
+  const names = new Set(
+    props.sections.flatMap((section) =>
+      section.fields.flatMap((field) => (field.style?.targetId ? [field.style.name] : [])),
+    ),
+  );
   return (
     <>
+      {names.size > 0 ? (
+        <div class="tikz-scope" role="group" aria-label="What a change to a styled value edits">
+          <span>Edit</span>
+          <button type="button" aria-pressed={!toStyle} onClick={() => setToStyle(false)}>
+            {targets.length > 1 ? 'These elements' : 'This element'}
+          </button>
+          <button type="button" aria-pressed={toStyle} onClick={() => setToStyle(true)}>
+            {names.size === 1 ? `Style ${[...names][0]!}` : 'Shared styles'}
+          </button>
+        </div>
+      ) : null}
       {props.sections.map((section) => (
         <details key={section.id} class="tikz-section" open={section.id !== 'transform'}>
           <summary>{section.title}</summary>
@@ -323,6 +340,7 @@ function Properties(props: {
               engine={engine}
               field={field}
               documentColors={snapshot.semantic.colorAliases}
+              toStyle={toStyle}
             />
           ))}
         </details>

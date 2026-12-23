@@ -222,6 +222,8 @@ export function ColorField(props: {
   label: string;
   value: string;
   mixed?: boolean;
+  /** What to say when no color is written. */
+  emptyLabel?: string;
   documentColors: ReadonlyMap<string, string>;
   disabled?: boolean;
   note?: ComponentChildren;
@@ -265,8 +267,16 @@ export function ColorField(props: {
         disabled={props.disabled}
         onClick={() => setOpen(!open)}
       >
-        <Swatch spec={value} colors={props.documentColors} />
-        <span class="tikz-color__name">{props.mixed ? 'Mixed' : value || 'none'}</span>
+        {props.emptyLabel && (!value || value === 'none') ? null : (
+          <Swatch spec={value} colors={props.documentColors} />
+        )}
+        <span class="tikz-color__name">
+          {props.mixed
+            ? 'Mixed'
+            : props.emptyLabel && (!value || value === 'none')
+              ? props.emptyLabel
+              : value || 'none'}
+        </span>
       </button>
       {open ? (
         <div

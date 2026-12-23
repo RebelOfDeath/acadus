@@ -72,7 +72,8 @@
   font: inherit;
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+  border: 1px solid
+    var(--vscode-input-border, var(--vscode-widget-border, var(--vscode-panel-border, transparent)));
   border-radius: 2px;
   padding: 2px 4px;
 }
@@ -102,6 +103,14 @@
   outline: 1px solid var(--vscode-focusBorder);
   color: var(--vscode-button-foreground);
   background: var(--vscode-button-background);
+}
+
+.tikz-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 6px;
 }
 
 .tikz-buttons {
@@ -166,8 +175,12 @@
   white-space: nowrap;
 }
 
-.tikz-color__panel {
+/* The open picker takes the whole width of the panel. */
+.tikz-row:has(.tikz-color__panel) .tikz-row__control {
   grid-column: 1 / -1;
+}
+
+.tikz-color__panel {
   border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
   background: var(--vscode-editorWidget-background);
   padding: 6px;
@@ -202,6 +215,15 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.tikz-color__mix input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tikz-color__footer button {
+  white-space: nowrap;
 }
 
 .tikz-color__footer {
