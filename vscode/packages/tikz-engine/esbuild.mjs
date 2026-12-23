@@ -2,7 +2,7 @@
 // The webview, the extension host and the CLI all load this one build, so no bundle carries its own copy. The
 // builds of the extension and the CLI copy dist/ (see packages/webview-ui/esbuild.tikz.mjs and packages/cli/esbuild.mjs).
 import { build } from 'esbuild';
-import { rmSync } from 'node:fs';
+import { cpSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 const production = process.argv.includes('--production');
@@ -31,5 +31,13 @@ await build({
   minify: true,
   keepNames: !production,
   legalComments: 'none',
+  // Bundling drops the headers of the source files, so each output file says where the notices are.
+  banner: {
+    js: '/* Includes TikZ Editor (MIT, Dominik Peters), code derived from PGF (LPPL 1.3c, modified) and fonts. See notices/README.md. */',
+  },
   logLevel: 'warning',
 });
+
+// The notices travel with the engine: whoever copies dist/ ships them too.
+cpSync('notices', path.join('dist', 'notices'), { recursive: true });
+cpSync(path.join('vendor', 'LICENSE'), path.join('dist', 'notices', 'tikz-editor-MIT.txt'));

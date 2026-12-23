@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "description": "The TikZ engine of the diagram editor: a session layer over the parser, evaluator and source editor vendored from TikZ Editor by Dominik Peters (MIT).",
-  "license": "Apache-2.0 AND MIT AND LPPL-1.3c",
+  "license": "SEE LICENSE IN notices/README.md",
   "type": "module",
   "scripts": {
     "types": "tsc -p tsconfig.types.json",
