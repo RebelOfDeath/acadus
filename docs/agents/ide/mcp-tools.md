@@ -117,7 +117,7 @@ Result: `ArtifactList` with `artifacts`.
 Behavior: no confirmation; read only; needs an initialized project.
 
 Errors:
-- Unknown producer '<id>'. acadus_list_producers lists the declared producers.
+- Unknown producer '`<id>`'. acadus_list_producers lists the declared producers.
 
 #### `acadus_list_producers`
 
@@ -142,7 +142,7 @@ Result: `FreshnessReport` with `producerId`, `inputs`, `inputsHashMatches`, `rec
 Behavior: no confirmation; read only; needs an initialized project.
 
 Errors:
-- Unknown producer '<id>'. acadus_list_producers lists the declared producers.
+- Unknown producer '`<id>`'. acadus_list_producers lists the declared producers.
 
 #### `acadus_list_bindings`
 
@@ -178,7 +178,7 @@ Result: `RunList` with `runs`.
 Behavior: no confirmation; read only; needs an initialized project.
 
 Errors:
-- Unknown producer '<id>'. acadus_list_producers lists the declared producers.
+- Unknown producer '`<id>`'. acadus_list_producers lists the declared producers.
 
 #### `acadus_read_run_log`
 
@@ -195,10 +195,10 @@ Result: plain text.
 Behavior: no confirmation; read only; needs an initialized project.
 
 Errors:
-- Invalid run id '<id>'. (the id contains `/`, `\` or `..`)
-- No run '<id>'. acadus_list_runs lists run ids.
-- Run '<id>' has no readable record: <reason>
-- Unknown stream '<s>'. Use 'stdout' or 'stderr'.
+- Invalid run id '`<id>`'. (the id contains `/`, `\` or `..`)
+- No run '`<id>`'. acadus_list_runs lists run ids.
+- Run '`<id>`' has no readable record: `<reason>`
+- Unknown stream '`<s>`'. Use 'stdout' or 'stderr'.
 
 ### Manifest
 
@@ -215,9 +215,9 @@ Result: `DetectedArtifacts` with `script`, `artifacts`.
 Behavior: no confirmation; read only.
 
 Errors:
-- Script '<path>' does not exist.
-- Output detection understands Python (.py), R (.R, .r), Julia (.jl), MATLAB and Octave (.m) and Stata (.do) scripts; '<path>' is none of those.
-- Script '<path>' is not visible to the IDE. (PyCharm)
+- Script '`<path>`' does not exist.
+- Output detection understands Python (.py), R (.R, .r), Julia (.jl), MATLAB and Octave (.m) and Stata (.do) scripts; '`<path>`' is none of those.
+- Script '`<path>`' is not visible to the IDE. (PyCharm)
 
 #### `acadus_declare_artifact`
 
@@ -239,10 +239,10 @@ Result: `ManifestWriteReport` with `producerId`, `createdProducer`, `addedArtifa
 Behavior: no confirmation; changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- Script '<path>' does not exist.
-- Unknown artifact kind '<kind>'. Use 'figure' or 'value'.
-- Artifact id '<id>' may only contain letters, digits and underscores (the manuscript macros only match those).
-- The manifest could not be updated: <reason>. Fix .acadus/manifest.yaml and retry.
+- Script '`<path>`' does not exist.
+- Unknown artifact kind '`<kind>`'. Use 'figure' or 'value'.
+- Artifact id '`<id>`' may only contain letters, digits and underscores (the manuscript macros only match those).
+- The manifest could not be updated: `<reason>`. Fix .acadus/manifest.yaml and retry.
 
 #### `acadus_register_producer`
 
@@ -261,9 +261,9 @@ Result: `ManifestWriteReport` with `producerId`, `createdProducer`, `addedArtifa
 Behavior: no confirmation; changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- Script '<path>' does not exist.
-- No outputs were detected in '<path>'. Pass the artifacts explicitly (id, kind, path, and a selector for values).
-- The manifest could not be updated: <reason>. Fix .acadus/manifest.yaml and retry.
+- Script '`<path>`' does not exist.
+- No outputs were detected in '`<path>`'. Pass the artifacts explicitly (id, kind, path, and a selector for values).
+- The manifest could not be updated: `<reason>`. Fix .acadus/manifest.yaml and retry.
 
 ### Regeneration and rewrites
 
@@ -284,10 +284,10 @@ Behavior: asks the user first when: after the runner/target check and producer r
 
 Errors:
 - Pass producerId or artifactId.
-- Unknown producer '<id>'. acadus_list_producers lists the declared producers.
-- Unknown artifact '<id>'. acadus_list_artifacts lists the declared artifacts.
+- Unknown producer '`<id>`'. acadus_list_producers lists the declared producers.
+- Unknown artifact '`<id>`'. acadus_list_artifacts lists the declared artifacts.
 - A target or parameters need the acadus-exp runner, and this project uses the built-in runner (PyCharm: Settings > Tools > Acadus; VS Code: the setting acadus.runner.kind).
-- The user declined: regenerate '<id>'.
+- The user declined: regenerate '`<id>`'.
 
 #### `acadus_regenerate_all_stale`
 
@@ -318,7 +318,7 @@ Result: `RegenerationReport` with `runs`, `proposedRewrites`, `remainingStale`.
 Behavior: no confirmation; changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- Unknown producer '<id>'. acadus_list_producers lists the declared producers.
+- Unknown producer '`<id>`'. acadus_list_producers lists the declared producers.
 
 #### `acadus_list_pending_rewrites`
 
@@ -344,7 +344,7 @@ Result: `RewriteDecision` with `rewriteId`, `applied`, `reason`.
 Behavior: no confirmation; changes the project, settings or an external system.
 
 Errors:
-- No pending rewrite '<id>'. acadus_list_pending_rewrites lists them.
+- No pending rewrite '`<id>`'. acadus_list_pending_rewrites lists them.
 
 #### `acadus_discard_rewrite`
 
@@ -359,7 +359,7 @@ Result: `RewriteDecision` with `rewriteId`, `applied`, `reason`.
 Behavior: no confirmation; read only.
 
 Errors:
-- No pending rewrite '<id>'. acadus_list_pending_rewrites lists them.
+- No pending rewrite '`<id>`'. acadus_list_pending_rewrites lists them.
 
 ### Runner and targets
 
@@ -375,7 +375,7 @@ Behavior: no confirmation; read only; needs an initialized project.
 
 Errors:
 - Targets need the acadus-exp runner, and this project uses the built-in runner (PyCharm: Settings > Tools > Acadus; VS Code: the setting acadus.runner.kind).
-- acadus-exp was not found. Install it with: uv tool install <acadus-exp source>
+- acadus-exp was not found. Install it with: uv tool install `<acadus-exp source>`
 
 #### `acadus_check_target`
 
@@ -391,8 +391,8 @@ Behavior: asks the user first (skipped in brave mode); read only; needs an initi
 
 Errors:
 - Targets need the acadus-exp runner, and this project uses the built-in runner (PyCharm: Settings > Tools > Acadus; VS Code: the setting acadus.runner.kind).
-- acadus-exp was not found. Install it with: uv tool install <acadus-exp source>
-- The target check did not run: <reason>
+- acadus-exp was not found. Install it with: uv tool install `<acadus-exp source>`
+- The target check did not run: `<reason>`
 - The user declined: check target.
 
 ### Manuscript
@@ -426,12 +426,12 @@ Result: `BindingInfo` with `artifactId`, `file`, `line`, `renderedText`.
 Behavior: no confirmation; changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- '<file>' is not an existing .tex file.
-- Line <n> is outside '<file>' (1 to <last>).
-- Line <n> of '<file>' has no \includegraphics to bind.
-- Line <n> of '<file>' is already bound: <comment>
-- Unknown artifact '<id>'. acadus_list_artifacts lists the declared artifacts.
-- '<id>' is a value artifact; bind it by writing \acadusvalue{<id>} in the text.
+- '`<file>`' is not an existing .tex file.
+- Line `<n>` is outside '`<file>`' (1 to `<last>`).
+- Line `<n>` of '`<file>`' has no \includegraphics to bind.
+- Line `<n>` of '`<file>`' is already bound: `<comment>`
+- Unknown artifact '`<id>`'. acadus_list_artifacts lists the declared artifacts.
+- '`<id>`' is a value artifact; bind it by writing \acadusvalue{`<id>`} in the text.
 
 ### Diagrams
 
@@ -562,12 +562,12 @@ Result: `SettingInfo` with `key`, `scope`, `type`, `value`, `allowedValues`, `wr
 Behavior: asks the user first when: only when the setting chooses a program Acadus runs (Setting.choosesExecutable) (skipped in brave mode); changes the project, settings or an external system.
 
 Errors:
-- Unknown setting '<key>'. acadus_get_settings lists them.
-- Setting '<key>' is read-only here. <description>
-- Setting '<key>' takes true or false, not '<v>'.
-- Setting '<key>' takes an integer from <a> to <b>, not '<v>'.
-- Setting '<key>' takes one of <values>, not '<v>'.
-- The user declined: change <key>.
+- Unknown setting '`<key>`'. acadus_get_settings lists them.
+- Setting '`<key>`' is read-only here. `<description>`
+- Setting '`<key>`' takes true or false, not '`<v>`'.
+- Setting '`<key>`' takes an integer from `<a>` to `<b>`, not '`<v>`'.
+- Setting '`<key>`' takes one of `<values>`, not '`<v>`'.
+- The user declined: change `<key>`.
 
 #### `acadus_set_secret`
 
@@ -583,7 +583,7 @@ Result: plain text.
 Behavior: no confirmation; changes the project, settings or an external system.
 
 Errors:
-- Unknown secret '<name>'. Use ai_api_key, overleaf_token or overleaf_account_token.
+- Unknown secret '`<name>`'. Use ai_api_key, overleaf_token or overleaf_account_token.
 - No Overleaf remote is connected; call acadus_overleaf_connect, which also takes the token. (for `overleaf_token`)
 
 #### `acadus_check_environment`
@@ -616,8 +616,8 @@ Result: `AgentJobsReport` with `matching`, `unreadable`, `jobs`.
 Behavior: no confirmation; read only.
 
 Errors:
-- limit takes an integer from 1 to 200, not <n>.
-- Unknown status '<s>'. Statuses: succeeded, failed, timed_out, cancelled, invalid_output.
+- limit takes an integer from 1 to 200, not `<n>`.
+- Unknown status '`<s>`'. Statuses: succeeded, failed, timed_out, cancelled, invalid_output.
 
 #### `acadus_agent_engines`
 
@@ -635,7 +635,7 @@ Behavior: no confirmation; read only; can start a model or agent call.
 `callsModel` is true only with `check`.
 
 Errors:
-- No agent engine called '<id>'. Installed engines: <list>.
+- No agent engine called '`<id>`'. Installed engines: `<list>`.
 
 ### Overleaf
 
@@ -691,7 +691,7 @@ Result: `OverleafConflictContent` with `path`, `localContent`, `overleafContent`
 Behavior: no confirmation; read only.
 
 Errors:
-- No outstanding Overleaf conflict for '<path>'. Conflicts come from the latest acadus_overleaf_pull or acadus_overleaf_push.
+- No outstanding Overleaf conflict for '`<path>`'. Conflicts come from the latest acadus_overleaf_pull or acadus_overleaf_push.
 
 #### `acadus_overleaf_resolve_conflicts`
 
@@ -706,11 +706,11 @@ Result: `ResolutionReport` with `applied`, `remainingConflicts`, `note`.
 Behavior: no confirmation; changes the project, settings or an external system.
 
 Errors:
-- No outstanding Overleaf conflict for '<path>'. Conflicts come from the latest acadus_overleaf_pull or acadus_overleaf_push.
-- Resolution 'custom' for '<path>' needs content.
-- '<path>' is a binary file. Use keep_local or take_overleaf, not custom.
-- Unknown action '<a>'. Use keep_local, take_overleaf, delete or custom.
-- Refused paths outside the sync root: <paths> (also a `take_overleaf` or `keep_local` for a binary file that is no longer an open conflict)
+- No outstanding Overleaf conflict for '`<path>`'. Conflicts come from the latest acadus_overleaf_pull or acadus_overleaf_push.
+- Resolution 'custom' for '`<path>`' needs content.
+- '`<path>`' is a binary file. Use keep_local or take_overleaf, not custom.
+- Unknown action '`<a>`'. Use keep_local, take_overleaf, delete or custom.
+- Refused paths outside the sync root: `<paths>` (also a `take_overleaf` or `keep_local` for a binary file that is no longer an open conflict)
 
 ### References
 
@@ -739,7 +739,7 @@ Result: `ZoteroItems` with `items`, `truncated`.
 Behavior: no confirmation; read only.
 
 Errors:
-- Zotero search failed: <reason>
+- Zotero search failed: `<reason>`
 
 #### `acadus_zotero_list_collections`
 
@@ -767,7 +767,7 @@ Result: `ZoteroItems` with `items`, `truncated`.
 Behavior: no confirmation; read only.
 
 Errors:
-- Could not list collection '<key>': <reason>
+- Could not list collection '`<key>`': `<reason>`
 
 #### `acadus_bib_add_references`
 
@@ -821,9 +821,9 @@ Result: `BibliographyReport` with `bibliographyFiles`, `bibliographyDeclared`, `
 Behavior: no confirmation; changes the project, settings or an external system.
 
 Errors:
-- '<key>' has no conflict; acadus_bib_status lists the current ones.
-- Resolution 'custom' for '<key>' needs content.
-- Unknown action '<a>'. Use keep_current, restore_tracked, remove or custom.
+- '`<key>`' has no conflict; acadus_bib_status lists the current ones.
+- Resolution 'custom' for '`<key>`' needs content.
+- Unknown action '`<a>`'. Use keep_current, restore_tracked, remove or custom.
 
 #### `acadus_check_citations`
 
@@ -841,12 +841,12 @@ Behavior: no confirmation; read only; starts no model; calls Crossref, OpenAlex 
 
 Errors:
 - acadus-kb is not installed. Install it with `uv tool install acadus-kb`, or set its path in the acadus.knowledgeBase.executablePath setting. (PyCharm: `... or set its path in Settings > Tools > Acadus.`)
-- acadus-kb at <path> does not run (`acadus-kb --version` failed).
-- acadus-kb <version> has no cite-check command; Check Citations needs acadus-kb 3.0.0 or later. Upgrade with `uv tool upgrade acadus-kb`.
+- acadus-kb at `<path>` does not run (`acadus-kb --version` failed).
+- acadus-kb `<version>` has no cite-check command; Check Citations needs acadus-kb 3.0.0 or later. Upgrade with `uv tool upgrade acadus-kb`.
 - No bibliography found. Declare the .bib file with `\bibliography{}` or `\addbibresource{}` in the root document.
-- Path '<bibPath>' is outside the project directory.
-- No such file: <path>
-- Check Citations failed: <reason> (acadus-kb printed no report, for example a usage error such as an unknown key in `only`)
+- Path '`<bibPath>`' is outside the project directory.
+- No such file: `<path>`
+- Check Citations failed: `<reason>` (acadus-kb printed no report, for example a usage error such as an unknown key in `only`)
 
 ### Knowledge base
 
@@ -919,10 +919,10 @@ Result: `KnowledgeBaseOpened` with `route`.
 Behavior: no confirmation; read only.
 
 Errors:
-- Unknown kind '<k>'. Use paper, concept, challenge, or view.
-- Pass the <kind>'s id.
-- Unknown view '<v>'. Use one of: <views>.
-- No hosted knowledge base '<name>'. acadus_kb_status lists the subscriptions.
+- Unknown kind '`<k>`'. Use paper, concept, challenge, or view.
+- Pass the `<kind>`'s id.
+- Unknown view '`<v>`'. Use one of: `<views>`.
+- No hosted knowledge base '`<name>`'. acadus_kb_status lists the subscriptions.
 - The server connection is not set up. The user fills it in under Settings.
 
 #### `acadus_kb_pull`
@@ -1039,8 +1039,8 @@ Result: `RunExportInfo` with `path`, `format`, `bytes`, `project`, `producerId`,
 Behavior: no confirmation; changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- Unknown export format '<f>'. Use acadus-run/2 or acadus-run/1.
-- The run could not be exported: <reason> (a run before fingerprints existed, a run still going, a script or output outside the project, no commit with a clean tree, and the other refusal codes).
+- Unknown export format '`<f>`'. Use acadus-run/2 or acadus-run/1.
+- The run could not be exported: `<reason>` (a run before fingerprints existed, a run still going, a script or output outside the project, no commit with a clean tree, and the other refusal codes).
 
 #### `acadus_record_result`
 
@@ -1051,16 +1051,16 @@ Exports the run, then runs `acadus-kb ideation result add` on the project's know
 | `runId` | string | yes |  | The run id: the runId acadus_list_runs returns. |
 | `outcome` | string | yes |  | supports, contradicts, mixed, or inconclusive. |
 | `statement` | string | yes |  | What the run showed, in a person's words. A line cannot start with '## '. |
-| `tests` | string | no | empty | The idea version tested, as <idea id>@<version> or acadus-kb:<kb id>/<idea id>@<version>. Leave empty when the run's record names exactly one. |
+| `tests` | string | no | empty | The idea version tested, as `<idea id>`@`<version>` or acadus-kb:`<kb id>`/`<idea id>`@`<version>`. Leave empty when the run's record names exactly one. |
 
 Result: `RecordResultInfo` with `success`, `supported`, `message`, `exportPath`, `exportFormat`, `resultId`, `acadusKbResult`, `next`.
 
 Behavior: asks the user first (skipped in brave mode); changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- Unknown outcome '<o>'. Use one of: supports, contradicts, mixed, inconclusive.
+- Unknown outcome '`<o>`'. Use one of: supports, contradicts, mixed, inconclusive.
 - Pass the statement: what the run showed, in a person's words.
-- 'tests' is <idea id>@<version>, for example idea-trust-calibration-probe-k3x5q2@2, or acadus-kb:<kb id>/<idea id>@<version>.
+- 'tests' is `<idea id>`@`<version>`, for example idea-trust-calibration-probe-k3x5q2@2, or acadus-kb:`<kb id>`/`<idea id>`@`<version>`.
 - Recording the result failed. (acadus-kb's own refusal, for example a failed run)
 - The user declined: record a result in the knowledge base.
 
@@ -1130,7 +1130,7 @@ Behavior: asks the user first (skipped in brave mode); changes the project, sett
 Errors:
 - Experiments need the acadus-exp runner, and this project uses the built-in runner (PyCharm: Settings > Tools > Acadus; VS Code: the setting acadus.runner.kind).
 - Pass the experiment id: acadus_experiments lists them.
-- The user declined: run experiment '<id>'.
+- The user declined: run experiment '`<id>`'.
 
 #### `acadus_cancel_experiment`
 
@@ -1157,7 +1157,7 @@ Records an experiment as one result citing every finished run: `acadus-exp exper
 | `experimentId` | string | yes |  | The experiment id: the id acadus_experiments returns. |
 | `outcome` | string | yes |  | supports, contradicts, mixed, or inconclusive. |
 | `statement` | string | yes |  | What the experiment showed, in a person's words. A line cannot start with '## '. |
-| `tests` | string | no | empty | The idea version tested, as <idea id>@<version> or acadus-kb:<kb id>/<idea id>@<version>. Leave empty to use the one the experiment file names. |
+| `tests` | string | no | empty | The idea version tested, as `<idea id>`@`<version>` or acadus-kb:`<kb id>`/`<idea id>`@`<version>`. Leave empty to use the one the experiment file names. |
 
 Result: `RecordExperimentResultInfo` with `success`, `supported`, `message`, `resultId`, `runs`, `bundlePath`, `exportFormat`, `experimentIncluded`, `attempts`, `acadusKbResult`, `next`.
 
@@ -1166,7 +1166,7 @@ Behavior: asks the user first (skipped in brave mode); changes the project, sett
 Errors:
 - Experiments need the acadus-exp runner, and this project uses the built-in runner (PyCharm: Settings > Tools > Acadus; VS Code: the setting acadus.runner.kind).
 - Pass the experiment id: acadus_experiments lists them.
-- Unknown outcome '<o>'. Use one of: supports, contradicts, mixed, inconclusive.
+- Unknown outcome '`<o>`'. Use one of: supports, contradicts, mixed, inconclusive.
 - Pass the statement ...
 - The user declined: record an experiment result in the knowledge base.
 
@@ -1189,8 +1189,8 @@ Result: `TrajectoryInfo` with `ideaId`, `title`, `status`, `currentVersion`, `no
 Behavior: no confirmation; read only; needs an initialized project.
 
 Errors:
-- Unknown event kind '<k>'. Use any of: <kinds>.
-- The trajectory could not be read: <reason> (an idea neither side knows).
+- Unknown event kind '`<k>`'. Use any of: `<kinds>`.
+- The trajectory could not be read: `<reason>` (an idea neither side knows).
 
 #### `acadus_discuss_result`
 
@@ -1208,7 +1208,7 @@ Behavior: asks the user first when: first prompt when session is empty (starting
 
 Errors:
 - 'resultId' is the id of a result in the knowledge base, like result-triage-cut-latency-q7m2xa.
-- The session could not be started: <reason>
+- The session could not be started: `<reason>`
 - The user declined: start an ideation session about a result.
 
 ### Plans and implementations
@@ -1226,9 +1226,9 @@ Result: `PlanInfo` with `id`, `path`, `idea`, `ideaVersion`, `status`, `title`, 
 Behavior: no confirmation; changes the project, settings or an external system; can start a model or agent call; needs an initialized project.
 
 Errors:
-- There is no idea to plan from: the knowledge base could not be read ("The knowledge base could not be used: <reason>")
+- There is no idea to plan from: the knowledge base could not be read ("The knowledge base could not be used: `<reason>`")
 - The idea could not be read.
-- The plan job <status>: <reason>
+- The plan job `<status>`: `<reason>`
 - The plan job named no producer to run as the smoke test.
 
 #### `acadus_plans`
@@ -1244,7 +1244,7 @@ Result: `PlanListInfo` with `plans`.
 Behavior: no confirmation; read only; needs an initialized project.
 
 Errors:
-- Unknown status '<s>'. Use draft, approved, implemented, or abandoned.
+- Unknown status '`<s>`'. Use draft, approved, implemented, or abandoned.
 
 #### `acadus_approve_plan`
 
@@ -1259,9 +1259,9 @@ Result: `PlanInfo` with `id`, `path`, `idea`, `ideaVersion`, `status`, `title`, 
 Behavior: asks the user first (skipped in brave mode); changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- There is no plan <id> in .acadus/plans/.
-- Plan <id> is <status>; only a draft can be approved.
-- Plan <id> has an empty brief. Write what to build before approving.
+- There is no plan `<id>` in .acadus/plans/.
+- Plan `<id>` is `<status>`; only a draft can be approved.
+- Plan `<id>` has an empty brief. Write what to build before approving.
 - The user declined: approve a plan.
 
 #### `acadus_implement_plan`
@@ -1279,14 +1279,14 @@ Behavior: asks the user first (skipped in brave mode); changes the project, sett
 
 Errors:
 - The user declined: implement a plan.
-- There is no plan <id> in .acadus/plans/.
-- Plan <id> is <status>. Only an approved plan can be implemented.
+- There is no plan `<id>` in .acadus/plans/.
+- Plan `<id>` is `<status>`. Only an approved plan can be implemented.
 - The project is not a git repository, and an implementation needs a branch. Run `git init` and make a first commit.
 - The project has no commits yet. ...
-- The plan file .acadus/plans/<id>.md is not committed as it is on disk ... (without commitPlan)
-- The branch acadus/<id> already exists ...
-- The worktree folder <path> is inside the project. ...
-- The worktree could not be created: <git message>
+- The plan file .acadus/plans/`<id>`.md is not committed as it is on disk ... (without commitPlan)
+- The branch acadus/`<id>` already exists ...
+- The worktree folder `<path>` is inside the project. ...
+- The worktree could not be created: `<git message>`
 
 #### `acadus_implementation_feedback`
 
@@ -1302,9 +1302,9 @@ Result: `FeedbackInfo` with `filed`, `message`, `drafts`, `proposalIds`.
 Behavior: asks the user first when: only when confirm is true and there is at least one draft (skipped in brave mode); changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- Plan <id> has no implementation summary to draft proposals from.
-- There is no implementation record for plan <id>.
-- Filing the proposal '<label>' failed: <reason>
+- Plan `<id>` has no implementation summary to draft proposals from.
+- There is no implementation record for plan `<id>`.
+- Filing the proposal '`<label>`' failed: `<reason>`
 - The user declined: file proposals in the knowledge base.
 
 #### `acadus_review_implementation`
@@ -1320,8 +1320,8 @@ Result: `ReviewInfo` with `plan`, `branch`, `baseCommit`, `tip`, `merged`, `comm
 Behavior: no confirmation; read only; needs an initialized project.
 
 Errors:
-- There is no implementation record for plan <id>.
-- The branch <b> is gone and the record has no head commit.
+- There is no implementation record for plan `<id>`.
+- The branch `<b>` is gone and the record has no head commit.
 
 #### `acadus_mark_plan_implemented`
 
@@ -1337,7 +1337,7 @@ Result: `MarkImplementedInfo` with `plan`, `status`, `merged`.
 Behavior: no confirmation; changes the project, settings or an external system; needs an initialized project.
 
 Errors:
-- The branch of plan <id> is not merged into the current branch. Merge it first, or pass force to mark the plan implemented anyway.
+- The branch of plan `<id>` is not merged into the current branch. Merge it first, or pass force to mark the plan implemented anyway.
 
 ### Project setup
 
@@ -1371,7 +1371,7 @@ Behavior: no confirmation; changes the project, settings or an external system.
 
 Errors:
 - The manuscript root must be a folder inside the project.
-- Unknown template '<id>'. Use one of <ids>.
+- Unknown template '`<id>`'. Use one of `<ids>`.
 
 #### `acadus_prepare_template_migration`
 
@@ -1387,10 +1387,10 @@ Result: `MigrationProposal` with `from`, `to`, `compileSucceeded`, `compileError
 Behavior: asks the user first (skipped in brave mode); read only; can start a model or agent call; needs an initialized project.
 
 Errors:
-- Unknown template '<id>'. Use one of <ids>.
-- The manuscript already uses the <name> template.
-- A migration to <id> is already pending; apply or discard it first.
-- Template migration failed: <reason>
+- Unknown template '`<id>`'. Use one of `<ids>`.
+- The manuscript already uses the `<name>` template.
+- A migration to `<id>` is already pending; apply or discard it first.
+- Template migration failed: `<reason>`
 - The user declined: change paper template. (message also covers uncommitted changes)
 
 #### `acadus_apply_template_migration`
@@ -1409,7 +1409,7 @@ Behavior: no confirmation; changes the project, settings or an external system.
 
 Errors:
 - No template migration is pending; call acadus_prepare_template_migration first.
-- '<path>' is not one of the migration's content changes: <candidates>
+- '`<path>`' is not one of the migration's content changes: `<candidates>`
 
 #### `acadus_discard_template_migration`
 
@@ -1448,8 +1448,8 @@ Result: `SkillList` with `skills`.
 Behavior: no confirmation; changes the project, settings or an external system.
 
 Errors:
-- Unknown skill '<id>'. acadus_list_skills lists them.
-- Could not install '<id>'. / Could not uninstall '<id>'.
+- Unknown skill '`<id>`'. acadus_list_skills lists them.
+- Could not install '`<id>`'. / Could not uninstall '`<id>`'.
 
 
 ## Settings the tools can change

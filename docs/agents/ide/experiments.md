@@ -15,7 +15,7 @@ Experiments need the acadus-exp runner. With the built-in runner the tab shows a
 |---|---|---|
 | Location | **Experiments** tab of the Acadus tool window | **Experiments** view of the Acadus view container (`acadus.experiments` shows it) |
 | Actions | Toolbar and context menus of the tab | View toolbar, row context menus, and the Command Palette as `Acadus: Experiments: ...` |
-| Run plan question | Yes and No dialog "Run experiment <id>" with **Start** and **Cancel** | Modal with **Start** and **Cancel** |
+| Run plan question | Yes and No dialog "Run experiment `<id>`" with **Start** and **Cancel** | Modal with **Start** and **Cancel** |
 | Promote | A dialog with the statistic and the format | Two prompts, a quick pick and an input box |
 | Record Result | A dialog | A form |
 | Progress while running | A background task, Cancel in the task view | A progress notification with **Cancel** |
@@ -43,7 +43,7 @@ The line above the tables gives the state, the progress, the driver (alive or lo
 | Cancel | `experiment cancel`. The driver stops starting runs and runs in progress are cancelled. Enabled while the state is `running` or runs are active |
 | Aggregate | `experiment aggregate`. Writes `.acadus/experiments/<id>/aggregate.json` |
 | Open Experiment File | Opens the YAML file |
-| Open Logs | Opens the logs of the selected run. A run with no log files shows "Run <id> has no log files yet." |
+| Open Logs | Opens the logs of the selected run. A run with no log files shows "Run `<id>` has no log files yet." |
 | Promote to Manuscript | Inserts the selected number into the open `.tex` file (below) |
 | Record Result | Records the experiment in the knowledge base (below) |
 | Idea Trajectory | In the PyCharm experiment context menu and the VS Code context menu of an experiment. Opens the [trajectory](ideation.md#the-idea-trajectory) of the idea the experiment tests |
@@ -78,14 +78,14 @@ Rules and messages:
 
 - With no `aggregate.json` the IDE says so. Aggregate first.
 - The standard deviation of a configuration with one finished run is refused, since it is not defined.
-- A configuration with no finished run shows "No finished run of <configuration> has a number to promote." and a producer with no value artifact shows "The producer declares no value artifact to promote."
+- A configuration with no finished run shows "No finished run of `<configuration>` has a number to promote." and a producer with no value artifact shows "The producer declares no value artifact to promote."
 - With no `.tex` file open the artifact is declared, the macro is copied to the clipboard, and a notification says where it came from.
 
 **A single run's value.** In the Runs table, the context menu has **Promote this run's value...** (PyCharm) or **Experiments: Promote to Manuscript** on the Runs tab (VS Code). The aggregate cannot hold one run's number, so the IDE writes `.acadus/experiments/<id>/runs/<run id>.json` (format `acadus-promoted-run/1`: the run, its configuration, seed, commit, `ended_at` and its values, read from the state file) and binds `$.values.<metric>` of that file. The file keeps the value the run produced even after a rerun replaces the run that counts for that seed. Commit it with the manuscript. With several value artifacts a chooser asks for the metric.
 
 ## The superseded warning
 
-A value that comes from an experiment can be out of date without any file it reads having changed, because more runs finished after the aggregate was made. The IDE puts a warning on `\acadusvalue{id}` when that happens. In VS Code the message reads "This value comes from experiment '<id>', configuration <configuration>, but N newer finished runs of that configuration exist", with the time of the latest. The quick fix **Update to the latest result** repairs it.
+A value that comes from an experiment can be out of date without any file it reads having changed, because more runs finished after the aggregate was made. The IDE puts a warning on `\acadusvalue{id}` when that happens. In VS Code the message reads "This value comes from experiment '`<id>`', configuration `<configuration>`, but N newer finished runs of that configuration exist", with the time of the latest. The quick fix **Update to the latest result** repairs it.
 
 A result is superseded when a finished run of the same experiment and configuration exists that:
 
