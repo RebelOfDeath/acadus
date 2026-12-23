@@ -154,7 +154,7 @@ export class Editing {
   }
 
   private async act(action: EditAction): Promise<void> {
-    const outcome = this.picture.apply(action);
+    const outcome = await this.picture.apply(action);
     if (!outcome.ok) refuse(outcome.reason);
     else {
       if (outcome.note) this.notes.add(outcome.note);
@@ -240,7 +240,7 @@ export class Editing {
     const before = center(ref.box);
     const track = this.tracked.find((t) => t.current === ref.id);
     const { engine } = this.picture;
-    const outcome = this.picture.apply({
+    const outcome = await this.picture.apply({
       kind: 'moveElement',
       elementId: ref.id,
       delta: engine.worldPoint(engine.pt(dx), engine.pt(dy)),

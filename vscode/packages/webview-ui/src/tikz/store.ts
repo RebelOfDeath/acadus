@@ -28,7 +28,7 @@ export type Client = ProtocolClient<WithCommon<TikzProtocol>>;
 /** What one step of a change produces, or why it cannot be done. */
 export type Change =
   | { ok: true; source: string; selectIds?: string[] | undefined; note?: string | undefined }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; range?: { from: number; to: number } | undefined };
 
 /** Maps an id of the picture a change was planned on to the picture it is made on. */
 export type IdMap = (id: string) => string | undefined;
@@ -220,12 +220,15 @@ export class Store implements Editor {
     for (const listener of [...this.#listeners]) listener();
   }
 
-  notify(message: string | undefined): void {
+  /** `range` is source the message is about, which the status line then offers to show. */
+  notify(message: string | undefined, range?: { from: number; to: number }): void {
     clearTimeout(this.#messageTimer);
     if (message !== undefined) {
       this.#messageTimer = setTimeout(() => this.#set({ message: undefined }), MESSAGE_MS);
     }
-    if (message !== this.#state.message) this.#set({ message });
+    if (message !== this.#state.message || range) {
+      this.#set({ message, messageRange: range });
+    }
   }
 
   setTool(tool: Tool): void {
@@ -558,7 +561,7 @@ export class Store implements Editor {
         const map: IdMap = (id) => (index === planned ? id : remapId(planned, index, id));
         const result = await change(map);
         if (!result.ok) {
-          this.notify(result.reason);
+          this.notify(result.reason, result.range);
           this.#dropTemp();
           return false;
         }
@@ -616,7 +619,7 @@ export class Store implements Editor {
     return this.#transaction(label, (map) => {
       const mapped = mapAction(action, map);
       if (!mapped) return { ok: false, reason: 'What you edited is no longer in the source.' };
-      return this.#session.apply(mapped);
+      return this.#session.applyChecked(mapped);
     });
   }
 
@@ -631,13 +634,12 @@ export class Store implements Editor {
     return this.#session.apply(action);
   }
 
-  applyWith(action: EditAction, pointerTolerancePt: number): EditOutcome {
-    return this.#session.apply(action, { pointerTolerancePt });
-  }
-
-  applyMapped(action: EditAction, map: IdMap, pointerTolerancePt: number): Change {
+  /** A drag's last action as it is going to be written: drawn and compared with what was asked. */
+  async applyMapped(action: EditAction, map: IdMap, pointerTolerancePt: number): Promise<Change> {
     const mapped = mapAction(action, map);
-    return mapped ? this.applyWith(mapped, pointerTolerancePt) : { ok: false, reason: DRAG_LOST };
+    return mapped
+      ? this.#session.applyChecked(mapped, { pointerTolerancePt })
+      : { ok: false, reason: DRAG_LOST };
   }
 
   /** The outcome of one action on a text that is not the document yet. */

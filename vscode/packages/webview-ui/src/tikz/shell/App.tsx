@@ -76,7 +76,7 @@ export function App(props: { store: Store; page: PageStateStore }) {
     };
   }, [store]);
 
-  const { open, snapshot, selection, tool, message } = store.state;
+  const { open, snapshot, selection, tool, message, messageRange } = store.state;
   useEffect(() => store.setPreviewVisible(view !== 'canvas'), [store, view, open]);
   const width = open?.paperWidths.find((w) => w.label === paper);
   useEffect(() => {
@@ -189,6 +189,11 @@ export function App(props: { store: Store; page: PageStateStore }) {
         <span role="status" aria-live="polite" class="tz-status__message">
           {message ?? HINTS[tool] ?? ''}
         </span>
+        {message && messageRange ? (
+          <button type="button" class="acadus-link" onClick={() => store.openSource(messageRange)}>
+            Show in source
+          </button>
+        ) : null}
         <span>{count > 0 ? `${count} selected` : ''}</span>
         <span class="tz-status__note" title="The TeX preview shows the exact result.">
           Canvas is approximate

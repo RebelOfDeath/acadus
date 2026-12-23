@@ -4,7 +4,9 @@ import {
   applyEditAction,
   type EditAction,
   type EditActionApplyOptions,
+  PATH_ATTACHED_NODE_EDIT_NOOP_REASON,
 } from '@tikz-editor/core/edit/actions';
+import { resolveDraggedPathAttachedNodeDirection } from '@tikz-editor/core/edit/actions/path-attached-node-actions';
 import type { EditParseOptions } from '@tikz-editor/core/edit/parse-options';
 import { collectSourceWorldBounds } from '@tikz-editor/core/edit/snapping/geometry';
 import type {
@@ -14,12 +16,27 @@ import type {
 import { parseTikz, type ParseTikzResult } from '@tikz-editor/core/parser/index';
 import { renderTikzToSvgAsync } from '@tikz-editor/core/render/index';
 import type { EvaluateTikzResult } from '@tikz-editor/core/semantic/evaluate';
+import {
+  approximatePlacementSegmentLength,
+  closestPointOnPlacementSegment,
+  pointAtPlacementSegment,
+  tangentAtPlacementSegment,
+} from '@tikz-editor/core/semantic/path/path-attached';
 import type { SvgRenderModel } from '@tikz-editor/core/svg/types';
 import { withTexGlyphOutlines } from '@tikz-editor/core/text/tex/fonts/glyph-outlines';
 import { createTexNodeTextEngine } from '@tikz-editor/core/text/tex-node-text-engine';
 import type { NodeTextEngine } from '@tikz-editor/core/text/types';
 import { documentFont, engineContext } from './context';
 import { withLibrariesTexNeeds } from './libraries';
+import {
+  type Expectation,
+  expectationOf,
+  judge,
+  LITERAL,
+  REASONS,
+  SLACK_PT,
+  withoutDoubledPosition,
+} from './moves';
 
 /** Offsets into the document text (UTF-16 units), end exclusive. */
 export interface TextRange {
@@ -101,7 +118,12 @@ export type EditOutcome =
       /** Set when only part of the selection could be edited. */
       note?: string;
     }
-  | { ok: false; reason: string };
+  | {
+      ok: false;
+      reason: string;
+      /** The statement to change by hand instead, for a refused move. */
+      range?: TextRange;
+    };
 
 /** Smallest single replacement between two texts. Never splits a surrogate pair. */
 export function smallestChange(before: string, after: string): { range: TextRange; text: string } {
@@ -174,6 +196,9 @@ export class TikzSession {
   readonly #textEngines = new Map<string, Promise<NodeTextEngine>>();
   #snapshot: SessionSnapshot | undefined;
   #generation = 0;
+  /** The picture of the last checked edit, which the owner of the document asks for next. */
+  #checked: SessionSnapshot | undefined;
+  readonly #inputs = new WeakMap<SessionSnapshot, SessionInput>();
   /** What each snapshot was evaluated with, so that edits measure nodes and images the way the picture does. */
   readonly #evaluation = new WeakMap<
     SessionSnapshot,
@@ -190,7 +215,11 @@ export class TikzSession {
    */
   async update(input: SessionInput): Promise<SessionSnapshot> {
     const generation = ++this.#generation;
-    const snapshot = await this.#render(input);
+    // A checked edit has drawn its result already.
+    const checked = this.#checked;
+    this.#checked = undefined;
+    const snapshot =
+      checked && sameInput(this.#inputs.get(checked), input) ? checked : await this.#render(input);
     if (generation === this.#generation || !this.#snapshot) this.#snapshot = snapshot;
     return this.#snapshot;
   }
@@ -249,6 +278,7 @@ export class TikzSession {
       contextLength: prefix.length,
     };
     this.#evaluation.set(snapshot, { textEngine, graphicsResolver, ...evaluate });
+    this.#inputs.set(snapshot, { ...input, graphics: new Map(input.graphics) });
     return snapshot;
   }
 
@@ -262,13 +292,104 @@ export class TikzSession {
     };
   }
 
+  /**
+   * {@link apply} for an edit that is going to be written: one that moves, resizes or lines up elements is drawn
+   * and compared with what was asked. An element that lands off is moved once more by the difference, and the
+   * edit is refused when it still does.
+   */
+  async applyChecked(action: EditAction, options: ApplyOptions = {}): Promise<EditOutcome> {
+    const before = this.#snapshot;
+    if (!before) return { ok: false, reason: 'No picture is open.' };
+    const asked = attachedMove(before, action, options);
+    let wanted = expectationOf(before, asked);
+    // A move by numbers, not a drag, of a node on a path.
+    if (asked !== action && asked.kind === 'movePathAttachedNode' && action.kind !== 'moveHandle') {
+      const { delta } = action as Extract<EditAction, { kind: 'moveElement' }>;
+      wanted = { kind: 'label', sourceId: asked.nodeId, delta };
+    }
+    const first = this.#applyOn(before, asked, options);
+    if (!first.ok || !wanted) return first;
+    if (first.source === before.source) {
+      if (wanted.kind !== 'label' || Math.hypot(wanted.delta.x, wanted.delta.y) <= SLACK_PT)
+        return first;
+      return { ok: false, reason: REASONS.slide };
+    }
+    const input = this.#inputs.get(before) as SessionInput;
+    const tolerance = SLACK_PT + (options.pointerTolerancePt ?? POINTER_TOLERANCE_PT);
+    const draw = async (source: string) => {
+      const full = withoutDoubledPosition(input.source, source);
+      return this.#render({ ...input, source: full });
+    };
+    let after = await draw(first.source);
+    let miss = judge(before, after, wanted, tolerance);
+    if (miss?.kind === 'off' && miss.residuals.size > 0) {
+      after = (await this.#corrected(after, wanted, miss.residuals, draw)) ?? after;
+      miss = judge(before, after, wanted, tolerance);
+    }
+    if (miss) {
+      return {
+        ok: false,
+        reason: REASONS[miss.kind],
+        ...(miss.range ? { range: miss.range } : {}),
+      };
+    }
+    this.#checked = after;
+    return {
+      ...first,
+      source: after.source,
+      change: smallestChange(before.source, after.source),
+    };
+  }
+
+  /** The picture after moving what landed off by the difference, or nothing when that cannot be written. */
+  async #corrected(
+    snapshot: SessionSnapshot,
+    wanted: Expectation,
+    residuals: ReadonlyMap<string, { x: number; y: number }>,
+    draw: (source: string) => Promise<SessionSnapshot>,
+  ): Promise<SessionSnapshot | undefined> {
+    // Elements placed by others settle as those are moved, so a long list is not worth a render each.
+    if (residuals.size > MAX_CORRECTIONS) return undefined;
+    let current = snapshot;
+    for (const [id, residual] of residuals) {
+      let action: EditAction;
+      if (wanted.kind === 'handle') {
+        const handle = current.semantic.editHandles.filter((h) => h.sourceRef.sourceId === id)[
+          wanted.ordinal
+        ];
+        if (!handle) return undefined;
+        action = {
+          kind: 'moveHandle',
+          bypassSnapping: true,
+          handleId: handle.id,
+          newWorld: worldPoint(pt(wanted.to.x + residual.x), pt(wanted.to.y + residual.y)),
+        };
+      } else {
+        action = {
+          kind: 'moveElements',
+          bypassSnapping: true,
+          elementIds: [id],
+          delta: worldPoint(pt(residual.x), pt(residual.y)),
+          formatPrecision: 'fine',
+        };
+      }
+      const outcome = this.#applyOn(current, action, { pointerTolerancePt: EXACT_PT });
+      if (!outcome.ok) return undefined;
+      if (outcome.source !== current.source) current = await draw(outcome.source);
+    }
+    return current;
+  }
+
   /** The document text after `action`, computed on the current snapshot. Changes no state. */
-  apply(
-    action: EditAction,
-    options: Omit<EditActionApplyOptions, 'parseOptions'> = {},
-  ): EditOutcome {
+  apply(action: EditAction, options: ApplyOptions = {}): EditOutcome {
     const snapshot = this.#snapshot;
     if (!snapshot) return { ok: false, reason: 'No picture is open.' };
+    return this.#applyOn(snapshot, attachedMove(snapshot, action, options), options);
+  }
+
+  #applyOn(snapshot: SessionSnapshot, action: EditAction, options: ApplyOptions): EditOutcome {
+    if (WRITES_POSITIONS.has(action.kind) && [...targetsOf(action)].some((id) => PLOT.test(id)))
+      return { ok: false, reason: PLOT_DATA };
     const full = snapshot.parse.source;
     const evaluateOptions = this.#evaluation.get(snapshot);
     const all = snapshot.semantic.editHandles;
@@ -278,7 +399,7 @@ export class TikzSession {
       const lost = all.some(
         (h) => !writesCoordinate(h) && (targets.has(h.sourceRef.sourceId) || targets.has(h.id)),
       );
-      if (lost) return { ok: false, reason: NOT_WRITTEN_HERE };
+      if (lost) return { ok: false, reason: inPlainWords(NOT_WRITTEN_HERE, snapshot, action) };
     }
     const run = (source: string, parseOptions: EditParseOptions) =>
       applyEditAction(source, handles.map(onCoordinate), placeable(full, snapshot, action), {
@@ -298,7 +419,15 @@ export class TikzSession {
         });
       }
     }
-    if (result.kind === 'unsupported') return { ok: false, reason: result.reason };
+    if (result.kind === 'unsupported') {
+      // A label dragged to where it already is on its path.
+      if (
+        action.kind !== 'movePathAttachedNode' ||
+        result.reason !== PATH_ATTACHED_NODE_EDIT_NOOP_REASON
+      )
+        return { ok: false, reason: inPlainWords(result.reason, snapshot, action) };
+      return { ok: true, source: snapshot.source, change: { range: { from: 0, to: 0 }, text: '' } };
+    }
     if (result.kind === 'error') return { ok: false, reason: result.message };
     const change = smallestChange(full, result.newSource);
     const changed = change.text !== '' || change.range.to > change.range.from;
@@ -320,6 +449,113 @@ export class TikzSession {
       ...(result.kind === 'partial' ? { note: result.reason } : {}),
     };
   }
+}
+
+type ApplyOptions = Omit<EditActionApplyOptions, 'parseOptions'>;
+
+/** How precisely the pointer is meant when the caller does not say, as in the engine. */
+const POINTER_TOLERANCE_PT = 0.375;
+/** How precisely a correction is written. */
+const EXACT_PT = 0.02;
+const MAX_CORRECTIONS = 8;
+/** Ids of what a pgfplots axis draws from its data, such as `axis:0:plot:0`. */
+const PLOT = /(^|:)plot:/;
+const PLOT_DATA = 'This is plot data. Edit the numbers in the source.';
+
+/** Whether a picture drawn from `drawn` is the one `input` asks for. */
+function sameInput(drawn: SessionInput | undefined, input: SessionInput): boolean {
+  if (!drawn) return false;
+  const graphics = input.graphics ?? new Map<string, GraphicAsset>();
+  return (
+    drawn.source === input.source &&
+    drawn.context === input.context &&
+    (drawn.figureIndex ?? 0) === (input.figureIndex ?? 0) &&
+    drawn.graphics?.size === graphics.size &&
+    [...graphics].every(([name, asset]) => drawn.graphics?.get(name) === asset)
+  );
+}
+
+/**
+ * A node on a path cannot be moved freely: it slides along the segment, and changes sides when dragged across it.
+ * A move of one is turned into that action, the way the editor of TikZ Editor does it.
+ */
+function attachedMove(
+  snapshot: SessionSnapshot,
+  action: EditAction,
+  options: ApplyOptions,
+): EditAction {
+  let id: string | undefined;
+  let delta: { x: number; y: number } | undefined;
+  let dragged = false;
+  if (action.kind === 'moveElement') [id, delta] = [action.elementId, action.delta];
+  else if (action.kind === 'moveElements' && action.elementIds.length === 1)
+    [id, delta] = [action.elementIds[0], action.delta];
+  else if (action.kind === 'moveHandle') {
+    const handle = snapshot.semantic.editHandles.find((h) => h.id === action.handleId);
+    if (handle?.handleType === 'path-attachment') {
+      id = handle.sourceRef.sourceId;
+      delta = { x: action.newWorld.x - handle.world.x, y: action.newWorld.y - handle.world.y };
+      dragged = true;
+    }
+  }
+  if (id === undefined || !delta) return action;
+  const context = snapshot.semantic.editHandles.find(
+    (h) => h.sourceRef.sourceId === id && h.handleType === 'path-attachment',
+  )?.pathAttachmentContext;
+  const bounds = snapshot.bounds.get(id);
+  if (!context || !bounds) return action;
+  const desired = worldPoint(
+    pt((bounds.minX + bounds.maxX) / 2 + delta.x),
+    pt((bounds.minY + bounds.maxY) / 2 + delta.y),
+  );
+  const closest = closestPointOnPlacementSegment(context.segment, desired, {
+    extrapolate: true,
+    referenceT: context.pos,
+  });
+  const target = pointAtPlacementSegment(context.segment, closest.t);
+  const tangent = tangentAtPlacementSegment(context.segment, closest.t);
+  const cross = tangent.x * (desired.y - target.y) - tangent.y * (desired.x - target.x);
+  const length = approximatePlacementSegmentLength(context.segment);
+  const tolerance = options.pointerTolerancePt ?? POINTER_TOLERANCE_PT;
+  return {
+    kind: 'movePathAttachedNode',
+    nodeId: id,
+    hostPathSourceId: context.hostPathSourceId,
+    pos: closest.t,
+    preserveRegime: true,
+    snapToPreset: dragged,
+    ...(length > 0 ? { posTolerance: tolerance / length } : {}),
+    ...(context.regime.kind === 'auto-side' && Math.abs(cross) > 1e-6
+      ? { sideUpdate: { kind: 'auto-side', side: cross >= 0 ? 'left' : 'right' } }
+      : {}),
+    ...(context.regime.kind === 'explicit-direction'
+      ? {
+          sideUpdate: {
+            kind: 'explicit-direction',
+            direction: resolveDraggedPathAttachedNodeDirection(target, desired, context.regime),
+          },
+        }
+      : {}),
+  };
+}
+
+const FOLLOWS = 'This has no position of its own. It follows other elements, so move those.';
+const REPEATED = 'A loop or macro makes several of these, so change it in the source.';
+
+/** The engine's reason for not moving something, in words about the picture. */
+function inPlainWords(reason: string, snapshot: SessionSnapshot, action: EditAction): string {
+  const ids = [...targetsOf(action)];
+  if (ids.some((id) => id.includes(':tree-child:')))
+    return 'A tree places its children. Move its root, or change the tree in the source.';
+  if (ids.some((id) => id.includes(':matrix-cell:'))) return 'A cell moves with its matrix.';
+  if (/^Handle span is shared|path-attached node could not be resolved/.test(reason))
+    return REPEATED;
+  if (!/^(No handles found|All handles|No coordinate rewrites)/.test(reason)) return reason;
+  const span = findStatement(snapshot, new Set(ids))?.span;
+  const text = span ? snapshot.parse.source.slice(span.from, span.to) : '';
+  return span && !LITERAL.test(text)
+    ? FOLLOWS
+    : 'The editor cannot rewrite this position. Change it in the source.';
 }
 
 const CANNOT_PLACE = 'The editor cannot tell where to write this. Change it in the source.';
@@ -416,6 +652,7 @@ const WRITES_POSITIONS: ReadonlySet<EditAction['kind']> = new Set([
   'insertPathPoint',
   'splitPath',
   'joinPaths',
+  'movePathAttachedNode',
 ]);
 
 const NOT_WRITTEN_HERE =

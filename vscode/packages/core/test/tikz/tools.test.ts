@@ -320,6 +320,32 @@ describe('acadus_tikz_edit', () => {
     );
   });
 
+  it('holds a move to what was asked, and refuses what it cannot write exactly', async () => {
+    const source = `\\begin{tikzpicture}
+\\node (a) at (0,0) {a};
+\\node[right=of a] (b) {b};
+\\draw (a) -- (3,1);
+\\begin{axis}
+\\addplot coordinates {(0,0) (1,2)};
+\\end{axis}
+\\end{tikzpicture}
+`;
+    const { call } = setup({ '/project/v.tikz': source });
+    const seen = (await call('acadus_tikz_inspect', { file: 'v.tikz' })).json!.elements;
+    const b = seen.find((e) => e.name === 'b')!;
+    const move = (element: string, by: { x?: number; y?: number }) =>
+      call('acadus_tikz_edit', { file: 'v.tikz', operations: [{ op: 'move', element, by }] });
+    const line = seen.find((e) => e.line === 4)!;
+    expect((await move(line.id, { x: 1 })).text).toContain('Only part of this would move');
+    const plot = seen.find((e) => e.id.includes(':plot:'))!;
+    expect((await move(plot.id, { x: 1 })).text).toContain('plot data');
+    const moved = await move(b.id, { x: 1, y: 1 });
+    expect(moved.isError, moved.text).toBe(false);
+    const after = moved.json!.elements.find((e) => e.name === 'b')!;
+    expect(after.x).toBeCloseTo(b.x + 1, 1);
+    expect(after.y).toBeCloseTo(b.y + 1, 1);
+  });
+
   it('gives a node without a position one', async () => {
     const { call } = setup({
       '/project/u.tikz': '\\begin{tikzpicture}\n\\node {x};\n\\end{tikzpicture}\n',

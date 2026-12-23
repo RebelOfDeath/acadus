@@ -703,7 +703,7 @@ export class CanvasController {
     if (!index || !bounds || ids.length === 0) return;
     const gesture = this.store.beginGesture();
     if (!gesture) return;
-    const probe = gesture.apply(this.#moveAction(ids, { x: 10, y: 10 }));
+    const probe = gesture.apply(this.#moveAction(ids, { x: 10, y: 10 }, keyboard, gesture.index));
     if (!probe.ok) {
       gesture.cancel();
       this.#drag = undefined;
@@ -727,9 +727,9 @@ export class CanvasController {
     };
   }
 
-  #moveAction(ids: string[], delta: Point): EditAction {
-    const index = this.#index!;
-    const attached = ids.length === 1 && index.items.get(ids[0]!)?.kind === 'attached';
+  /** A dragged label slides along its path. With the arrow keys it has to go exactly where asked. */
+  #moveAction(ids: string[], delta: Point, keyboard: boolean, index: SceneIndex): EditAction {
+    const attached = !keyboard && ids.length === 1 && index.items.get(ids[0]!)?.kind === 'attached';
     const handle = attached ? index.handles.get(ids[0]!)?.[0] : undefined;
     if (handle) {
       const to = { x: handle.world.x + delta.x, y: handle.world.y + delta.y };
@@ -804,7 +804,10 @@ export class CanvasController {
     if (this.#drag !== drag || drag.inFlight) return;
     const delta = drag.delta;
     if (drag.requested && distance(drag.requested, delta) < 1e-6) return;
-    const outcome = drag.gesture.apply(this.#moveAction(drag.ids, delta), 0.5 / this.camera.scale);
+    const outcome = drag.gesture.apply(
+      this.#moveAction(drag.ids, delta, drag.keyboard, drag.gesture.index),
+      0.5 / this.camera.scale,
+    );
     if (!outcome.ok) return;
     drag.requested = delta;
     drag.inFlight = true;
@@ -831,16 +834,10 @@ export class CanvasController {
       this.schedule();
       return;
     }
-    const action = this.#moveAction(ids, delta);
+    const action = this.#moveAction(ids, delta, drag.keyboard, gesture.index);
     const tolerance = 0.5 / this.camera.scale;
     void gesture
-      .commit('Move', (map) => {
-        const mapped =
-          action.kind === 'moveElements'
-            ? { ...action, elementIds: ids.flatMap((id) => map(id) ?? []) }
-            : action;
-        return this.store.applyWith(mapped, tolerance);
-      })
+      .commit('Move', (map) => this.store.applyMapped(action, map, tolerance))
       .then((done) => {
         if (!done) this.#layer.offset(undefined);
       });

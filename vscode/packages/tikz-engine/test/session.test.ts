@@ -223,3 +223,123 @@ describe('pictures in listings', () => {
     );
   });
 });
+
+describe('a move is drawn and compared with what was asked before it is written', () => {
+  const CM = 28.4527559055;
+  const picture = (body: string) => `\\begin{tikzpicture}\n${body}\n\\end{tikzpicture}\n`;
+  async function move(body: string, ids: string[], dx: number, dy: number) {
+    const session = new TikzSession();
+    const before = await session.update({ source: picture(body) });
+    const outcome = await session.applyChecked({
+      kind: 'moveElements',
+      elementIds: ids,
+      delta: worldPoint(pt(dx * CM), pt(dy * CM)),
+    });
+    const after = outcome.ok ? await session.update({ source: outcome.source }) : undefined;
+    return { outcome, before, after };
+  }
+  const shifted = (m: Awaited<ReturnType<typeof move>>, id: string) => {
+    const a = m.before.bounds.get(id)!;
+    const b = m.after!.bounds.get(id)!;
+    return [(b.minX - a.minX) / CM, (b.minY - a.minY) / CM];
+  };
+  const lands = (at: number[], x: number, y: number) => {
+    expect(at[0]).toBeCloseTo(x, 1);
+    expect(at[1]).toBeCloseTo(y, 1);
+  };
+
+  it.each([
+    ['relative positioning', '\\node (a) {A};\n\\node[right=of a] (b) {B};', 'path:1'],
+    ['a shifted scope', '\\begin{scope}[xshift=1cm]\n\\node {A};\n\\end{scope}', 'scope:0'],
+    ['the root of a tree with a position', '\\node at (0,0) {r} child {node {c}};', 'path:0'],
+    ['the root of a tree on a path', '\\path (0,0) node {r} child {node {c}};', 'path:0'],
+  ])('lands where it is dropped with %s', async (_, body, id) => {
+    const m = await move(body, [id], 1, 1);
+    expect(m.outcome).toMatchObject({ ok: true });
+    if (m.outcome.ok) expect(m.outcome.source).not.toMatch(/at \([^)]*\) at \(/);
+    // A scope has no bounds of its own: look at what it holds.
+    lands(shifted(m, id.startsWith('scope:') ? [...m.before.bounds.keys()][0]! : id), 1, 1);
+  });
+
+  it('moves arrows along with the nodes they join', async () => {
+    const m = await move(
+      '\\node (a) at (0,0) {A};\n\\node (b) at (2,0) {B};\n\\draw[->] (a) -- (b);',
+      ['path:0', 'path:1', 'path:2'],
+      1,
+      0,
+    );
+    expect(m.outcome).toMatchObject({ ok: true });
+    lands(shifted(m, 'path:2'), 1, 0);
+  });
+
+  it.each([
+    [
+      'one end of an arrow is a node',
+      '\\node (a) at (0,0) {A};\n\\draw (a) -- (2,0);',
+      'path:1',
+      'Only part',
+    ],
+    [
+      'nothing but names',
+      '\\node (a) {A};\n\\node (b) at (2,0) {B};\n\\draw (a) -- (b);',
+      'path:2',
+      'follows other elements',
+    ],
+    [
+      'a scope holds a node placed outside it',
+      '\\coordinate (A) at (0,0);\n\\begin{scope}[shift={(1,0)}]\n\\node at (A) {B};\n\\draw (0,1) -- (2,1);\n\\end{scope}',
+      'scope:1',
+      'Only part',
+    ],
+    [
+      'plot data',
+      '\\begin{axis}\n\\addplot coordinates {(0,0) (1,2)};\n\\end{axis}',
+      'axis:0:plot:0',
+      'plot data',
+    ],
+  ])('writes nothing when %s', async (_, body, id, why) => {
+    const { outcome } = await move(body, [id], 1, 1);
+    expect(outcome).toMatchObject({ ok: false, reason: expect.stringContaining(why) as string });
+  });
+
+  it('slides a label along its path', async () => {
+    const source = picture('\\draw[->] (0,0) -- node[above] {x} (6,0);');
+    const session = new TikzSession();
+    const snapshot = await session.update({ source });
+    const handle = snapshot.semantic.editHandles.find((h) => h.handleType === 'path-attachment')!;
+    const dragged = await session.applyChecked({
+      kind: 'moveHandle',
+      handleId: handle.id,
+      newWorld: worldPoint(pt(handle.world.x + 1.5 * CM), pt(handle.world.y)),
+    });
+    expect(dragged).toMatchObject({
+      ok: true,
+      source: expect.stringContaining('near end') as string,
+    });
+    const along = await move('\\draw (0,0) -- node[above] {x} (6,0);', ['node:0:2'], 1.5, 0);
+    expect(along.outcome).toMatchObject({ ok: true });
+    const across = await move('\\draw (0,0) -- node[above] {x} (6,0);', ['node:0:2'], 0, 1);
+    expect(across.outcome).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining('slides') as string,
+    });
+  });
+
+  it('lines up nodes, one of them placed by another', async () => {
+    const session = new TikzSession();
+    await session.update({
+      source: picture(
+        '\\node (a) at (0,0) {A};\n\\node[above right=of a] (b) {B};\n\\node (c) at (4,0.3) {C};',
+      ),
+    });
+    const outcome = await session.applyChecked({
+      kind: 'alignElements',
+      elementIds: ['path:1', 'path:2'],
+      mode: 'top',
+    });
+    expect(outcome).toMatchObject({ ok: true });
+    if (!outcome.ok) return;
+    const after = await session.update({ source: outcome.source });
+    expect(after.bounds.get('path:1')!.maxY).toBeCloseTo(after.bounds.get('path:2')!.maxY, 0);
+  });
+});

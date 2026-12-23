@@ -27,6 +27,8 @@ export interface EditorState {
   previewRunning: boolean;
   /** One short sentence about the last thing that could not be done, for the status line. */
   message: string | undefined;
+  /** Source the message is about. */
+  messageRange?: { from: number; to: number } | undefined;
 }
 
 /**

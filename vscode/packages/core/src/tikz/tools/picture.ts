@@ -61,8 +61,8 @@ export class Picture {
   /** The text of the document after an edit action of the engine, or why it was refused. */
   apply(
     action: Parameters<TikzSession['apply']>[0],
-  ): { ok: true; source: string; note?: string } | { ok: false; reason: string } {
-    return this.session.apply(action);
+  ): Promise<{ ok: true; source: string; note?: string } | { ok: false; reason: string }> {
+    return this.session.applyChecked(action);
   }
 
   element(id: string): DescribedElement | undefined {

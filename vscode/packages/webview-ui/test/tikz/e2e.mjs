@@ -176,6 +176,34 @@ const tests = {
     assert.equal(await h.source(), typed.replace('(b) at (4,0) {Layer}', '(b) at (4,0) {Head}'));
   },
 
+  async 'a label on a line is dragged along it'() {
+    await h.open(String.raw`\begin{tikzpicture}
+  \draw[->] (0,0) -- node[above] {label} (6,0);
+\end{tikzpicture}
+`);
+    await h.snap(false);
+    const from = await h.on('node:0:3');
+    const a = await h.client(0, 0);
+    const b = await h.client(1.5, 0);
+    await h.drag(from, { x: from.x + b.x - a.x, y: from.y }, { steps: 20 });
+    await h.settle();
+    assert.match(await h.source(), /node\[above, near end\] \{label\}/);
+  },
+
+  async 'a move that cannot be written says why and offers the source'() {
+    const source = String.raw`\begin{tikzpicture}
+  \node (a) at (0,0) {A};
+  \draw (a) -- (3,1);
+\end{tikzpicture}
+`;
+    await h.open(source);
+    const at = await h.on('path:1');
+    await h.drag(at, { x: at.x + 60, y: at.y + 40 });
+    await h.settle();
+    assert.equal(await h.source(), source);
+    await page.getByRole('button', { name: 'Show in source' }).waitFor({ timeout: 3000 });
+  },
+
   async 'multi-move moves both'() {
     await h.open(FIGURE);
     await h.snap(false);
