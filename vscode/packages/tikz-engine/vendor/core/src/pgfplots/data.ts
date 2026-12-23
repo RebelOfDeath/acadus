@@ -6,6 +6,7 @@
 import type { AddPlotStatement, PlotTableInput, Span } from "../ast/types.js";
 import type { OptionEntry } from "../options/types.js";
 import { expandForeachList } from "../foreach/list.js";
+import { EXPANSION_LIMITS, hitExpansionLimit } from "../utils/expansion-limits.js";
 import { compilePgfMathExpression, type PgfMathDeclaredFunction, type PgfMathTrigFormat } from "../semantic/pgfmath/evaluator.js";
 import { readPgfFloat, readPgfNumber, stripBraces, type PlotFilter, type PlotModel } from "./model.js";
 import { compileTableExpression, type CompiledTableExpression } from "./table-expr.js";
@@ -370,7 +371,11 @@ export function samplePositions(plot: PlotModel, logSamples = false): number[] |
     return values;
   }
   const domain = plot.domain ?? DEFAULT_DOMAIN;
-  const samples = plot.samples ?? DEFAULT_SAMPLES;
+  // Acadus: more samples than this would only stall the canvas.
+  if ((plot.samples ?? DEFAULT_SAMPLES) > EXPANSION_LIMITS.listValues) {
+    hitExpansionLimit("plot-sample-limit", `The plot is drawn with ${EXPANSION_LIMITS.listValues} samples.`);
+  }
+  const samples = Math.min(plot.samples ?? DEFAULT_SAMPLES, EXPANSION_LIMITS.listValues);
   const out: number[] = [];
   // Manual axis-addplot.tex: "If the x-axis is logarithmic, samples will be drawn logarithmically"
   // (equal steps of ln x; measured: domain 0.1:10, 5 samples gives 0.1, 0.316, 1, 3.16, 10).

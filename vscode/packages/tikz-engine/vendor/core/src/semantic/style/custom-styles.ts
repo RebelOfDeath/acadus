@@ -6,6 +6,7 @@ import { parseStyleValueAsOptionList } from "./option-utils.js";
 import type { StyleSourceRef } from "../style-chain.js";
 import { cloneStyleSourceRef } from "../style-chain.js";
 import { PersistentMap } from "../persistent-map.js";
+import { EXPANSION_LIMITS, hitExpansionLimit } from "../../utils/expansion-limits.js";
 
 export type CustomStyleRegistry = Map<string, CustomStyleLayer[]>;
 
@@ -173,9 +174,10 @@ export function walkOptionEntriesWithCustomStyles(
   diagnostics: string[],
   sourceRef?: StyleSourceRef
 ): void {
+  const budget = { keys: 0 };
   for (const list of optionLists) {
     for (const entry of list.entries) {
-      walkEntry(entry, customStyles, onEntry, diagnostics, new Set(), sourceRef);
+      walkEntry(entry, customStyles, onEntry, diagnostics, new Set(), sourceRef, budget);
     }
   }
 }
@@ -308,8 +310,14 @@ function walkEntry(
   onEntry: (entry: OptionEntry) => void,
   diagnostics: string[],
   activeStyles: Set<string>,
-  sourceRef?: StyleSourceRef
+  sourceRef?: StyleSourceRef,
+  budget = { keys: 0 }
 ): void {
+  // Acadus: styles that use each other several times multiply without recursing.
+  if (++budget.keys > EXPANSION_LIMITS.styleKeys) {
+    hitExpansionLimit("style-expansion-limit", `The style ${[...activeStyles][0] ?? entry.raw.slice(0, 40)} expands to too many keys.`);
+    return;
+  }
   if (entry.kind === "kv") {
     const definition = parseCustomStyleDefinition(entry.key);
     if (definition) {
@@ -333,6 +341,7 @@ function walkEntry(
   const invocation = resolveCustomStyleInvocation(entry, customStyles);
   if (invocation) {
     if (activeStyles.has(invocation.name)) {
+      hitExpansionLimit("custom-style-recursion", `The style ${invocation.name} uses itself.`); // Acadus
       diagnostics.push(`custom-style-recursion:${invocation.name}`);
       return;
     }
@@ -341,7 +350,7 @@ function walkEntry(
     nextActive.add(invocation.name);
     for (const layer of invocation.layers) {
       for (const nestedEntry of layer.options.entries) {
-        walkEntry(nestedEntry, customStyles, onEntry, diagnostics, nextActive, layer.sourceRef);
+        walkEntry(nestedEntry, customStyles, onEntry, diagnostics, nextActive, layer.sourceRef, budget);
       }
     }
     return;

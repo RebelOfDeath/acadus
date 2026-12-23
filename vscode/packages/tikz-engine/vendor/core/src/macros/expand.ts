@@ -11,6 +11,7 @@ import {
   type TextSourceRange
 } from "../text/source-map.js";
 import type { MacroBinding, MacroOriginFrame } from "./types.js";
+import { EXPANSION_LIMITS, hitExpansionLimit, spendExpansion } from "../utils/expansion-limits.js";
 
 const CONTROL_SEQUENCE_REGEX = /\\[A-Za-z@]+/g;
 const CONTROL_SEQUENCE_AT_START_REGEX = /^\\[A-Za-z@]+/;
@@ -47,10 +48,13 @@ export function expandMacroBindings(
 
   for (let depth = 0; depth < maxDepth; depth += 1) {
     const next = expandTexConditionals(substituteSinglePass(current, bindings, opts.trace));
-    if (next === current) {
-      return next;
+    // Acadus: growth and recursion end here with a diagnostic.
+    if (next.length > EXPANSION_LIMITS.textLength || !spendExpansion(next.length - current.length)) {
+      reportRunaway(input, bindings);
+      return input;
     }
-    if (seen.has(next)) {
+    if (next === current || seen.has(next)) {
+      if (keepsCalling(next, bindings)) reportRunaway(input, bindings);
       return next;
     }
 
@@ -58,7 +62,18 @@ export function expandMacroBindings(
     current = next;
   }
 
+  reportRunaway(input, bindings);
   return current;
+}
+
+function reportRunaway(input: string, bindings: ReadonlyMap<string, MacroBinding>): void {
+  const name = input.match(CONTROL_SEQUENCE_REGEX)?.find((control) => bindings.has(control)) ?? "a macro";
+  hitExpansionLimit("macro-expansion-limit", `The expansion of ${name} does not end. It may call itself.`);
+}
+
+/** A text macro that is still there after expansion put itself back. */
+function keepsCalling(text: string, bindings: ReadonlyMap<string, MacroBinding>): boolean {
+  return text.match(CONTROL_SEQUENCE_REGEX)?.some((control) => bindings.get(control)?.kind === "text") ?? false;
 }
 
 export function expandMacroBindingsMapped(
@@ -80,10 +95,12 @@ export function expandMacroBindingsMapped(
   for (let depth = 0; depth < maxDepth; depth += 1) {
     const substituted = substituteSingleMappedPass(current, bindings, opts.trace);
     const next = expandTexConditionalsMapped(substituted);
-    if (next.text === current.text) {
-      return next;
+    if (next.text.length > EXPANSION_LIMITS.textLength || !spendExpansion(next.text.length - current.text.length)) {
+      reportRunaway(initial.text, bindings);
+      return initial;
     }
-    if (seen.has(next.text)) {
+    if (next.text === current.text || seen.has(next.text)) {
+      if (keepsCalling(next.text, bindings)) reportRunaway(initial.text, bindings);
       return next;
     }
 
@@ -91,6 +108,7 @@ export function expandMacroBindingsMapped(
     current = next;
   }
 
+  reportRunaway(initial.text, bindings);
   return current;
 }
 
@@ -163,10 +181,13 @@ function substituteSinglePass(
 ): string {
   let output = "";
   let cursor = 0;
+  let calls = 0;
   CONTROL_SEQUENCE_REGEX.lastIndex = 0;
 
   let match: RegExpExecArray | null = CONTROL_SEQUENCE_REGEX.exec(input);
   while (match) {
+    // Acadus: one pass stays bounded too; the caller sees the length and stops.
+    if (output.length > EXPANSION_LIMITS.textLength || calls > EXPANSION_LIMITS.callsPerPass) break;
     const macroName = match[0];
     const matchStart = match.index;
     const matchEnd = matchStart + macroName.length;
@@ -207,6 +228,7 @@ function substituteSinglePass(
       continue;
     }
 
+    calls += 1;
     recordTrace(trace, macroName, binding.provenance);
     if (requiresLeadingBoundary(output, replacement)) {
       output += "{}";
@@ -234,10 +256,13 @@ function substituteSingleMappedPass(
 ): MappedText {
   const parts: MappedText[] = [];
   let cursor = 0;
+  let calls = 0;
+  let added = 0;
   CONTROL_SEQUENCE_REGEX.lastIndex = 0;
 
   let match: RegExpExecArray | null = CONTROL_SEQUENCE_REGEX.exec(input.text);
   while (match) {
+    if (added > EXPANSION_LIMITS.textLength || calls > EXPANSION_LIMITS.callsPerPass) break;
     const macroName = match[0];
     const matchStart = match.index;
     const matchEnd = matchStart + macroName.length;
@@ -290,6 +315,8 @@ function substituteSingleMappedPass(
       continue;
     }
 
+    calls += 1;
+    added += replacement.text.length;
     recordTrace(trace, macroName, binding.provenance);
     const invocation = sourceRangeForInputRange(input, matchStart, consumedUntil);
     const outputSoFar = parts.map((part) => part.text).join("");

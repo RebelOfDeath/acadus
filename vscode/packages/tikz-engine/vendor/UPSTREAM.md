@@ -11,6 +11,10 @@ The folders `core`, `lezer-tex` and `lezer-tikz` are copies of `packages/core`, 
     without an anchor.
 - The parsers in `lezer-*/src/grammar/*-parser*.ts` are generated from the `.grammar` files by upstream's build. They
   are included so that building Acadus does not need the generator.
+- Expansion is bounded, so that input TeX would stop on ends in a diagnostic and the canvas does not hang. The
+  limits are in `core/src/utils/expansion-limits.ts` (ours) and every use is marked "Acadus:": macro expansion
+  and macro statements, `\foreach` lists, plot samples, grid lines and styles that multiply. `concatMappedText`
+  no longer spreads arrays into `push`, which overflowed the stack on long expansions.
 
 ## To update
 

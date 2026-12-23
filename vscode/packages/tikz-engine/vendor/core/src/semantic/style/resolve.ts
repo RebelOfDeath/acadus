@@ -32,6 +32,7 @@ import {
   resolveCustomStyleInvocation
 } from "./custom-styles.js";
 import { PersistentMap } from "../persistent-map.js";
+import { EXPANSION_LIMITS, hitExpansionLimit } from "../../utils/expansion-limits.js";
 import { commandDefaultStyle, defaultStyle, DEFAULT_TEXT_FONT_SIZE } from "./defaults.js";
 import { extractCircleRadius } from "./extract-circle-radius.js";
 import { parseStyleValueAsOptionList } from "./option-utils.js";
@@ -78,12 +79,19 @@ export function resolveContextDelta(
     expandedEntries.push(...layerExpandedEntries);
   };
 
+  let styleKeys = 0;
+
   const applyEntry = (
     entry: OptionEntry,
     layerSourceRef: StyleSourceRef | undefined,
     activeStyles: Set<string>,
     layerExpandedEntries: OptionEntry[]
   ): void => {
+    // Acadus: styles that use each other several times multiply without recursing.
+    if (++styleKeys > EXPANSION_LIMITS.styleKeys) {
+      hitExpansionLimit("style-expansion-limit", `The style ${[...activeStyles][0] ?? entry.raw.slice(0, 40)} expands to too many keys.`);
+      return;
+    }
     if (entry.kind === "kv") {
       const definition = parseCustomStyleDefinition(entry.key);
       if (definition) {
@@ -110,6 +118,7 @@ export function resolveContextDelta(
     const invocation = resolveCustomStyleInvocation(entry, customStyles);
     if (invocation) {
       if (activeStyles.has(invocation.name)) {
+        hitExpansionLimit("custom-style-recursion", `The style ${invocation.name} uses itself.`); // Acadus
         diagnostics.push({
           code: `custom-style-recursion:${invocation.name}`,
           span: entry.kind === "unknown" ? entry.span : entry.keySpan ?? entry.span

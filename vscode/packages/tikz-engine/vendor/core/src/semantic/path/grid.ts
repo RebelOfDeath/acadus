@@ -19,6 +19,7 @@ import type { StyleChainEntry } from "../style-chain.js";
 import { cloneStyleChain } from "../style-chain.js";
 import { expandPathMacroBindings } from "./macro-expansion.js";
 import type { MacroBinding } from "../../macros/index.js";
+import { EXPANSION_LIMITS, hitExpansionLimit } from "../../utils/expansion-limits.js";
 
 function wp(x: number, y: number): WorldPoint {
   return worldPoint(pt(x), pt(y));
@@ -283,7 +284,12 @@ function gridLinePositions(min: number, max: number, spacing: number): number[] 
     value = 0;
   }
 
-  const maxIterations = Math.ceil(Math.max(0, upper - lower) / spacing) + 3;
+  // Acadus: a tiny step draws the first lines only.
+  const needed = Math.ceil(Math.max(0, upper - lower) / spacing) + 3;
+  if (needed > EXPANSION_LIMITS.gridLines) {
+    hitExpansionLimit("grid-line-limit", `The grid is cut at ${EXPANSION_LIMITS.gridLines} lines in one direction.`);
+  }
+  const maxIterations = Math.min(needed, EXPANSION_LIMITS.gridLines);
   for (let index = 0; index < maxIterations && value <= upper + GRID_POSITION_EPSILON; index += 1) {
     positions.push(Math.abs(value) <= GRID_POSITION_EPSILON ? 0 : value);
     value += spacing;

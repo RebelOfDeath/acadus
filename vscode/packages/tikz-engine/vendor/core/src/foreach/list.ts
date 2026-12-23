@@ -1,5 +1,6 @@
 import { splitAllAtTopLevel } from "../domains/coordinates/parse.js";
 import { parseQuantityExpression } from "../semantic/coords/parse-length.js";
+import { EXPANSION_LIMITS, hitExpansionLimit } from "../utils/expansion-limits.js";
 
 export type ForeachListExpansionOptions = {
   parseExpressions: boolean;
@@ -28,6 +29,8 @@ export function expandForeachList(listRaw: string, opts: ForeachListExpansionOpt
 
   const expanded: string[] = [];
   for (let index = 0; index < rawEntries.length; index += 1) {
+    // Acadus: a list of many ranges stops too.
+    if (expanded.length >= EXPANSION_LIMITS.listValues) break;
     const entry = rawEntries[index];
     if (entry === undefined) {
       throw new Error(`Missing foreach list entry at index ${index}`);
@@ -97,19 +100,27 @@ function expandDotsEntry(
     let value = previous.value + step;
     const epsilon = 1e-9;
     while (step > 0 ? value <= next.value + epsilon : value >= next.value - epsilon) {
+      if (listIsFull(generated)) break;
       generated.push(`${prefix}${formatNumber(value)}${suffix}`);
       value += step;
     }
   } else {
     let value = previous.value + step;
     while (step > 0 ? value <= next.value : value >= next.value) {
+      if (listIsFull(generated)) break;
       generated.push(`${prefix}${String.fromCharCode(value)}${suffix}`);
       value += step;
     }
   }
 
-  expandedSoFar.push(...generated);
+  for (const value of generated) expandedSoFar.push(value);
   return { inserted: true, consumeNext: true };
+}
+
+function listIsFull(values: string[]): boolean {
+  if (values.length < EXPANSION_LIMITS.listValues) return false;
+  hitExpansionLimit("foreach-expansion-limit", `A \\foreach list is cut at ${EXPANSION_LIMITS.listValues} values.`);
+  return true;
 }
 
 function splitContext(raw: string): { prefix: string; suffix: string } {

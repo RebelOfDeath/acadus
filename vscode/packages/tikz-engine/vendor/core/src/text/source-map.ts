@@ -171,14 +171,15 @@ export function concatMappedText(parts: readonly MappedText[]): MappedText {
   const boundaryOrigins: TextSourceAnchor[] = [];
   for (const [index, part] of parts.entries()) {
     text += part.text;
-    charOrigins.push(...part.sourceMap.charOrigins);
+    // Acadus: no argument spreading, which overflows the stack on long expansions.
+    for (const origin of part.sourceMap.charOrigins) charOrigins.push(origin);
     if (index === 0) {
-      boundaryOrigins.push(...part.sourceMap.boundaryOrigins);
+      for (const anchor of part.sourceMap.boundaryOrigins) boundaryOrigins.push(anchor);
     } else {
       const previous = boundaryOrigins.pop();
       const next = part.sourceMap.boundaryOrigins[0];
       boundaryOrigins.push(mergeTextSourceAnchors(previous, next));
-      boundaryOrigins.push(...part.sourceMap.boundaryOrigins.slice(1));
+      for (const anchor of part.sourceMap.boundaryOrigins.slice(1)) boundaryOrigins.push(anchor);
     }
   }
 

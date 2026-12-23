@@ -100,10 +100,12 @@ import type {
   ForeachStatementAttribution
 } from "./types.js";
 
+import { EXPANSION_LIMITS, hitExpansionLimit } from "../utils/expansion-limits.js";
 type ExpandContext = {
   maxForeachExpansions: number;
   expansionCount: number;
   macroExpansionCount: number;
+  macroDepth: number;
   maxMacroStatementExpansions: number;
   diagnostics: ForeachExpansionDiagnostic[];
   statementAttribution: WeakMap<Statement, ForeachStatementAttribution>;
@@ -148,6 +150,7 @@ export function expandForeachFigure(
     maxForeachExpansions,
     expansionCount: 0,
     macroExpansionCount: 0,
+    macroDepth: 0,
     maxMacroStatementExpansions: 1_000,
     diagnostics: [],
     statementAttribution: new WeakMap<Statement, ForeachStatementAttribution>(),
@@ -1208,6 +1211,13 @@ function tryExpandMacroStatement(
   }
   context.macroExpansionCount += 1;
 
+  // Acadus: a macro that writes itself into its own statements recurses through this function.
+  if (context.macroDepth >= EXPANSION_LIMITS.statementDepth) {
+    const name = CONTROL_SEQUENCE_REGEX_MACRO.exec(raw.trim())?.[0] ?? "a macro";
+    hitExpansionLimit("macro-expansion-limit", `The expansion of ${name} does not end. It may call itself.`);
+    return null;
+  }
+
   const parsed = parseStatementsFromBody(expanded);
   if (parsed.hasParseError) {
     context.diagnostics.push({
@@ -1230,10 +1240,12 @@ function tryExpandMacroStatement(
   }
 
   // Recursively expand the parsed statements (they may contain more macros/foreach)
+  context.macroDepth += 1;
   const result = expandStatements(parsed.value, stack, {}, context, templateSource ?? {
     sourceId: statement.id,
     sourceSpan: statement.span
   });
+  context.macroDepth -= 1;
   recordStatementSourceMaps(result, {
     sourceId: statement.id,
     sourceSpan: statement.span,

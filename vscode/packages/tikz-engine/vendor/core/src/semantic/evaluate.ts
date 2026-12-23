@@ -28,6 +28,7 @@ import type {
 import { pt } from "../coords/scalars.js";
 import { makeDefaultArrowMarker } from "./style/arrows.js";
 import { includeGraphicsDiagnostics } from "../graphics/diagnostics.js";
+import { resetExpansionLimits, takeExpansionLimitHits } from "../utils/expansion-limits.js";
 import type { Diagnostic } from "../diagnostics/types.js";
 import { initializeFeatureUsage, markFeatureUsage as markFeature, mergeFeatureUsage } from "./feature-usage.js";
 export { initializeFeatureUsage } from "./feature-usage.js";
@@ -276,6 +277,7 @@ export function createSemanticEvaluationRun(
   source: string,
   opts: EvaluateOptions = {}
 ): SemanticEvaluationRun {
+  resetExpansionLimits(); // Acadus
   const diagnostics: Diagnostic[] = [];
   const featureUsage = initializeFeatureUsage();
   markForeachFeaturesFromFigure(figure, featureUsage);
@@ -634,6 +636,9 @@ export function finalizeSemanticEvaluationRun(
     requireContextLibrary(run.context, libraryName, null);
   }
   const requiredTikzLibraries = listContextRequiredLibraries(run.context);
+  for (const hit of takeExpansionLimitHits()) { // Acadus
+    run.diagnostics.push({ severity: "warning", ...hit, span: run.figure.span });
+  }
 
   const optionalBounds1 = generatedBackground.elements.length > 0
           ? computeBounds(orderedElements) ?? run.context.pictureBounds ?? undefined

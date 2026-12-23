@@ -3,6 +3,7 @@ import type { OptionListAst } from "../../options/types.js";
 import { DEFAULT_MACRO_EXPANSION_MAX_DEPTH, expandMacroBindings } from "../../macros/index.js";
 import type { MacroBinding } from "../../macros/index.js";
 import { expandForeachList } from "../../foreach/list.js";
+import { EXPANSION_LIMITS, hitExpansionLimit } from "../../utils/expansion-limits.js";
 import { parseLength, parseQuantityExpression } from "../coords/parse-length.js";
 import type { StyleChainEntry } from "../style-chain.js";
 import { parseStyleValueAsOptionList } from "../../options/parse.js";
@@ -374,7 +375,11 @@ function parsePlotSamples(raw: string): number | null {
   if (!Number.isFinite(scalar)) {
     return null;
   }
-  return Math.max(2, Math.round(scalar));
+  // Acadus: more samples than this would only stall the canvas.
+  if (scalar > EXPANSION_LIMITS.listValues) {
+    hitExpansionLimit("plot-sample-limit", `The plot is drawn with ${EXPANSION_LIMITS.listValues} samples.`);
+  }
+  return Math.min(EXPANSION_LIMITS.listValues, Math.max(2, Math.round(scalar)));
 }
 
 function parsePlotSamplesAt(raw: string): number[] {
