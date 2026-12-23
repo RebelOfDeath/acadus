@@ -39,3 +39,16 @@ export type { SnapContext, SnapLine, SnapResult } from '@tikz-editor/core/edit/s
 export type { EditHandle, NodeAnchorTarget, SceneElement } from '@tikz-editor/core/semantic/types';
 export type { SvgRenderModel, SvgRenderPart, SvgViewBox } from '@tikz-editor/core/svg/types';
 export type { WorldBounds, WorldPoint } from '@tikz-editor/core/coords/points';
+// Writing what the inspector shows.
+export {
+  buildPropertyMutationsFromRequest,
+  candidateKeysForProperty,
+} from '@tikz-editor/core/edit/property-registry';
+export type { PropertyWriteMutation } from '@tikz-editor/core/edit/property-registry';
+export {
+  buildArrowTipSetPropertyMutation,
+  buildNodeFontSetPropertyMutation,
+  buildPathMorphingDecorationSetPropertyMutations,
+} from '@tikz-editor/core/edit/property-write-builders';
+export { setIncludegraphicsOption } from '@tikz-editor/core/beamer/deck-edit-actions';
+export { TIKZPICTURE_GLOBAL_TARGET_ID, makeStyleSourceTargetId } from '@tikz-editor/core/edit/property-target';
