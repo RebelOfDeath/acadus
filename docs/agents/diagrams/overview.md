@@ -48,6 +48,13 @@ A change made in the page is saved to the user settings.
 
 The actions are **Edit TikZ Diagram** (`Acadus.Tikz.Edit`) and **New TikZ Diagram** (`Acadus.Tikz.New`). A gutter icon marks each picture. The editor opens in a tab named `<file> (diagram)` in a split next to the source, and the tab is not reopened after a restart. Snap, grid and automatic preview are kept for the whole IDE and changed in the editor. The differences from VS Code are listed in [PyCharm and VS Code](../ide/pycharm-and-vscode.md#diagram-editor).
 
+While the editor has the focus, the plugin gives the canvas its Ctrl or Cmd shortcuts (A, D, G, 0, 1, plus, minus and the brackets), also when the keymap assigns them to an IDE action. While a text field of the page has the focus, undo, redo, select all, copy, cut and paste act in that field and leave the document alone.
+
+Known limits, seen in PyCharm 2025.3.6 in a container on a virtual display and not checked on a desktop:
+
+- A diagram tab that is closed and opened again can show a blank or old picture while the document is correct. Repainting, resizing and re-attaching the browser component did not help. The IDE's Markdown preview, which also uses JCEF, was blank in the same container.
+- A few pixels of the selection handles can stay on the canvas after the selected element is removed, until that area is painted again. The page no longer holds the handles.
+
 ## Images
 
 PNG, JPG, PDF and SVG files of up to 20 MB can be added, and the type is read from the bytes. The file is copied to the figures folder, which is the first `\graphicspath` folder inside the project, else an existing `figures`, `figs`, `images` or `img` folder near the root document, else `figures/`. An identical file is reused. A different file with the same name gets `-2`, `-3` and so on, and no file is overwritten.

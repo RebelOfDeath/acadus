@@ -100,7 +100,7 @@ Scroll to pan, scroll with Ctrl to zoom, and hold Space to drag the view.
 
 ## In JetBrains IDEs
 
-Click the icon in the gutter next to `\begin{tikzpicture}`, or use **Edit TikZ Diagram** and **New TikZ Diagram**. The editor opens in a tab next to the source. It needs an IDE with the embedded browser (JCEF). The canvas, the preview and the shortcuts are the same page as in VS Code. The diagram tab is not reopened after a restart.
+Click the icon in the gutter next to `\begin{tikzpicture}`, or use **Edit TikZ Diagram** and **New TikZ Diagram**. The editor opens in a tab next to the source. It needs an IDE with the embedded browser (JCEF). To add an image, use the image button, because a file dragged from the Project view opens in a tab. The canvas, the preview and the shortcuts are the same page as in VS Code. The diagram tab is not reopened after a restart.
 
 ## Credit
 
