@@ -7,13 +7,11 @@ import type { Block } from '../../src/tikz/blocks';
 const DX = 200;
 const DY = -120;
 
-/** Every drawn box moved back by (dx, dy), sorted, so that two pictures compare without regard to ids. */
+/** Every drawn box in the order of the statements, moved back by (dx, dy). */
 function boxes(snapshot: SessionSnapshot, skip = 0, dx = 0, dy = 0): number[][] {
-  const near = (a: number, b: number) => (Math.abs(a - b) < 0.5 ? 0 : a - b);
   return [...snapshot.bounds.values()]
     .slice(skip)
-    .map((box) => [box.minX - dx, box.minY - dy, box.maxX - dx, box.maxY - dy])
-    .sort((a, b) => a.map((n, i) => near(n, b[i]!)).find((n) => n !== 0) ?? 0);
+    .map((box) => [box.minX - dx, box.minY - dy, box.maxX - dx, box.maxY - dy]);
 }
 
 /** Paste a block's statements twice into an empty picture, as the editor's insert does. */

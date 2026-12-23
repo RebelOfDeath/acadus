@@ -1,9 +1,11 @@
 import type { EditAction } from '@acadus/tikz-engine';
+import { PALETTES, paletteOf, recolored } from '../blocks';
+import type { Palette } from '../blocks';
 import type { Editor, EditorState } from '../editor';
 import type { EngineModule } from '../engine';
 import { loadedLibraries } from '../model/source';
 import { colorHex } from './colors';
-import { ColorField, NumberField } from './controls';
+import { Choice, ColorField, NumberField } from './controls';
 import { PT_PER_CM, boundsOf } from './geometry';
 import { formatNumber } from './units';
 
@@ -66,6 +68,40 @@ export function styleDefinitions(engine: EngineModule, snapshot: Snapshot): Styl
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** The `name/.style` entries of the picture's own options, which a palette can rewrite. */
+function ownStyles(snapshot: Snapshot): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const entry of snapshot.parse.figure.options?.entries ?? []) {
+    if (entry.kind !== 'kv' || entry.span.from < snapshot.contextLength) continue;
+    const match = DEFINITION.exec(entry.key);
+    if (match) out.set(match[1]!, entry.valueRaw);
+  }
+  return out;
+}
+
+/** Gives the block styles of the picture the colors of `palette`, as one change. */
+export function paletteAction(
+  engine: EngineModule,
+  snapshot: Snapshot,
+  palette: Palette,
+): EditAction | undefined {
+  const actions = [...ownStyles(snapshot)].flatMap(([name, definition]) => {
+    const value = recolored(name, definition, palette);
+    return value === undefined
+      ? []
+      : [
+          {
+            kind: 'setProperty' as const,
+            elementId: engine.TIKZPICTURE_GLOBAL_TARGET_ID,
+            level: 'command' as const,
+            key: `${name}/.style`,
+            value,
+          },
+        ];
+  });
+  return actions.length > 0 ? { kind: 'setProperties', actions } : undefined;
+}
+
 function styleAction(targetId: string, key: string, value: string): EditAction {
   return { kind: 'setProperty', elementId: targetId, level: 'named-style', key, value };
 }
@@ -121,6 +157,21 @@ export function PictureInspector(props: {
       </details>
       <details class="tikz-section" open>
         <summary>Styles</summary>
+        {[...ownStyles(snapshot).keys()].some((name) =>
+          PALETTES.some((palette) => recolored(name, ownStyles(snapshot).get(name)!, palette)),
+        ) ? (
+          <Choice
+            label="Palette"
+            value={paletteOf(ownStyles(snapshot)).id}
+            options={PALETTES.map((palette) => ({ value: palette.id, label: palette.name }))}
+            note="Recolors the styles of the blocks."
+            onChange={(id) => {
+              const palette = PALETTES.find((candidate) => candidate.id === id)!;
+              const action = paletteAction(engine, snapshot, palette);
+              if (action) void editor.run(action, 'Change the palette');
+            }}
+          />
+        ) : null}
         {styles.length === 0 ? (
           <p class="tikz-fact">This picture has no named styles.</p>
         ) : (

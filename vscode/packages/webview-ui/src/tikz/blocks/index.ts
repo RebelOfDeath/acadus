@@ -1,10 +1,13 @@
 import type { WorldPoint } from '@acadus/tikz-engine';
 import type { Editor } from '../editor';
-import { missingLibraries, renameClashingStyles } from '../model/source';
+import { missingLibraries, renameClashingStyles, styleDefinition } from '../model/source';
 import { BLOCKS } from './library';
+import { paletteOf } from './palettes';
+import { STYLES, stylesFor } from './styles';
 
 export { BLOCKS };
-export { STYLES } from './styles';
+export { paletteOf, recolored } from './palettes';
+export { PALETTES, STYLES, stylesFor, type Palette } from './styles';
 export type { Block, BlockCategory } from './types';
 
 /** Editors that can edit the preamble offer this besides the `Editor` interface. */
@@ -23,7 +26,12 @@ export async function insertBlock(editor: Editor, id: string, at?: WorldPoint): 
   const { libraries } = block;
   const before = editor.state.open;
   const known = `${before?.context ?? ''}\n${editor.state.snapshot?.source ?? before?.source ?? ''}`;
-  const { statements, styles } = renameClashingStyles(block.statements, block.styles, known);
+  // A picture that was given another palette gets the block in that palette.
+  const colored: Record<string, string> = stylesFor(paletteOf(blockDefinitions(known)));
+  const wanted = Object.fromEntries(
+    Object.keys(block.styles).map((name) => [name, colored[name]!]),
+  );
+  const { statements, styles } = renameClashingStyles(block.statements, wanted, known);
   const inserted = await editor.insert(
     { statements, styles },
     `Insert ${block.name.toLowerCase()}`,
@@ -37,6 +45,16 @@ export async function insertBlock(editor: Editor, id: string, at?: WorldPoint): 
     if (missing.length > 0) await loader.addLibraries([...missing]);
   }
   return inserted;
+}
+
+/** The block styles a document defines, as it defines them. */
+function blockDefinitions(text: string): Map<string, string> {
+  return new Map(
+    Object.keys(STYLES).flatMap((name) => {
+      const definition = styleDefinition(text, name);
+      return definition === undefined ? [] : [[name, definition] as const];
+    }),
+  );
 }
 
 /** The blocks whose name or keywords hold every word of `query`, in library order. */

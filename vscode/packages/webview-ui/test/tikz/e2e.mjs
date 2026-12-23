@@ -656,7 +656,7 @@ const tests = {
     await h.settle();
     const source = await h.source();
     assert.match(source, /module\/\.style=\{fill=red\}/);
-    assert.match(source, /module2\/\.style=\{draw=black!65/);
+    assert.match(source, /module2\/\.style=\{draw=\{rgb,255:/);
     assert.match(source, /\\node\[module2\] \(step\)/);
   },
 

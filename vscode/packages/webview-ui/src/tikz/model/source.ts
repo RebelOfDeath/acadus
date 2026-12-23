@@ -107,7 +107,7 @@ export const lineAt = (source: string, line: number): { from: number; to: number
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** What the text defines a style as, without spaces, or undefined when it does not define it. The last one wins. */
-function styleDefinition(text: string, name: string): string | undefined {
+export function styleDefinition(text: string, name: string): string | undefined {
   const uncommented = text.replace(/(^|[^\\])%.*$/gm, '$1');
   const head = new RegExp(`(?:^|[\\[{,\\s])${escapeRegExp(name)}\\s*/\\.style\\s*=\\s*`, 'g');
   let found: string | undefined;
