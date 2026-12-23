@@ -45,8 +45,10 @@ export function shiftOffset(before: string, after: string, offset: number): numb
   let start = 0;
   while (start < max && before[start] === after[start]) start++;
   let end = 0;
-  while (end < max - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
-  if (offset <= start) return offset;
+  while (end < max - start && before[before.length - 1 - end] === after[after.length - 1 - end])
+    end++;
+  if (offset < start) return offset;
+  // What stands in the unchanged tail moved with it, also when the insertion is exactly in front of it.
   if (offset >= before.length - end) return offset + after.length - before.length;
   return start;
 }
