@@ -1,0 +1,25 @@
+Code in the vendored engine that follows PGF
+============================================
+
+Parts of the engine are TypeScript translations of, or closely follow, code of PGF/TikZ 3.1.
+Copyright of the originals: Till Tantau, Mark Wibrow, Christian Feuersaenger and the other PGF authors.
+
+PGF's code is offered under the LaTeX Project Public License 1.3c or the GNU General Public License 2.
+We take it under the LaTeX Project Public License 1.3c (lppl-1.3c.txt).
+
+These TypeScript files are modified versions: the TeX code was rewritten in another language and adapted
+to the editor's own data model. They are not PGF, and the PGF authors give no support for them.
+The unmodified work is at https://ctan.org/pkg/pgf and https://github.com/pgf-tikz/pgf.
+
+Files under vendor/core/src known to follow PGF sources (by their own comments or by comparison; the list
+may be incomplete):
+
+  semantic/pgfmath/number-format.ts     (says it is ported)
+  semantic/pgfmath/number-format-fpu.ts
+  semantic/pgfmath/compile.ts, parser.ts, rng.ts
+  semantic/path/plot-marks.ts           (says it is ported), plot-mark-elements.ts
+  semantic/nodes/shape-geometry.ts, shape-emission.ts
+  semantic/decorations/engine.ts
+  semantic/style/arrows.ts, svg/arrows/shapes.ts
+  semantic/pgf-canvas.ts, semantic/layers.ts
+  pgfplots/plot-handlers.ts, fill-between-geometry.ts, legend.ts (follow PGF libraries, not pgfplots)

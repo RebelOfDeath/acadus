@@ -19,3 +19,15 @@ Third-party material
 - Dependencies of each package are listed in that package's build files
   (kb/pyproject.toml, exp/pyproject.toml, vscode/package-lock.json and
   jetbrains/gradle/libs.versions.toml) and keep their own licenses.
+
+TikZ engine of the diagram editor (vscode/packages/tikz-engine)
+
+- The code under vendor/ is from TikZ Editor, Copyright (c) 2026 Dominik
+  Peters, MIT License (vendor/LICENSE).
+- Parts of it are TypeScript translations of, or follow, PGF/TikZ by Till
+  Tantau and the PGF authors, used under the LaTeX Project Public License 1.3c.
+- It contains glyph outlines from Computer Modern, AMS and Computer Modern
+  Unicode fonts and from Fira Sans (SIL Open Font License 1.1), Latin Modern
+  (GUST Font License) and RSFS, and English and Russian hyphenation patterns.
+- Its Beamer bibliography icons are Copyright 2007 Till Tantau (LPPL 1.3c).
+- The full notices are in vscode/packages/tikz-engine/notices.
