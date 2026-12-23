@@ -660,6 +660,53 @@ const tests = {
     assert.match(source, /\\node\[module2\] \(step\)/);
   },
 
+  async 'a palette recolors the block styles only, and one undo restores them'() {
+    await h.open('\\begin{tikzpicture}[mlp/.style={fill=red}]\n\\end{tikzpicture}\n');
+    await page.click('#tz-tab-blocks');
+    await page.click('.tikz-block[title="Insert encoder"]');
+    await h.settle();
+    await page.click('.tikz-block[title="Insert decoder"]');
+    await h.settle();
+    const before = await h.source();
+    await page.click('#tz-tab-design');
+    await page.evaluate(() => window.__tikz.store.select([]));
+    await page.getByLabel('Palette').selectOption('two-groups');
+    await h.settle();
+    const after = await h.source();
+    assert.match(after, /mlp\/\.style=\{fill=red\}/);
+    // The fill of an encoder in that palette.
+    assert.match(after, /encoder\/\.style=\{[^\n]*red,207;green,226;blue,243/);
+    const colors = /\{rgb,255:[^}]*\}/g;
+    assert.equal(after.replace(colors, 'C'), before.replace(colors, 'C'));
+    await page.evaluate(() => window.__tikz.canvas.root.focus());
+    await page.keyboard.press('ControlOrMeta+z');
+    await h.settle();
+    assert.equal(await h.source(), before);
+  },
+
+  async 'a starter inserted into an empty picture is wholly in view'() {
+    for (const zoom of [100, 300]) {
+      await h.open('\\begin{tikzpicture}\n\\end{tikzpicture}\n');
+      await page.evaluate((percent) => window.__tikz.canvas.zoomTo(percent), zoom);
+      await page.click('#tz-tab-blocks');
+      await page.click('.tikz-block[title="Insert input, approach and output, two columns"]');
+      await h.settle();
+      const box = await page.locator('.tz-canvas').boundingBox();
+      const [low, high] = await page.evaluate(() => {
+        const b = window.__tikz.store.index.bounds;
+        return [
+          window.__tikz.canvas.clientOf({ x: b.minX, y: b.maxY }),
+          window.__tikz.canvas.clientOf({ x: b.maxX, y: b.minY }),
+        ];
+      });
+      assert.ok(low.x >= box.x && low.y >= box.y, `top left at ${zoom}%`);
+      assert.ok(
+        high.x <= box.x + box.width && high.y <= box.y + box.height,
+        `bottom right at ${zoom}%`,
+      );
+    }
+  },
+
   async 'layers reorder by dragging and group from the keyboard'() {
     await h.open(FIGURE);
     await page.click('#tz-tab-layers');

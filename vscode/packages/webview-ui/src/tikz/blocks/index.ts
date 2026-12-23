@@ -6,7 +6,7 @@ import { paletteOf } from './palettes';
 import { STYLES, stylesFor } from './styles';
 
 export { BLOCKS };
-export { paletteOf, recolored } from './palettes';
+export { keptStyles, paletteOf, recolored } from './palettes';
 export { PALETTES, STYLES, stylesFor, type Palette } from './styles';
 export type { Block, BlockCategory } from './types';
 

@@ -7,9 +7,9 @@ const PT_PER_CM = 72.27 / 2.54;
 const starters = BLOCKS.filter((block) => block.category === 'Starters');
 
 describe('starter figures', () => {
-  it('offers six to eight', () => {
+  it('offers one for every layout, among them a full width one for two column venues', () => {
     expect(starters.length).toBeGreaterThanOrEqual(6);
-    expect(starters.length).toBeLessThanOrEqual(8);
+    expect(starters.some((block) => block.widthCm === 17.1)).toBe(true);
   });
 
   it.each(PALETTES.flatMap((palette) => starters.map((block) => [palette, block] as const)))(

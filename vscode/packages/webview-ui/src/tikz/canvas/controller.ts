@@ -141,7 +141,7 @@ export class CanvasController {
   #guides: { from: Point; to: Point }[] = [];
   #handles: ResizeHandle[] = [];
   #fitted = false;
-  #shownSnapshot: unknown;
+  #shownSnapshot: Store['state']['snapshot'];
   #frame = 0;
   #restTimer: ReturnType<typeof setTimeout> | undefined;
   #nudgeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -258,10 +258,13 @@ export class CanvasController {
     if (tool !== 'path' && this.#pen.length > 0) this.#finishPen(false);
     if (tool !== 'select' && tool !== 'connect') this.#hover = undefined;
     if (snapshot && snapshot !== this.#shownSnapshot) {
+      // What appears in an empty picture, a starter figure above all, has to be seen whole.
+      const wasEmpty = this.#shownSnapshot?.bounds.size === 0;
       this.#shownSnapshot = snapshot;
       if (this.#drag?.kind !== 'move') this.#layer.offset(undefined);
       this.#layer.update(snapshot.model);
       if (!this.#fitted) this.#tryFit();
+      else if (wasEmpty && !this.#drag && !this.#inView()) this.fit();
       if (this.entered && !this.#index?.items.has(this.entered)) this.entered = undefined;
       if (!this.#drag) {
         this.#hover = undefined;
@@ -292,6 +295,14 @@ export class CanvasController {
   }
 
   // Camera.
+
+  #inView(): boolean {
+    const bounds = this.#index?.bounds;
+    if (!bounds) return true;
+    const low = toScreen(this.camera, { x: bounds.minX, y: bounds.maxY });
+    const high = toScreen(this.camera, { x: bounds.maxX, y: bounds.minY });
+    return low.x >= 0 && low.y >= 0 && high.x <= this.width && high.y <= this.height;
+  }
 
   fit(selectionOnly = false): void {
     const index = this.#index;

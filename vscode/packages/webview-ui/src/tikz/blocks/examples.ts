@@ -72,10 +72,10 @@ export const SOFTWARE: readonly Block[] = [
 \node[agent] (model) at (0,1.8) {Agent};
 \node[artifact] (tools) at (3.6,1.8) {Tools};
 \node[artifact] (repo) at (3.6,0) {Repository};
-\draw[flow] (model) -- node[note, above] {call} (tools);
-\draw[flow] (tools) -- node[note, right] {run} (repo);
+\draw[flow] (model) -- node[edgelabel, above] {call} (tools);
+\draw[flow] (tools) -- node[edgelabel, right] {run} (repo);
 \draw[skip] (repo) -| (model);
-\node[note, anchor=south] at (1.2,0.08) {observation};
+\node[edgelabel, anchor=south] at (1.2,0) {observation};
 `,
   ),
   block(

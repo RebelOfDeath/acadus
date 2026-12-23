@@ -34,13 +34,38 @@ export function paletteOf(definitions: ReadonlyMap<string, string>): Palette {
   return best;
 }
 
+/** The definition without spaces and outer braces, with its colors blanked: what the library wrote but for them. */
+function shape(definition: string): string {
+  return definition
+    .trim()
+    .replace(/^\{([\s\S]*)\}$/, '$1')
+    .replace(COLOR, '$1$2=?')
+    .replace(/\s+/g, '');
+}
+
+/** Whether palettes give this style different colors, so that choosing one is about it. */
+function varies(known: keyof typeof STYLES): boolean {
+  return new Set(PALETTES.map((palette) => stylesFor(palette)[known])).size > 1;
+}
+
+const written = (known: keyof typeof STYLES, definition: string) =>
+  shape(definition) === shape(STYLES[known]);
+
+/** The styles that have the name of a block style but not its form, so a palette leaves them alone. */
+export function keptStyles(definitions: ReadonlyMap<string, string>): string[] {
+  return [...definitions].flatMap(([name, definition]) => {
+    const known = blockStyle(name);
+    return known && varies(known) && !written(known, definition) ? [name] : [];
+  });
+}
+
 /**
- * The definition with the colors of `palette`, keeping everything else the person wrote. Undefined when the name is
- * no block style or nothing changes.
+ * The definition with the colors of `palette`. Undefined when the style is not one the library wrote, whatever its
+ * name, or when nothing changes.
  */
 export function recolored(name: string, definition: string, palette: Palette): string | undefined {
   const known = blockStyle(name);
-  if (!known) return undefined;
+  if (!known || !written(known, definition)) return undefined;
   const wanted = colorsOf(stylesFor(palette)[known]);
   const next = definition.replace(COLOR, (whole, before: string, key: string) => {
     const value = wanted.get(key);

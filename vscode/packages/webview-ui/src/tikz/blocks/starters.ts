@@ -13,23 +13,23 @@ export const STARTERS: readonly Block[] = [
     13.9,
     String.raw`
 % four stage bands
-\draw[band] (0,0) rectangle (3.05,3.7);
-\draw[band] (3.55,0) rectangle (6.6,3.7);
-\draw[band] (7.1,0) rectangle (10.15,3.7);
-\draw[band] (10.65,0) rectangle (13.7,3.7);
-\node[title] at (1.525,3.35) {Data};
-\node[title] at (5.075,3.35) {Encoding};
-\node[title] at (8.625,3.35) {Generation};
-\node[title] at (12.175,3.35) {Evaluation};
-\node[dataset] (corpus) at (1.525,2.25) {Corpus};
-\node[module] (prepare) at (1.525,0.75) {Preprocess};
-\node[encoder] (enc) at (5.075,1.6) {Encoder};
-\node[decoder] (dec) at (8.625,1.6) {Decoder};
-\node[loss] (objective) at (12.175,2.25) {$\mathcal{L}$};
-\node[module] (metrics) at (12.175,0.75) {Metrics};
+\draw[band] (0,0) rectangle (2.8,3.7);
+\draw[band] (3.6,0) rectangle (6.4,3.7);
+\draw[band] (7.2,0) rectangle (10,3.7);
+\draw[band] (10.8,0) rectangle (13.6,3.7);
+\node[title] at (1.4,3.35) {Data};
+\node[title] at (5,3.35) {Encoding};
+\node[title] at (8.6,3.35) {Generation};
+\node[title] at (12.2,3.35) {Evaluation};
+\node[dataset] (corpus) at (1.4,2.25) {Corpus};
+\node[module] (prepare) at (1.4,0.75) {Preprocess};
+\node[encoder] (enc) at (5,1.6) {Encoder};
+\node[decoder] (dec) at (8.6,1.6) {Decoder};
+\node[loss] (objective) at (12.2,2.25) {$\mathcal{L}$};
+\node[module] (metrics) at (12.2,0.75) {Metrics};
 \draw[flow] (corpus) -- (prepare);
-\node[blockarrow] at (3.3,1.6) {};
-\node[blockarrow] at (6.85,1.6) {};
+\node[blockarrow] at (3.2,1.6) {};
+\node[blockarrow] at (6.8,1.6) {};
 \node[blockarrow] at (10.4,1.6) {};
 `,
   ),
@@ -97,15 +97,15 @@ export const STARTERS: readonly Block[] = [
     'agent,llm,environment,tools,feedback,narrow',
     8.25,
     String.raw`
-\node[artifact] (task) at (0,3) {Task};
-\node[agent] (model) at (4.4,3) {Agent};
-\node[artifact] (tools) at (4.4,0.6) {Tools};
-\node[artifact] (repo) at (0,0.6) {Repository};
-\draw[flow] (task) -- node[note, above] {describe} (model);
-\draw[flow] (model) -- node[note, right] {call} (tools);
-\draw[flow] (tools) -- node[note, above] {run} (repo);
-\draw[feedback] (repo.north) -- (0,1.8) -| (model.south west);
-\node[note, anchor=south] at (1.7,1.85) {observation};
+\node[artifact] (task) at (0,4.3) {Task};
+\node[agent] (model) at (0,2.6) {Agent};
+\node[artifact] (tools) at (4.6,2.6) {Tools};
+\node[artifact] (repo) at (4.6,0.6) {Repository};
+\draw[flow] (task) -- node[edgelabel, right] {describe} (model);
+\draw[flow] (model) -- node[edgelabel, above] {call} (tools);
+\draw[flow] (tools) -- node[edgelabel, right] {run} (repo);
+\draw[feedback] (repo) -| (model);
+\node[edgelabel, anchor=south] at (1.7,0.6) {observation};
 `,
   ),
   starter(
@@ -206,6 +206,45 @@ export const STARTERS: readonly Block[] = [
 \draw[flow] (head) -- (next);
 \draw[phase] (-2.45,1.73) rectangle (2.45,4.02);
 \node[note, anchor=west] at (2.6,2.875) {$\times N$};
+`,
+  ),
+  starter(
+    'figure-wide',
+    'Input, approach and output, two columns',
+    'full width,two column,figure*,icml,icse,repair,pipeline',
+    17.1,
+    String.raw`
+% input
+\draw[band] (0,0) rectangle (4.3,3.8);
+\node[title] at (2.15,3.45) {Bug report};
+\node[card, text width=3.2cm] at (2.15,2.35) {Summing an empty list raises an error.};
+\node[codeline] at (0.29,1.11) {def total(xs):};
+\node[codeline, marked] at (0.29,0.75) {\ \ return max(xs)};
+\draw[codebox] (0.29,0.47) rectangle (4.01,1.39);
+\node[blockarrow] at (4.7,1.7) {};
+% approach
+\draw[band] (5.1,0) rectangle (11.8,3.8);
+\node[title] at (8.45,3.45) {Repair loop};
+\node[artifact] (localize) at (6.7,2.35) {Localize};
+\node[agent] (generate) at (10.2,2.35) {Generate};
+\node[artifact] (validate) at (10.2,0.75) {Validate};
+\node[artifact] (tests) at (6.7,0.75) {Test suite};
+\draw[flow] (localize) -- (generate);
+\draw[flow] (generate) -- node[edgelabel, left] {patch} (validate);
+\draw[flow] (tests) -- node[edgelabel, above] {run} (validate);
+\node[badge] at (5.65,2.725) {1};
+\node[badge] at (9.15,2.725) {2};
+\node[badge] at (9.15,1.125) {3};
+\node[blockarrow] at (12.2,1.7) {};
+% output
+\draw[band] (12.6,0) rectangle (17.1,3.8);
+\node[title] at (14.85,3.45) {Patch};
+\node[codeline] at (12.99,2.71) {def total(xs):};
+\node[codeline, removed] at (12.99,2.35) {- \ return max(xs)};
+\node[codeline, added] at (12.99,1.99) {+ \ return sum(xs)};
+\draw[codebox] (12.99,1.71) rectangle (16.71,2.99);
+\draw[yes] (14,0.75) -- (14.09,0.66) -- (14.27,0.9);
+\node[note, anchor=west] at (14.4,0.75) {Tests pass};
 `,
   ),
 ];

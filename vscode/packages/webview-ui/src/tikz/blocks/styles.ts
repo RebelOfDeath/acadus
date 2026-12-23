@@ -152,6 +152,8 @@ export function stylesFor({ a, b, c, n, d, deep }: Palette) {
     title: 'font=\\footnotesize\\bfseries, inner sep=2pt',
     bordertitle: 'font=\\footnotesize\\bfseries, inner xsep=3pt, inner ysep=1pt, fill=white',
     note: 'font=\\scriptsize, inner sep=1pt, align=center',
+    // on an edge or beside it, with room to the line
+    edgelabel: 'font=\\scriptsize, inner sep=3pt, align=center',
     // connectors
     flow: `-{${HEAD}}, draw=black!75, line width=0.6pt`,
     skip: `-{${HEAD}}, draw=black!75, line width=0.6pt, rounded corners=2.5pt`,
@@ -159,7 +161,7 @@ export function stylesFor({ a, b, c, n, d, deep }: Palette) {
     feedback: `-{${HEAD}}, draw=black!65, line width=0.6pt, rounded corners=2.5pt, ${DASH}`,
     guide: `draw=${b.line}, line width=0.4pt, ${DASH}`,
     blockarrow:
-      'single arrow, fill=black!45, single arrow head extend=1.2mm, minimum width=5mm, minimum height=7mm, inner sep=1pt',
+      'single arrow, fill=black!45, single arrow head extend=1.2mm, minimum width=4.5mm, minimum height=5mm, inner sep=0.5pt',
     badge:
       'circle, fill=black!80, text=white, minimum size=3.6mm, inner sep=0pt, font=\\scriptsize\\bfseries',
     brace: 'decorate, decoration={brace, mirror, amplitude=4pt}, draw=black!70, line width=0.6pt',

@@ -1,5 +1,5 @@
 import type { EditAction } from '@acadus/tikz-engine';
-import { PALETTES, paletteOf, recolored } from '../blocks';
+import { PALETTES, keptStyles, paletteOf, recolored } from '../blocks';
 import type { Palette } from '../blocks';
 import type { Editor, EditorState } from '../editor';
 import type { EngineModule } from '../engine';
@@ -102,6 +102,34 @@ export function paletteAction(
   return actions.length > 0 ? { kind: 'setProperties', actions } : undefined;
 }
 
+function PaletteChoice(props: { editor: Editor; engine: EngineModule; snapshot: Snapshot }) {
+  const { editor, engine, snapshot } = props;
+  const own = ownStyles(snapshot);
+  const kept = keptStyles(own);
+  const note = kept.length
+    ? `Kept as they are, since they were not written by a block: ${kept.join(', ')}.`
+    : 'Recolors the styles of the blocks.';
+  if (!PALETTES.some((palette) => paletteAction(engine, snapshot, palette))) {
+    return kept.length ? <p class="tikz-fact">{note}</p> : null;
+  }
+  return (
+    <Choice
+      label="Palette"
+      value={paletteOf(own).id}
+      options={PALETTES.map((palette) => ({ value: palette.id, label: palette.name }))}
+      note={note}
+      onChange={(id) => {
+        const palette = PALETTES.find((candidate) => candidate.id === id)!;
+        const action = paletteAction(engine, snapshot, palette);
+        if (!action) return;
+        void editor.run(action, 'Change the palette').then((done) => {
+          if (done && kept.length) editor.notify(`Left unchanged: ${kept.join(', ')}.`);
+        });
+      }}
+    />
+  );
+}
+
 function styleAction(targetId: string, key: string, value: string): EditAction {
   return { kind: 'setProperty', elementId: targetId, level: 'named-style', key, value };
 }
@@ -157,21 +185,7 @@ export function PictureInspector(props: {
       </details>
       <details class="tikz-section" open>
         <summary>Styles</summary>
-        {[...ownStyles(snapshot).keys()].some((name) =>
-          PALETTES.some((palette) => recolored(name, ownStyles(snapshot).get(name)!, palette)),
-        ) ? (
-          <Choice
-            label="Palette"
-            value={paletteOf(ownStyles(snapshot)).id}
-            options={PALETTES.map((palette) => ({ value: palette.id, label: palette.name }))}
-            note="Recolors the styles of the blocks."
-            onChange={(id) => {
-              const palette = PALETTES.find((candidate) => candidate.id === id)!;
-              const action = paletteAction(engine, snapshot, palette);
-              if (action) void editor.run(action, 'Change the palette');
-            }}
-          />
-        ) : null}
+        <PaletteChoice editor={editor} engine={engine} snapshot={snapshot} />
         {styles.length === 0 ? (
           <p class="tikz-fact">This picture has no named styles.</p>
         ) : (
