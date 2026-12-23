@@ -8,6 +8,7 @@ import {
 } from '@tikz-editor/core/edit/actions';
 import { resolveDraggedPathAttachedNodeDirection } from '@tikz-editor/core/edit/actions/path-attached-node-actions';
 import type { EditParseOptions } from '@tikz-editor/core/edit/parse-options';
+import { createEditGeometrySession } from '@tikz-editor/core/edit/geometry-session';
 import { collectSourceWorldBounds } from '@tikz-editor/core/edit/snapping/geometry';
 import type {
   DocumentGraphicsResolution,
@@ -402,9 +403,26 @@ export class TikzSession {
       );
       if (lost) return { ok: false, reason: inPlainWords(NOT_WRITTEN_HERE, snapshot, action) };
     }
+    const writable = handles.map(onCoordinate);
+    // Aligning and distributing go by the sizes of the elements. Without what the picture was drawn with, the
+    // engine would measure them again with guessed sizes of the node texts.
+    const arranges = action.kind === 'alignElements' || action.kind === 'distributeElements';
     const run = (source: string, parseOptions: EditParseOptions) =>
-      applyEditAction(source, handles.map(onCoordinate), placeable(full, snapshot, action), {
+      applyEditAction(source, writable, placeable(full, snapshot, action), {
         ...(evaluateOptions ? { evaluateOptions } : {}),
+        ...(arranges && source === full
+          ? {
+              geometry: createEditGeometrySession(
+                {
+                  source,
+                  parsed: snapshot.parse,
+                  semantic: { ...snapshot.semantic, editHandles: writable },
+                },
+                evaluateOptions,
+                parseOptions,
+              ),
+            }
+          : {}),
         ...options,
         parseOptions,
       });

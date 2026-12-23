@@ -375,3 +375,24 @@ describe('grouping', () => {
     expect(outcome).toMatchObject({ ok: true });
   });
 });
+
+describe('aligning', () => {
+  it('goes by the sizes the picture was drawn with', async () => {
+    const source = `\\begin{tikzpicture}
+\\node[circle,draw,minimum size=7mm,inner sep=0pt] (a) at (0,0) {$\\theta$};
+\\node[circle,draw,minimum size=7mm,inner sep=0pt] (b) at (2,0) {$z_n$};
+\\end{tikzpicture}
+`;
+    const session = new TikzSession();
+    await session.update({ source });
+    const outcome = await session.applyChecked({
+      kind: 'alignElements',
+      elementIds: ['path:0', 'path:1'],
+      mode: 'top',
+    });
+    expect(outcome).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining('already') as string,
+    });
+  });
+});
