@@ -66,6 +66,24 @@ const cases: Record<string, [code: string, source: string]> = {
     'plot-sample-limit',
     picture('\\draw[domain=0:1,samples=1000000000] plot (\\x,\\x);'),
   ],
+  'a half-typed decorate': [
+    'invalid-decorate-operation',
+    picture(
+      '\\draw decorate [decoration={crosses,transform={shift only},shape siz{e=2mm}] {(0,0) -- (1,1)};',
+    ),
+  ],
+  'a half-typed decoration with text': [
+    'invalid-decorate-operation',
+    picture('\\path decorate [decoration={text along path,\n     text={Some text'),
+  ],
+  'a number after z in an svg path': [
+    'invalid-svg-path-data',
+    picture('\\draw (0,0) svg {h 1 z 5} -- (0,1);'),
+  ],
+  'a comment in an svg path, which leaves it unclosed': [
+    'missing-group-close',
+    picture('\\draw (0,0) -- (1,0) svg {h 1%0 z} -- (0,1);'),
+  ],
   'a grid with a tiny step': [
     'grid-line-limit',
     picture('\\draw[step=0.0001pt] (0,0) grid (10,10);'),

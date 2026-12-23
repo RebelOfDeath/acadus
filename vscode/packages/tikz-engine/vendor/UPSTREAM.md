@@ -15,6 +15,9 @@ The folders `core`, `lezer-tex` and `lezer-tikz` are copies of `packages/core`, 
   limits are in `core/src/utils/expansion-limits.ts` (ours) and every use is marked "Acadus:": macro expansion
   and macro statements, `\foreach` lists, plot samples, grid lines and styles that multiply. `concatMappedText`
   no longer spreads arrays into `push`, which overflowed the stack on long expansions.
+- Half-typed input ends in a diagnostic: `decorate` operations are only followed to a fixed depth
+  (`core/src/semantic/path/evaluate.ts`), and `z` in an `svg` path no longer stays the active command, which used
+  memory without end before a following number (`core/src/semantic/path/svg.ts`).
 
 ## To update
 

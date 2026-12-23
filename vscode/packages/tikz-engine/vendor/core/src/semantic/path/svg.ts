@@ -130,6 +130,8 @@ export function parseSvgPathOperation(args: {
         }
         currentLocal = subpathStartLocal;
       }
+      // Acadus: `z` takes no numbers. Keeping it active would read the same one without end.
+      activeCommand = null;
       lastCubicControlLocal = null;
       lastQuadraticControlLocal = null;
       continue;

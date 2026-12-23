@@ -76,6 +76,7 @@ import {
   createDefaultPlotSettings
 } from "./plot.js";
 import { decoratePathElements } from "./decorate.js";
+import { EXPANSION_LIMITS } from "../../utils/expansion-limits.js"; // Acadus
 import { makeTreeAutoName } from "./tree.js";
 import {
   hasFollowingChildOperation,
@@ -234,6 +235,8 @@ function computeShouldCompoundFilledSubpaths(candidateStyle: ResolvedStyle): boo
     || (candidateStyle.fill != null && candidateStyle.fill !== "none")
     || hasFilledShadowLayer;
 }
+
+let decorateDepth = 0; // Acadus
 
 export function evaluatePathStatement(
   statement: PathStatement,
@@ -1248,6 +1251,16 @@ function evaluatePathInFrame(
         builder.pendingArc = null;
         builder.pendingGrid = null;
 
+        // Acadus: an unclosed option group parses into a decorate that holds itself again.
+        if (decorateDepth >= EXPANSION_LIMITS.decorateDepth) {
+          pushDiagnostic(
+            "invalid-decorate-operation",
+            "Decorate operations are nested too deeply.",
+            item.subpathSpan.from,
+            item.subpathSpan.to
+          );
+          return;
+        }
         const raw = item.subpathRaw.trim();
         const subpathBody = raw.startsWith("{") && raw.endsWith("}") ? raw.slice(1, -1) : raw;
         const parseResult = parseTikz(`\\begin{tikzpicture}\\path ${subpathBody};\\end{tikzpicture}`, {
@@ -1332,10 +1345,15 @@ function evaluatePathInFrame(
           if (nestedStatement.kind !== "Path") {
             continue;
           }
-          const nestedElements = withDependencySource(context, nestedStatement.id, () =>
-            evaluatePathStatement(nestedStatement, context, operationStyle, markFeature, pushDiagnostic)
-          );
-          geometryElements.push(...nestedElements);
+          decorateDepth += 1;
+          try {
+            const nestedElements = withDependencySource(context, nestedStatement.id, () =>
+              evaluatePathStatement(nestedStatement, context, operationStyle, markFeature, pushDiagnostic)
+            );
+            geometryElements.push(...nestedElements);
+          } finally {
+            decorateDepth -= 1;
+          }
         }
       }
     ],

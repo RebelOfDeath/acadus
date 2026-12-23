@@ -10,6 +10,8 @@ export const EXPANSION_LIMITS = {
   addedPerPicture: 2_000_000,
   /** Macro statements inside macro statements. */
   statementDepth: 32,
+  /** `decorate` operations inside `decorate` operations. */
+  decorateDepth: 8,
   /** Values of one `\foreach` list, and samples of one plot. */
   listValues: 10_000,
   /** Grid lines in one direction. */
