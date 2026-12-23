@@ -1,3 +1,10 @@
+/*
+ * Acadus: notice added for the LaTeX Project Public License 1.3c, clause 6.
+ * This file follows code of PGF/TikZ 3.1 by Till Tantau, Mark Wibrow, Christian Feuersaenger and the other PGF
+ * authors, used under that license. It is a modified version: Dominik Peters rewrote the TeX code in TypeScript
+ * and adapted it to the data model of TikZ Editor. It is not PGF, and the PGF authors give no support for it.
+ * The original is at https://ctan.org/pkg/pgf. See notices/pgf.txt and notices/lppl-1.3c.txt of this package.
+ */
 /**
  * Legends (behaviour L): which entries are drawn, in which grid, and the
  * geometry of the TikZ matrix that holds them. Pure; the axis evaluator

@@ -1,0 +1,17 @@
+Converted fonts with names of their own
+=======================================
+
+The outlines of these fonts were converted from Type 1 to SVG path data, which makes them modified versions. The
+names of the originals are reserved (AMS fonts, SIL Open Font License 1.1) or are to be changed in a modified version
+(RSFS), so the copies are called:
+
+  Original (AMS)        Copy
+  cm*  (Computer Modern)  acadus-modern-*    for example cmr10 is acadus-modern-r10
+  eu*  (Euler)            acadus-euler-*
+  msam*, msbm*            acadus-symbols-a*, acadus-symbols-b*
+
+  Original (RSFS)       Copy
+  rsfs*                   acadus-script-*
+
+The original names are used only to look up which copy draws the TeX font that a picture asks for. The licenses and
+credits are in amsfonts-OFL.txt and rsfs-README.txt.

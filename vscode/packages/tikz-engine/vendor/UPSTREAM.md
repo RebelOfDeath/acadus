@@ -9,6 +9,9 @@ The folders `core`, `lezer-tex` and `lezer-tikz` are copies of `packages/core`, 
   cannot be avoided here, and offer it upstream. Changed so far:
   - `core/src/semantic/path/evaluate.ts`: a `.. controls ..` curve starts and ends at the border of a node named
     without an anchor.
+- Notices and names, without a change in behavior: the files that follow PGF start with a notice (the list is in
+  `../notices/pgf.txt`), and the AMS and RSFS outlines in `core/src/text/tex/fonts/data/outlines` have names of their
+  own (`../notices/fonts-renamed.txt`). Do both again after copying a newer version.
 - The parsers in `lezer-*/src/grammar/*-parser*.ts` are generated from the `.grammar` files by upstream's build. They
   are included so that building Acadus does not need the generator.
 - Expansion is bounded, so that input TeX would stop on ends in a diagnostic and the canvas does not hang. The
