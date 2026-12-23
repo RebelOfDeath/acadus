@@ -24,6 +24,7 @@ import {
   unionBounds,
   zoomAt,
 } from '../model/geometry';
+import { remapId } from '../model/remap';
 import type { SceneIndex } from '../model/scene';
 import type { Gesture, Store } from '../store';
 import { type Draft, type Handle, overlayMarkup } from './overlay';
@@ -145,7 +146,9 @@ export class CanvasController {
   #frame = 0;
   #restTimer: ReturnType<typeof setTimeout> | undefined;
   #nudgeTimer: ReturnType<typeof setTimeout> | undefined;
-  #editor: { box: HTMLTextAreaElement; id: string; original: string } | undefined;
+  /** The text box of a node. `id` is valid in `index`, and both move on with each new picture. */
+  #editor:
+    { box: HTMLTextAreaElement; index: SceneIndex; id: string; original: string } | undefined;
   #pendingEdit: string | undefined;
   #paperCenter = 0;
   readonly #cleanup: (() => void)[] = [];
@@ -270,8 +273,7 @@ export class CanvasController {
         this.#hover = undefined;
         this.#guides = [];
       }
-      if (this.#editor && this.#index?.nodeText(this.#editor.id)?.text !== this.#editor.original)
-        this.#closeEditor();
+      this.#followEditor();
     }
     if (
       this.#activeHandle &&
@@ -1081,7 +1083,7 @@ export class CanvasController {
     box.setAttribute('aria-label', 'Text of the node, as TeX');
     box.rows = 1;
     this.root.append(box);
-    this.#editor = { box, id, original: found.text };
+    this.#editor = { box, index, id, original: found.text };
     box.addEventListener('input', () => this.#placeEditor());
     box.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -1102,6 +1104,21 @@ export class CanvasController {
     box.focus();
     if (selectAll) box.select();
     else box.setSelectionRange(box.value.length, box.value.length);
+  }
+
+  /** Ids are positions: find the node of the text box again, or close the box when it is gone. */
+  #followEditor(): void {
+    const editor = this.#editor;
+    const index = this.#index;
+    if (!editor || !index) return;
+    const id = remapId(editor.index, index, editor.id);
+    if (id === undefined || index.nodeText(id)?.text !== editor.original) {
+      this.#closeEditor();
+      this.store.notify('The node changed in the source, so its text box was closed.');
+      return;
+    }
+    editor.index = index;
+    editor.id = id;
   }
 
   #placeEditor(): void {

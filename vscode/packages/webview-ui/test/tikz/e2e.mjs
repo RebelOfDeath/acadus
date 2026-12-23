@@ -133,6 +133,27 @@ const tests = {
     assert.deepEqual(await h.edits(), ['Move']);
   },
 
+  async 'an open text box stays on its node when statements are added above it'() {
+    const source = String.raw`\begin{tikzpicture}
+  \node[draw] (a) at (0,0) {Layer};
+  \node[draw] (b) at (4,0) {Layer};
+\end{tikzpicture}
+`;
+    await h.open(source);
+    const at = await h.on('b');
+    await page.mouse.dblclick(at.x, at.y);
+    await page.locator('.tz-text-editor').fill('Head');
+    const typed = source.replace(
+      '  \\node[draw] (a)',
+      '  \\node at (2,2) {Layer};\n  \\node[draw] (a)',
+    );
+    await page.evaluate((s) => window.fakeHost.type(s), typed);
+    await h.settle();
+    await page.locator('.tz-text-editor').press('Enter');
+    await h.settle();
+    assert.equal(await h.source(), typed.replace('(b) at (4,0) {Layer}', '(b) at (4,0) {Head}'));
+  },
+
   async 'multi-move moves both'() {
     await h.open(FIGURE);
     await h.snap(false);
