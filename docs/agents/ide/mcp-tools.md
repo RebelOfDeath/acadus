@@ -469,7 +469,7 @@ A finding has `check`, `severity` (`problem`, `warning` or `note`), `message`, `
 | `overlap` | Two nodes overlap and neither contains the other. |
 | `text-overflow` | A word wider than the node's text width, or text wider than the rectangle around it. |
 | `line-through-node` | An arrow passes through a node it does not connect. |
-| `small-text` | Text prints below 6 pt. |
+| `small-text` | Text prints below 7 pt. It is a problem below 6 pt. |
 | `nearly-aligned` | Two nodes are less than 1.5 mm off one row or column. |
 | `uneven-gaps` | The gaps of a row or column differ without separating groups. |
 | `greyscale` | Neighbouring fills of different hue look alike in greyscale. |

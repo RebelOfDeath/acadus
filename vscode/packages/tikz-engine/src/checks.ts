@@ -37,10 +37,10 @@ export interface CheckOptions {
   printScale?: number;
 }
 
-// Every threshold of the checks. The text size follows notes of a survey of venue figures: nothing below 7 pt in
-// regular text, 6 pt for indices, so the lower one is where a finding starts.
+// Every threshold of the checks. The text sizes are those a survey of 213 diagrams in NeurIPS, ICML, ICLR, ICSE
+// and FSE papers recommends: a warning below 7 pt of printed text, a problem below 6 pt.
 
-/** Text below this printed size is reported. */
+const SMALL_FONT_PT = 7;
 const MIN_FONT_PT = 6;
 /** Nodes whose centres differ by less than this across a row or column were probably meant to line up. */
 const NEARLY_PT = 0.15 * PT_PER_CM;
@@ -441,13 +441,13 @@ function smallText(picture: PictureDescription, scale: number): Finding[] {
   for (const node of picture.nodes) {
     if (!node.text || node.image) continue;
     const size = Math.round(node.fontSizePt * scale * 10) / 10;
-    if (size >= MIN_FONT_PT) continue;
+    if (size >= SMALL_FONT_PT) continue;
     bySize.set(size, [...(bySize.get(size) ?? []), node]);
   }
   return [...bySize].map(([size, nodes]) => ({
     check: 'small-text' as const,
-    severity: 'warning' as const,
-    message: `${nodes.map(shown).join(', ')} print${nodes.length === 1 ? 's' : ''} at ${size} pt, below ${MIN_FONT_PT} pt${scale === 1 ? '' : ` after the picture is scaled by ${Math.round(scale * 100) / 100}`}.`,
+    severity: size < MIN_FONT_PT ? ('problem' as const) : ('warning' as const),
+    message: `${nodes.map(shown).join(', ')} print${nodes.length === 1 ? 's' : ''} at ${size} pt, below ${size < MIN_FONT_PT ? MIN_FONT_PT : SMALL_FONT_PT} pt${scale === 1 ? '' : ` after the picture is scaled by ${Math.round(scale * 100) / 100}`}.`,
     elements: nodes.map(ref),
     amount: size,
     ...(scale === 1 && nodes.length === 1 && !nodes[0]!.generated && !nodes[0]!.onPath

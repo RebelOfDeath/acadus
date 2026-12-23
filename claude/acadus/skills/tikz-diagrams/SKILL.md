@@ -61,18 +61,21 @@ Add what is missing to the preamble.
 
 ## A readable paper figure
 
-The sizes below come from an interim survey of diagrams in 22 NeurIPS papers, so treat them as defaults and
-follow the venue and the paper's other figures where they differ.
+The sizes below come from a survey of 213 diagrams in 111 papers at NeurIPS, ICML, ICLR, ICSE and FSE (a small
+convenience sample of arXiv versions). Treat them as defaults and follow the venue and the paper's other
+figures where they differ.
 
 - Fit the column. Shorten labels, tighten gaps or stack the parts before you scale the picture down, since
   `\resizebox` shrinks the text with it.
-- Text 7 to 8 pt. Never below 7 pt, with 6 pt for indices.
+- Text 8 pt, never below 7 pt, with 6 pt for indices. Draw at the final size. In most surveyed papers the
+  smallest text printed below 6 pt, usually the first thing to fix in an existing figure.
 - Boxes about 2.1 cm by 0.75 cm, corner radius 2.5 pt (5 pt for frames around groups), border 0.5 pt,
   connectors 0.6 pt.
 - About 0.4 cm between neighbouring boxes, and the same gap between all of them.
 - One colour per role, at most three or four. Pale fills with black text, for example `d4e7ff` (blue),
   `eecfae` (peach), `bac7ba` (sage) and `f6f6f6` (neutral). Define them with `\definecolor`. Fills of similar
   lightness look alike in greyscale, so label what the colour says.
+- In a two column venue (ICML, ICSE) most diagrams span both columns, in a `figure*`.
 - Group related boxes in a light frame with a short title. Use a dashed line for an optional path or a split
   between panels.
 - One reading direction, left to right or top to bottom. Arrows that run backwards go around the figure.
