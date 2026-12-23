@@ -5,8 +5,10 @@ The folders `core`, `lezer-tex` and `lezer-tikz` are copies of `packages/core`, 
 (see [LICENSE](LICENSE)).
 
 - Version 1.4.1, commit `1a95ec11aeeb0ff05c24f3bdf4963415bb424a12`, copied on 2026-12-23.
-- Not modified. Keep it that way: put Acadus code in `../src`, so a newer version can be copied over this one. List any
-  change that cannot be avoided here, and offer it upstream.
+- Keep changes rare: put Acadus code in `../src`, so a newer version can be copied over this one. List any change that
+  cannot be avoided here, and offer it upstream. Changed so far:
+  - `core/src/semantic/path/evaluate.ts`: a `.. controls ..` curve starts and ends at the border of a node named
+    without an anchor.
 - The parsers in `lezer-*/src/grammar/*-parser*.ts` are generated from the `.grammar` files by upstream's build. They
   are included so that building Acadus does not need the generator.
 

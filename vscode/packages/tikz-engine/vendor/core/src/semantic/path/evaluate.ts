@@ -2235,12 +2235,27 @@ function evaluatePathInFrame(
         addCurveHandle(parsedCurve.control2Coordinate, parsedCurve.control2Evaluation, "path-control", parsedCurve.endPoint);
         addCurveHandle(parsedCurve.endCoordinate, parsedCurve.endEvaluation, "path-point");
 
-        const curveFrom = context.currentPoint;
+        // Acadus: a curve starts and ends at the border of a node named without an anchor, as TikZ draws it.
+        const curveFrom =
+          context.currentPoint && builder.currentPointCoordinate
+            ? maybeResolveNamedCoordinateBorderPoint(builder.currentPointCoordinate, context.currentPoint, parsedCurve.control1, context)
+            : context.currentPoint;
+        const curveTo = parsedCurve.endCoordinate
+          ? maybeResolveNamedCoordinateBorderPoint(parsedCurve.endCoordinate, parsedCurve.endPoint, parsedCurve.control2, context)
+          : parsedCurve.endPoint;
+        const lastCommand = builder.activePath.commands[builder.activePath.commands.length - 1];
+        if (curveFrom && lastCommand) {
+          if (lastCommand.kind === "M") {
+            lastCommand.to = curveFrom;
+          } else if ((lastCommand.kind === "L" || lastCommand.kind === "C") && !pointsClose(lastCommand.to, curveFrom)) {
+            builder.activePath.commands.push({ kind: "M", to: curveFrom });
+          }
+        }
         builder.activePath.commands.push({
           kind: "C",
           c1: parsedCurve.control1,
           c2: parsedCurve.control2,
-          to: parsedCurve.endPoint
+          to: curveTo
         });
         const curveSegment: PlacementSegment | null =
           curveFrom
@@ -2249,7 +2264,7 @@ function evaluatePathInFrame(
                 from: curveFrom,
                 c1: parsedCurve.control1,
                 c2: parsedCurve.control2,
-                to: parsedCurve.endPoint
+                to: curveTo
               }
             : null;
         if (curveSegment) {
@@ -2282,7 +2297,11 @@ function evaluatePathInFrame(
         }
 
         if (parsedCurve.endAdvancesCurrentPoint) {
-          setCurrentPoint(parsedCurve.endPoint);
+          setCurrentPoint(
+            parsedCurve.endPoint,
+            parsedCurve.endPoint,
+            parsedCurve.endCoordinate && { form: parsedCurve.endCoordinate.form, x: parsedCurve.endCoordinate.x }
+          );
         }
         if (parsedCurve.endClosesPath) {
           builder.activePath.commands.push({ kind: "Z" });
