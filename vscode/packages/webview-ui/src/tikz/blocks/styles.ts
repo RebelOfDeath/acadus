@@ -36,6 +36,15 @@ export const STYLES = {
   observed:
     'circle, draw=black!75, fill=black!20, line width=0.6pt, minimum size=8mm, inner sep=0pt, font=\\small',
   swatch: 'minimum width=4.5mm, minimum height=3mm, inner sep=0pt, rounded corners=1pt',
+  guide: 'draw=orange!60!black, line width=0.4pt, densely dashed',
+  glyph: 'fill=black!30, draw=none',
+  legendbox: 'draw=black!35, line width=0.4pt',
+  latent:
+    'draw=black!65, fill=black!3, rounded corners=2pt, line width=0.5pt, minimum width=9mm, minimum height=7mm, align=center, font=\\small',
+  embedding:
+    'draw=teal!60!black, fill=teal!42, rounded corners=1pt, line width=0.5pt, minimum width=26mm, minimum height=6mm, inner sep=1pt, font=\\footnotesize',
+  compare:
+    '-{Stealth[length=1.8mm, width=1.5mm]}, draw=black!55, line width=0.5pt, rounded corners=3pt, densely dashed',
   note: 'font=\\footnotesize, inner sep=1pt',
   title: 'font=\\small\\bfseries, inner sep=2pt',
   flow: '-{Stealth[length=1.8mm, width=1.5mm]}, draw=black!70, line width=0.6pt',

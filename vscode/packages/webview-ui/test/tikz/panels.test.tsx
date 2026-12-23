@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BLOCKS } from '../../src/tikz/blocks';
+import { BLOCKS, insertBlock } from '../../src/tikz/blocks';
 import { BLOCK_DRAG_TYPE } from '../../src/tikz/editor';
 import { Inspector, Layers, Palette } from '../../src/tikz/panels';
 import { click, press } from '../helpers';
@@ -186,5 +186,19 @@ describe('Palette', () => {
     expect(data.get(BLOCK_DRAG_TYPE)).toBe('dataset');
     await click(buttons[0]!);
     expect(editor.inserted).toHaveLength(1);
+  });
+});
+
+describe('insertBlock', () => {
+  it('asks for the libraries the document lacks', async () => {
+    const editor = await FakeEditor.open(FIGURE, '\\usetikzlibrary{arrows.meta}');
+    const asked: string[][] = [];
+    const loader = Object.assign(editor, {
+      addLibraries: (libraries: string[]) => Promise.resolve(void asked.push(libraries)),
+    });
+    await insertBlock(loader, 'dataset');
+    await insertBlock(loader, 'add');
+    // `add` needs only arrows.meta, which the preamble loads.
+    expect(asked).toEqual([['shapes.geometric']]);
   });
 });

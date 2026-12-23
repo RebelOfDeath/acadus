@@ -81,7 +81,7 @@ export const BLOCKS: readonly Block[] = [
     'Modules',
     'cnn,conv,kernel,filter,receptive field',
     [],
-    ['face', 'faceside', 'kernel', 'note'],
+    ['face', 'faceside', 'kernel', 'note', 'guide'],
     String.raw`
 % input with the kernel on it
 \draw[faceside] (0,1.8) -- ++(0.25,0.2) -- ++(1.8,0) -- ++(0,-1.8) -- ++(-0.25,-0.2) -- ++(0,1.8) -- cycle;
@@ -91,8 +91,8 @@ export const BLOCKS: readonly Block[] = [
 \draw[faceside] (3.2,1.5) -- ++(0.5,0.4) -- ++(1.2,0) -- ++(0,-1.2) -- ++(-0.5,-0.4) -- ++(0,1.2) -- cycle;
 \draw[face] (3.2,0.3) rectangle (4.4,1.5);
 \draw[kernel] (3.5,0.9) rectangle (3.7,1.1);
-\draw[densely dashed, draw=orange!60!black] (0.85,1.4) -- (3.5,1.1);
-\draw[densely dashed, draw=orange!60!black] (0.85,0.9) -- (3.5,0.9);
+\draw[guide] (0.85,1.4) -- (3.5,1.1);
+\draw[guide] (0.85,0.9) -- (3.5,0.9);
 \node[note] at (0.9,-0.35) {Input};
 \node[note] at (3.8,-0.35) {Feature maps};
 `,
@@ -137,9 +137,9 @@ export const BLOCKS: readonly Block[] = [
 % residual connections
 \coordinate (tap1) at ($(in)!0.6!(mha.south)$);
 \coordinate (tap2) at ($(norm1.north)!0.5!(ffn.south)$);
-\draw[skip] (tap1) -- ++(-1.65,0) |- (norm1.west);
-\draw[skip] (tap2) -- ++(-1.65,0) |- (norm2.west);
-\draw[frame] ($(mha.south)+(-1.95,-0.6)$) rectangle ($(norm2.north)+(1.6,0.25)$);
+\draw[skip] (tap1) -- ++(-2,0) |- (norm1.west);
+\draw[skip] (tap2) -- ++(-2,0) |- (norm2.west);
+\draw[frame] ($(mha.south)+(-2.3,-0.6)$) rectangle ($(norm2.north)+(1.6,0.25)$);
 \node[note, anchor=west] at ($(ffn.east)+(0.45,-0.6)$) {$\times N$};
 `,
   ),
@@ -238,11 +238,11 @@ export const BLOCKS: readonly Block[] = [
     'Data',
     'picture,photo,frame,input image',
     [],
-    ['image', 'note'],
+    ['image', 'note', 'glyph'],
     String.raw`
 \node[image] (img) at (0,0) {};
-\fill[black!30] (-0.95,-0.65) -- (-0.4,0.1) -- (-0.02,-0.35) -- (0.3,-0.05) -- (0.85,-0.65) -- cycle;
-\fill[black!30] (0.6,0.45) circle (0.17);
+\path[glyph] (-0.95,-0.65) -- (-0.4,0.1) -- (-0.02,-0.35) -- (0.3,-0.05) -- (0.85,-0.65) -- cycle;
+\path[glyph] (0.6,0.45) circle (0.17);
 \node[note, anchor=north] at (0,-1) {Image};
 `,
   ),
@@ -337,7 +337,7 @@ export const BLOCKS: readonly Block[] = [
     'Annotation',
     'key,colors,explanation',
     ['positioning', 'calc'],
-    ['mlp', 'attention', 'norm', 'note', 'swatch'],
+    ['mlp', 'attention', 'norm', 'note', 'swatch', 'legendbox'],
     String.raw`
 \node[mlp, swatch] (key1) at (0,0) {};
 \node[attention, swatch] (key2) [below=2mm of key1] {};
@@ -345,7 +345,7 @@ export const BLOCKS: readonly Block[] = [
 \node[note] (label1) [right=1.5mm of key1] {Feed-forward};
 \node[note] (label2) [right=1.5mm of key2] {Attention};
 \node[note] (label3) [right=1.5mm of key3] {Normalization};
-\draw[draw=black!35, line width=0.4pt] ($(key1.north west)+(-0.2,0.2)$) rectangle ($(key3.south east)+(2.45,-0.2)$);
+\draw[legendbox] ($(key1.north west)+(-0.2,0.2)$) rectangle ($(key3.south east)+(2.45,-0.2)$);
 `,
   ),
   block(
@@ -366,11 +366,11 @@ export const BLOCKS: readonly Block[] = [
     'Figures',
     'starter,autoencoder,template,latent',
     ['arrows.meta', 'positioning', 'shapes.geometric'],
-    ['module', 'encoder', 'decoder', 'loss', 'flow', 'skip'],
+    ['module', 'encoder', 'decoder', 'loss', 'flow', 'latent', 'compare'],
     String.raw`
 \node[module] (input) at (0,0) {Input $x$};
 \node[encoder] (enc) [right=6mm of input] {Encoder\\$f_\theta$};
-\node[module, minimum width=9mm] (latent) [right=6mm of enc] {$z$};
+\node[latent] (latent) [right=6mm of enc] {$z$};
 \node[decoder] (dec) [right=6mm of latent] {Decoder\\$g_\phi$};
 \node[module] (output) [right=6mm of dec] {Output $\hat{x}$};
 \draw[flow] (input) -- (enc);
@@ -378,8 +378,8 @@ export const BLOCKS: readonly Block[] = [
 \draw[flow] (latent) -- (dec);
 \draw[flow] (dec) -- (output);
 \node[loss] (recon) [below=10mm of latent] {$\mathcal{L}$};
-\draw[skip, densely dashed] (input) |- (recon);
-\draw[skip, densely dashed] (output) |- (recon);
+\draw[compare] (input) |- (recon);
+\draw[compare] (output) |- (recon);
 `,
   ),
   block(
@@ -388,10 +388,10 @@ export const BLOCKS: readonly Block[] = [
     'Figures',
     'starter,language model,llm,template',
     ['arrows.meta', 'positioning', 'calc'],
-    ['module', 'token', 'attention', 'mlp', 'norm', 'op', 'frame', 'note', 'flow', 'skip'],
+    ['module', 'attention', 'mlp', 'norm', 'op', 'frame', 'note', 'flow', 'skip', 'embedding'],
     String.raw`
 \node[module] (tokens) at (0,0) {Input tokens};
-\node[token, minimum width=26mm] (embed) [above=5mm of tokens] {Embedding};
+\node[embedding] (embed) [above=5mm of tokens] {Embedding};
 \node[op] (addpos) [above=4mm of embed] {$+$};
 \node[note] (pos) [right=8mm of addpos] {Positions};
 \node[attention] (mha) [above=9mm of addpos] {Masked attention};
