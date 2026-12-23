@@ -8,6 +8,7 @@ import {
   hasOwnPreamble,
   MAX_IMAGE_BYTES,
   normalizeEol,
+  referencedValues,
   type TikzContext,
   TikzContextServiceKey,
   TikzGraphicsServiceKey,
@@ -27,6 +28,7 @@ import type { EventName, EventPayload, PayloadArgs, WithCommon } from '@acadus/w
 import { makeNonce } from '../pdf/html';
 import { offsetToPosition } from '../platform/EditorDocuments';
 import { commandHandler, ViewEndpoint, type WebviewLike } from '../views/messaging';
+import { resolveDropped } from './dropped';
 import { type DocumentVersions, type Followed, followPicture } from './follow';
 import { tikzHtml, type PanelState } from './html';
 import { LIBRARY_NAME, missingLibraries, preambleInsertion } from './libraries';
@@ -51,7 +53,6 @@ export interface TikzHostContext {
 const CONTEXT_DELAY_MS = 400;
 const GRAPHICS_DELAY_MS = 300;
 const IMAGE_FILTERS = { Images: ['png', 'jpg', 'jpeg', 'pdf', 'svg'] };
-const IMAGE_FILE = /\.(png|jpe?g|pdf|svg)$/i;
 const PREAMBLE_FILE = /\.(tex|sty|cls|tikz)$/i;
 
 /** The document text as the page sees it: with `\n` only. */
@@ -82,6 +83,8 @@ export class TikzEditorSession implements vscode.Disposable {
   /** Image names the page asked for, with the revision it has. */
   private readonly graphics = new Map<string, string>();
   private pictureOwnPreamble = false;
+  /** The `\acadusvalue` ids of the context the page has. */
+  private valueIds = '';
   private opened = false;
   private disposed = false;
   private document: vscode.TextDocument;
@@ -241,6 +244,7 @@ export class TikzEditorSession implements vscode.Disposable {
     const document = await this.current();
     const source = textOf(document);
     this.pictureOwnPreamble = hasOwnPreamble(source);
+    this.valueIds = referencedValues(source).join();
     this.context = await this.workspace
       .get(TikzContextServiceKey)
       .contextFor(document.uri.fsPath, source);
@@ -336,7 +340,11 @@ export class TikzEditorSession implements vscode.Disposable {
     this.followed = followPicture(before, event.contentChanges, this.pictureStarts(event.document));
     if (!this.opened) return;
     const source = textOf(event.document);
-    if (hasOwnPreamble(source) !== this.pictureOwnPreamble) this.scheduleContext();
+    if (
+      hasOwnPreamble(source) !== this.pictureOwnPreamble ||
+      referencedValues(source).join() !== this.valueIds
+    )
+      this.scheduleContext();
     if (this.followed.index !== before.index) {
       // The picture moved to another place in the document, which only `open` can say.
       this.postPanelState();
@@ -563,26 +571,15 @@ export class TikzEditorSession implements vscode.Disposable {
   /** Images dragged from the Explorer. Only files of the folders of this window are read. */
   private async importUris(uris: string[]): Promise<ImportResult[]> {
     if (!Array.isArray(uris)) return [];
+    const folders = (vscode.workspace.workspaceFolders ?? [])
+      .filter((folder) => folder.uri.scheme === 'file')
+      .map((folder) => folder.uri.fsPath);
     const results: ImportResult[] = [];
     const files: vscode.Uri[] = [];
     for (const text of uris.slice(0, 20)) {
-      let uri: vscode.Uri;
-      try {
-        uri = vscode.Uri.parse(String(text), true);
-      } catch {
-        results.push(refusedImport('What was dropped is not a file.'));
-        continue;
-      }
-      const name = path.posix.basename(uri.path);
-      if (!IMAGE_FILE.test(name))
-        results.push(refusedImport(`${name} is not a PNG, JPG, PDF or SVG file.`));
-      else if (!vscode.workspace.getWorkspaceFolder(uri)) {
-        results.push(
-          refusedImport(
-            `${name} is outside the folders of this window. Add it with the image button.`,
-          ),
-        );
-      } else files.push(uri);
+      const dropped = await resolveDropped(String(text), folders, !!vscode.env.remoteName);
+      if (dropped.ok) files.push(vscode.Uri.file(dropped.file));
+      else results.push(refusedImport(dropped.reason));
     }
     return [...results, ...(await this.importFiles(files))];
   }
