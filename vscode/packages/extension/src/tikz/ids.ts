@@ -6,7 +6,7 @@ export const TIKZ_PANEL_VIEW_TYPE = 'acadus.tikzEditorPanel';
 export const TIKZ_COMMANDS = {
   edit: 'acadus.tikz.edit',
   new: 'acadus.tikz.new',
-  /** Bound to the undo keys of the custom editor, whose page sends undo itself. Does nothing. */
+  /** Bound to the keys the page handles itself, so that VS Code does not act on them too. Does nothing. */
   keyHandled: 'acadus.tikz.keyHandled',
   /** The open editors, for the integration tests. */
   sessions: 'acadus.tikz.sessions',

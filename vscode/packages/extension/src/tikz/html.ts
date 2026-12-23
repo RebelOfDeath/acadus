@@ -54,6 +54,17 @@ function stateScript(state: PanelState): string {
   let page = (api.getState() || {}).page;
   const save = () => api.setState({ ...shown, page });
   save();
+  // A webview cancels the browser's undo, and the editor's own keys are bound to nothing for this editor,
+  // so undo and redo of typing in a field are done here.
+  window.addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase();
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== 'z' && key !== 'y')) return;
+    const field = event.composedPath()[0];
+    if (!field || !(field.isContentEditable || field.tagName === 'TEXTAREA' || (field.tagName === 'INPUT' &&
+      !['checkbox', 'radio', 'button', 'range'].includes(field.type)))) return;
+    event.preventDefault();
+    document.execCommand(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+  }, true);
   window.addEventListener('message', (event) => {
     if (event.data && event.data.type === 'acadus-panel-state') { shown = event.data.state; save(); }
   });

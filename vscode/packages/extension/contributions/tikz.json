@@ -3,7 +3,11 @@
     {
       "viewType": "acadus.tikzEditor",
       "displayName": "Acadus Diagram Editor",
-      "selector": [{ "filenamePattern": "*.tikz" }],
+      "selector": [
+        {
+          "filenamePattern": "*.tikz"
+        }
+      ],
       "priority": "option"
     }
   ],
@@ -14,8 +18,16 @@
       "category": "Acadus",
       "icon": "$(edit)"
     },
-    { "command": "acadus.tikz.new", "title": "New TikZ Diagram", "category": "Acadus" },
-    { "command": "acadus.tikz.keyHandled", "title": "Diagram Editor Key", "category": "Acadus" }
+    {
+      "command": "acadus.tikz.new",
+      "title": "New TikZ Diagram",
+      "category": "Acadus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "title": "Diagram Editor Key",
+      "category": "Acadus"
+    }
   ],
   "menus": {
     "commandPalette": [
@@ -23,8 +35,14 @@
         "command": "acadus.tikz.edit",
         "when": "resourceExtname == .tikz || editorLangId == latex"
       },
-      { "command": "acadus.tikz.new", "when": "workspaceFolderCount > 0" },
-      { "command": "acadus.tikz.keyHandled", "when": "false" }
+      {
+        "command": "acadus.tikz.new",
+        "when": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "when": "false"
+      }
     ],
     "editor/title": [
       {
@@ -39,10 +57,18 @@
         "when": "resourceExtname == .tikz || editorLangId == latex",
         "group": "1_acadus_tikz@1"
       },
-      { "command": "acadus.tikz.new", "when": "editorLangId == latex", "group": "1_acadus_tikz@2" }
+      {
+        "command": "acadus.tikz.new",
+        "when": "editorLangId == latex",
+        "group": "1_acadus_tikz@2"
+      }
     ],
     "explorer/context": [
-      { "command": "acadus.tikz.edit", "when": "resourceExtname == .tikz", "group": "navigation@6" }
+      {
+        "command": "acadus.tikz.edit",
+        "when": "resourceExtname == .tikz",
+        "group": "navigation@6"
+      }
     ]
   },
   "keybindings": [
@@ -50,19 +76,91 @@
       "command": "acadus.tikz.keyHandled",
       "key": "ctrl+z",
       "mac": "cmd+z",
-      "when": "activeCustomEditorId == 'acadus.tikzEditor' && !sideBarFocus && !panelFocus && !inputFocus"
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
     },
     {
       "command": "acadus.tikz.keyHandled",
       "key": "ctrl+shift+z",
       "mac": "cmd+shift+z",
-      "when": "activeCustomEditorId == 'acadus.tikzEditor' && !sideBarFocus && !panelFocus && !inputFocus"
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
     },
     {
       "command": "acadus.tikz.keyHandled",
       "key": "ctrl+y",
       "mac": "cmd+y",
-      "when": "activeCustomEditorId == 'acadus.tikzEditor' && !sideBarFocus && !panelFocus && !inputFocus"
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+a",
+      "mac": "cmd+a",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+d",
+      "mac": "cmd+d",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+g",
+      "mac": "cmd+g",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+shift+g",
+      "mac": "cmd+shift+g",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+0",
+      "mac": "cmd+0",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+1",
+      "mac": "cmd+1",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+=",
+      "mac": "cmd+=",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+-",
+      "mac": "cmd+-",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+[",
+      "mac": "cmd+[",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+]",
+      "mac": "cmd+]",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+shift+[",
+      "mac": "cmd+shift+[",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.tikz.keyHandled",
+      "key": "ctrl+shift+]",
+      "mac": "cmd+shift+]",
+      "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
     }
   ],
   "configuration": [

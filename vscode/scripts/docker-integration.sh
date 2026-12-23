@@ -28,7 +28,13 @@ if [ "$#" -gt 0 ]; then
   inner=(scripts/docker-xvfb.sh "$@")
   extra_env=(-e VSCODE_BIN=/work/vscode/scripts/docker-code.sh -e ACADUS_VSCODE_PATH=/work/vscode/scripts/docker-code.sh)
 else
-  inner=(bash -c 'npm run build && scripts/docker-xvfb.sh node packages/extension/out/test/runTest.js')
+  # The second run drives the diagram editor with real keys and reloads its window, which a suite inside the
+  # window cannot do. It is left out when ACADUS_SUITES names suites without `tikz`.
+  inner=(bash -c 'npm run build && { scripts/docker-xvfb.sh node packages/extension/out/test/runTest.js; suites=$?
+    case ",${ACADUS_SUITES:-tikz}," in *,tikz,*)
+      VSCODE_BIN=/work/vscode/scripts/docker-code.sh scripts/docker-xvfb.sh node packages/extension/test/tikz/window-e2e.mjs || exit 1 ;;
+    esac
+    exit $suites; }')
 fi
 
 exec docker run --rm ${platform_args[@]+"${platform_args[@]}"} \

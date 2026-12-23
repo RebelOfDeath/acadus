@@ -34,11 +34,13 @@ export function installKeys(store: Store, canvas: CanvasController): () => void 
     target === document.body || target === canvas.root;
 
   const down = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || isTextField(event.target)) return;
-    const target = event.target as HTMLElement;
-    if (target.closest?.('[role="menu"]')) return;
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    // A VS Code webview cancels the browser's own undo, redo and select all before the page sees them.
+    const cancelledByHost = mod && (key === 'z' || key === 'y' || key === 'a');
+    if ((event.defaultPrevented && !cancelledByHost) || isTextField(event.target)) return;
+    const target = event.target as HTMLElement;
+    if (target.closest?.('[role="menu"]')) return;
     const done = () => {
       event.preventDefault();
       event.stopPropagation();
