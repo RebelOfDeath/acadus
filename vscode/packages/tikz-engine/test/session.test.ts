@@ -343,3 +343,35 @@ describe('a move is drawn and compared with what was asked before it is written'
     expect(after.bounds.get('path:1')!.maxY).toBeCloseTo(after.bounds.get('path:2')!.maxY, 0);
   });
 });
+
+describe('grouping', () => {
+  const group = async (body: string, pick: number[]) => {
+    const session = new TikzSession();
+    const snapshot = await session.update({
+      source: `\\begin{tikzpicture}\n${body}\n\\end{tikzpicture}\n`,
+    });
+    const ids = snapshot.parse.figure.body.map((statement) => statement.id);
+    return session.apply({ kind: 'groupElements', elementIds: pick.map((i) => ids[i]!) });
+  };
+  const line = (y: number) => `\\draw (0,${y}) -- (1,${y});`;
+
+  it.each([
+    ['two arguments of a macro', `\\alt<2>{${line(0)}}{${line(1)}}`, [1, 2]],
+    [
+      'a macro argument and what follows it',
+      `\\only<2>{${line(0)}\n${line(1)}}\n${line(2)}`,
+      [2, 3],
+    ],
+    ['statements around a macro', `${line(0)}\n\\only<2>{${line(1)}}\n${line(2)}`, [0, 3]],
+  ])('refuses to pull braces apart: %s', async (_, body, pick) => {
+    expect(await group(body, pick)).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining('braces') as string,
+    });
+  });
+
+  it('groups statements beside a macro', async () => {
+    const outcome = await group(`${line(0)}\n${line(1)}\n\\only<2>{${line(2)}}`, [0, 1]);
+    expect(outcome).toMatchObject({ ok: true });
+  });
+});

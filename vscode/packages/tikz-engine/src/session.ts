@@ -37,6 +37,7 @@ import {
   SLACK_PT,
   withoutDoubledPosition,
 } from './moves';
+import { groupingSplitsBraces } from './braces';
 
 /** Offsets into the document text (UTF-16 units), end exclusive. */
 export interface TextRange {
@@ -407,6 +408,8 @@ export class TikzSession {
         ...options,
         parseOptions,
       });
+    if (action.kind === 'groupElements' && splitsBraces(snapshot, action))
+      return { ok: false, reason: SPLITS_BRACES };
     let result = run(full, this.parseOptions(snapshot));
     if (result.kind === 'success' || result.kind === 'partial') {
       if (breaksPicture(full, result.newSource, snapshot, action)) {
@@ -429,6 +432,17 @@ export class TikzSession {
       return { ok: true, source: snapshot.source, change: { range: { from: 0, to: 0 }, text: '' } };
     }
     if (result.kind === 'error') return { ok: false, reason: result.message };
+    if (action.kind === 'groupElements' && splitsBraces(snapshot, action, result.newSource))
+      return { ok: false, reason: SPLITS_BRACES };
+    const body = snapshot.parse.figure.body;
+    if (
+      action.kind === 'groupElements' &&
+      groupingSplitsBraces(full, body, targetsOf(action), result.newSource)
+    )
+      return {
+        ok: false,
+        reason: 'These are in different braces of a macro, so grouping them would break it.',
+      };
     const change = smallestChange(full, result.newSource);
     const changed = change.text !== '' || change.range.to > change.range.from;
     if (changed && change.range.from < snapshot.contextLength) {
@@ -557,6 +571,15 @@ function inPlainWords(reason: string, snapshot: SessionSnapshot, action: EditAct
     ? FOLLOWS
     : 'The editor cannot rewrite this position. Change it in the source.';
 }
+
+const SPLITS_BRACES = 'These are in different braces of a macro, so grouping them would break it.';
+const splitsBraces = (snapshot: SessionSnapshot, action: EditAction, grouped?: string) =>
+  groupingSplitsBraces(
+    snapshot.parse.source,
+    snapshot.parse.figure.body,
+    targetsOf(action),
+    grouped,
+  );
 
 const CANNOT_PLACE = 'The editor cannot tell where to write this. Change it in the source.';
 
