@@ -165,7 +165,10 @@ const tests = {
     await page.mouse.click(at.x, at.y);
     const box = page.getByLabel('Text in TeX');
     await box.fill('Head');
-    const typed = source.replace('  \\node[draw] (a)', '  \\node at (2,2) {Layer};\n  \\node[draw] (a)');
+    const typed = source.replace(
+      '  \\node[draw] (a)',
+      '  \\node at (2,2) {Layer};\n  \\node[draw] (a)',
+    );
     await page.evaluate((s) => window.fakeHost.type(s), typed);
     await h.settle();
     await page.evaluate(() => document.activeElement.blur());
