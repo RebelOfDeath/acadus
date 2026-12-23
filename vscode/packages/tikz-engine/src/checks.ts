@@ -37,11 +37,32 @@ export interface CheckOptions {
   printScale?: number;
 }
 
+// Every threshold of the checks. The text size follows notes of a survey of venue figures: nothing below 7 pt in
+// regular text, 6 pt for indices, so the lower one is where a finding starts.
+
+/** Text below this printed size is reported. */
 const MIN_FONT_PT = 6;
+/** Nodes whose centres differ by less than this across a row or column were probably meant to line up. */
 const NEARLY_PT = 0.15 * PT_PER_CM;
+/** Positions this close are the same. */
 const EXACT_PT = 0.3;
 /** Less than this is not seen on paper; nodes aligned on their baselines differ by about as much. */
 const VISIBLE_PT = 1.2;
+/** Outlines that cross by less than this in either direction do not overlap. */
+const MIN_OVERLAP_PT = 1;
+/** The mean width of a letter in em, on the low side, and the excess over the text width that is reported. */
+const LETTER_EM = 0.42;
+const OVERFLOW_FACTOR = 1.15;
+/** An arrow has to run further than this through a node, whose outline is first shrunk by `GRAZE_PT`. */
+const MIN_THROUGH_PT = 2;
+const GRAZE_PT = 1.5;
+/** Gaps of a row that differ by more than this are uneven, unless one is `GROUP_RATIO` times another. */
+const UNEVEN_PT = 0.1 * PT_PER_CM;
+const GROUP_RATIO = 1.6;
+/** Fills this close, whose lightness differs by less and whose hue differs by more, are one grey in print. */
+const ADJACENT_PT = PT_PER_CM;
+const MIN_LIGHTNESS_STEP = 4;
+const MIN_HUE_STEP = 40;
 
 const cm = (pt: number): number => Math.round((pt / PT_PER_CM) * 100) / 100;
 const ref = (node: DescribedNode): string => node.name ?? node.elementId;
@@ -91,7 +112,7 @@ function overlaps(picture: PictureDescription): Finding[] {
       const b = nodes[j]!;
       const x = Math.min(a.ink.maxX, b.ink.maxX) - Math.max(a.ink.minX, b.ink.minX);
       const y = Math.min(a.ink.maxY, b.ink.maxY) - Math.max(a.ink.minY, b.ink.minY);
-      if (x <= 1 || y <= 1) continue;
+      if (x <= MIN_OVERLAP_PT || y <= MIN_OVERLAP_PT) continue;
       if (contains(a.ink, b.ink) || contains(b.ink, a.ink) || stacked(a, b)) continue;
       const areaA = width(a.ink) * height(a.ink);
       const areaB = width(b.ink) * height(b.ink);
@@ -142,7 +163,7 @@ function longestWordPt(text: string, fontSizePt: number): number {
     .replace(/\\[a-zA-Z]+/g, ' ')
     .replace(/[{}]/g, '');
   const longest = plain.split(/[\s-]+/).reduce((most, word) => Math.max(most, word.length), 0);
-  return longest * 0.42 * fontSizePt;
+  return longest * LETTER_EM * fontSizePt;
 }
 
 /** The rectangles drawn as paths (`\draw ... rectangle`). */
@@ -175,7 +196,7 @@ function textOverflow(picture: PictureDescription): Finding[] {
   for (const node of picture.nodes) {
     if (node.fixedWidth && !node.image) {
       const word = longestWordPt(node.text, node.fontSizePt);
-      if (word > node.textWidthPt * 1.15) {
+      if (word > node.textWidthPt * OVERFLOW_FACTOR) {
         out.push({
           check: 'text-overflow',
           severity: 'warning',
@@ -282,16 +303,16 @@ function linesThroughNodes(picture: PictureDescription): Finding[] {
         if (distanceToLine(middleX(node.box), middleY(node.box), path) < 1.5) continue;
       }
       const shrunk = {
-        minX: node.ink.minX + 1.5,
-        minY: node.ink.minY + 1.5,
-        maxX: node.ink.maxX - 1.5,
-        maxY: node.ink.maxY - 1.5,
+        minX: node.ink.minX + GRAZE_PT,
+        minY: node.ink.minY + GRAZE_PT,
+        maxX: node.ink.maxX - GRAZE_PT,
+        maxY: node.ink.maxY - GRAZE_PT,
       };
       let length = 0;
       for (const line of path.lines) {
         for (let i = 1; i < line.length; i++) length += inside(line[i - 1]!, line[i]!, shrunk);
       }
-      if (length <= 2) continue;
+      if (length <= MIN_THROUGH_PT) continue;
       const what = path.arrow ? 'arrow' : 'line';
       const between =
         path.from !== undefined && path.to !== undefined
@@ -396,7 +417,7 @@ function unevenGaps(picture: PictureDescription): Finding[] {
       const min = Math.min(...gaps);
       const max = Math.max(...gaps);
       // Equal distances between centres are a grid on purpose; a much larger gap separates groups.
-      if (min <= 0 || max - min <= 0.1 * PT_PER_CM || max >= 1.6 * min) continue;
+      if (min <= 0 || max - min <= UNEVEN_PT || max >= GROUP_RATIO * min) continue;
       if (Math.max(...steps) - Math.min(...steps) <= 1) continue;
       out.push({
         check: 'uneven-gaps',
@@ -479,13 +500,13 @@ function greyscale(picture: PictureDescription): Finding[] {
       if (seen.has(key)) continue;
       const gapX = Math.max(a.box.minX - b.box.maxX, b.box.minX - a.box.maxX, 0);
       const gapY = Math.max(a.box.minY - b.box.maxY, b.box.minY - a.box.maxY, 0);
-      if (Math.hypot(gapX, gapY) > PT_PER_CM) continue;
+      if (Math.hypot(gapX, gapY) > ADJACENT_PT) continue;
       const hue = Math.hypot(
         first[0] - first[1] - (second[0] - second[1]),
         first[1] - first[2] - (second[1] - second[2]),
       );
       const difference = Math.abs(lightness(first) - lightness(second));
-      if (hue < 40 || difference >= 4) continue;
+      if (hue < MIN_HUE_STEP || difference >= MIN_LIGHTNESS_STEP) continue;
       seen.add(key);
       out.push({
         check: 'greyscale',
