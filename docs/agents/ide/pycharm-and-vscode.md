@@ -183,6 +183,20 @@ Behavior that was fixed in the VS Code port and so differs from the plugin:
 - The uncommitted-changes modal of the template migration has **Cancel** as the default button, so pressing Enter does not proceed.
 - The PDF counts as current when the hash of the saved files matches `.acadus/latex-state.json`. An unsaved edit does not mark it out of date until you save.
 
+## Diagram editor
+
+Both IDEs show the same page with the same engine, blocks and protocol (see [Diagram editor](../diagrams/overview.md)). They differ in the host.
+
+| Topic | PyCharm | VS Code |
+|---|---|---|
+| Opening | Gutter icon at `\begin{tikzpicture}` and the actions **Edit TikZ Diagram**, **New TikZ Diagram** | CodeLens **Edit diagram** and the commands **Acadus: Edit TikZ Diagram**, **Acadus: New TikZ Diagram** |
+| Where | An editor tab in a split next to the source, not reopened after a restart | A panel beside the source, restored after a reload, or a custom editor for `.tikz` files |
+| Requirement | An IDE with JCEF | None |
+| Settings | Snap, grid and automatic preview for the whole IDE, changed in the editor | `acadus.tikz.*`, also in the Settings editor |
+| Images dragged from the IDE | Files of the project | Files of the folders of the window, with Shift held while dropping from the Explorer |
+| Theme | Follows the IDE theme | Follows the VS Code theme |
+| Agent tools | None | The five `acadus_tikz_*` tools |
+
 ## Using both IDEs on one project
 
 Both read and write the shared files and keep their own settings. Two cautions apply. Do not start the same producer from both IDEs at once. Enter the tokens in each IDE separately.

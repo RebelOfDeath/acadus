@@ -34,6 +34,12 @@ Machine-readable copies: `https://acadus.io/llms.txt` lists every page with its 
 - [Ideas and results in the IDE](ide/ideation.md): How a run in PyCharm or VS Code reaches an acadus-kb idea version, covering the tests declaration, run export, recording a result, the idea trajectory and discussing a result.
 - [Implementation plans](ide/implementation-plans.md): How PyCharm and VS Code turn a knowledge base idea into a plan, run an agent on its own git branch, check a definition of done, and send what the work taught back to the idea.
 
+## Diagram editor
+
+- [Diagram editor](diagrams/overview.md): How the TikZ diagram editor of VS Code and the JetBrains plugin is built, with its commands, settings, files, programs and security limits.
+- [Diagram editor protocol](diagrams/protocol.md): The messages between the diagram editor page and its host, and the rules of an editing session.
+- [Diagram editor development](diagrams/development.md): How to build and test the diagram editor and how to update the engine copied from TikZ Editor.
+
 ## Experiments
 
 - [Getting started with acadus-exp](exp/getting-started.md): Installing acadus-exp, checking the project, and recording a first run.

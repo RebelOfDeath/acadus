@@ -8,6 +8,8 @@
         It tracks which scripts produce which figures and numbers, marks them stale when the code or data
         changes, regenerates them, writes them into the LaTeX source, and proposes prose rewrites for you
         to review.</p>
+        <p>TikZ figures can also be edited on a canvas that writes back into the LaTeX source. Its engine comes from
+        <a href="https://github.com/DominikPeters/tikz-editor">TikZ Editor</a> by Dominik Peters.</p>
         <p>Works in IntelliJ-based IDEs (IntelliJ IDEA, PyCharm, CLion, RustRover and others). The Python plugin is
         optional. Scripts in Python, R, Julia, MATLAB or Octave, and Stata can produce results; the built-in runner
         runs Python and acadus-exp runs the rest.</p>

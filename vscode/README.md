@@ -3,7 +3,8 @@
 Acadus keeps a LaTeX research manuscript in step with the code that produced its results. It records
 which script produced each figure and number in the paper, marks them stale when the script or its inputs
 change, reruns the script, writes the new value into the manuscript, and proposes a rewrite of the sentence
-around it for you to approve.
+around it for you to approve. It also has a visual editor for TikZ figures, described in
+[Diagrams](../docs/guide/diagrams.md).
 
 The extension is part of the [Acadus monorepo](https://github.com/RebelOfDeath/acadus). The JetBrains plugin
 in the same repository reads and writes the same `.acadus/` folder and `acadus.conf`, so a project made in one

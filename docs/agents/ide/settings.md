@@ -299,6 +299,17 @@ The `plan` and `implement` roles pick their engine and model in the Agents setti
 
 **Check** (PyCharm, for the engine shown in the box) and **Acadus: Validate LaTeX Toolchain** (VS Code) run `<engine> --version`. When the engine is missing, **Get LaTeX...** and **Install LaTeX...** (command `Acadus: Install LaTeX Toolchain...`) open the page for the system (MacTeX on macOS, MiKTeX on Windows, TeX Live elsewhere). No setting exists for the `latexmk` or `synctex` paths.
 
+## Diagram editor
+
+| Setting | Default | Scope | Meaning |
+|---|---|---|---|
+| `acadus.tikz.codeLens` | on | resource | Show **Edit diagram** above each `tikzpicture` |
+| `acadus.tikz.snap` | on | window | Snap to the grid and to other elements |
+| `acadus.tikz.grid` | on | window | Show the grid on the canvas |
+| `acadus.tikz.autoPreview` | on | window | Compile with TeX shortly after each change while the preview is shown |
+
+PyCharm keeps `acadus.tikz.snap`, `acadus.tikz.grid` and `acadus.tikz.autoPreview` for the whole IDE, with no settings page. They are changed in the editor. `acadus_get_settings` does not list these four settings. See [Diagram editor](../diagrams/overview.md).
+
 ## Overleaf
 
 | Setting | PyCharm label (group **Overleaf Sync**) | VS Code key | Default | Scope | Meaning |

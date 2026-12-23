@@ -12,6 +12,10 @@ commit behind it.
 This is the JetBrains plugin of [Acadus](https://github.com/RebelOfDeath/acadus). The same project
 has a VS Code extension, a Claude Code plugin, and a command line tool.
 
+Its diagram editor shows a `tikzpicture` on a canvas and writes changes back into the TikZ source (see
+[Diagrams](https://acadus.io/docs/diagrams.html)). The engine of the editor comes from
+[TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik Peters, MIT License.
+
 ## Install
 
 The plugin installs in IntelliJ-based IDEs on the 2025.3 to 2026.3 builds: IntelliJ IDEA, PyCharm, CLion,
