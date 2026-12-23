@@ -10,7 +10,19 @@ import { venueProjects, venueWorkspace } from './venues';
 const temp = useTempProjects();
 const rows: string[] = [];
 
-describe('a figure in each venue template and common class', () => {
+function has(command: string, versionFlag: string): boolean {
+  try {
+    execFileSync(command, [versionFlag], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The sizes come from a real TeX distribution and from pdfinfo (poppler).
+const tools = has('pdflatex', '--version') && has('kpsewhich', '--version') && has('pdfinfo', '-v');
+
+describe.skipIf(!tools)('a figure in each venue template and common class', () => {
   it.each(Object.entries(venueProjects()))('%s', async (name, files) => {
     const project = await temp.create(undefined, { files });
     const cache = await temp.create();
