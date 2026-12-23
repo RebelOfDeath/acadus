@@ -13,6 +13,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { buildPdfViewer } from './esbuild.pdf.mjs';
+import { buildTikzEditor } from './esbuild.tikz.mjs';
 
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
@@ -78,3 +79,6 @@ if (watch) {
 
 // The PDF viewer is its own bundle (an ES module with a worker); see esbuild.pdf.mjs.
 await buildPdfViewer({ production, watch });
+
+// The diagram editor is an ES module that loads the TikZ engine at run time; see esbuild.tikz.mjs.
+await buildTikzEditor({ production, watch });

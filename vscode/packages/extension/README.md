@@ -8,6 +8,17 @@ The extension activates in folders that contain `.acadus/manifest.yaml` (the fil
 writes too) and when you run one of its commands. In a folder without a manifest it does nothing in the
 background.
 
+## Diagrams
+
+**Acadus: Edit TikZ Diagram** and the **Edit diagram** link above a `tikzpicture` open the figure on a canvas.
+Changes are written back into the TikZ source. **Acadus: New TikZ Diagram** starts a new figure. The canvas
+approximates TeX, and the TeX preview, which needs a TeX distribution with `dvisvgm`, shows the exact result.
+To drag images from the Explorer onto the canvas, hold Shift while you drop. See
+<https://acadus.io/docs/diagrams.html>.
+
+The engine of the editor comes from [TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik
+Peters, used under the MIT license.
+
 ## Getting started
 
 - Open the Acadus view in the Activity Bar, or run **Acadus: Get Started**.

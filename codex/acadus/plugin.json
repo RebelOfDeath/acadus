@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "acadus",
-  "version": "3.1.0",
-  "description": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, and the skills acadus:init, acadus:status and acadus:regenerate. Needs Node 20 or newer and the acadus command (npm install -g @acadus-io/cli).",
+  "version": "3.2.0",
+  "description": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, a skill for TikZ figures, and the skills acadus:init, acadus:status and acadus:regenerate. Needs Node 20 or newer and the acadus command (npm install -g @acadus-io/cli).",
   "author": {
     "name": "Roham Koohestani",
     "url": "https://acadus.io"
@@ -22,7 +22,7 @@
       "interface": {
         "displayName": "Acadus",
         "shortDescription": "Keep a LaTeX paper in step with the code behind its numbers",
-        "longDescription": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, and the skills acadus:init, acadus:status and acadus:regenerate. Needs Node 20 or newer and the acadus command (npm install -g @acadus-io/cli).",
+        "longDescription": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, a skill for TikZ figures, and the skills acadus:init, acadus:status and acadus:regenerate. Needs Node 20 or newer and the acadus command (npm install -g @acadus-io/cli).",
         "developerName": "Roham Koohestani",
         "category": "Research",
         "websiteURL": "https://acadus.io",

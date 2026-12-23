@@ -1,7 +1,7 @@
 // Builds everything for production and packages the extension into artifacts/acadus-<version>.vsix.
 // Run it through `npm run package` (the working directory is packages/extension).
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -20,8 +20,24 @@ const allowed = [
   /^extension\/media\/(?!.*\.map$).+/,
   /^extension\/dist\/resources\/.+/,
 ];
-/** Size budget for the whole VSIX. Today the VSIX is about 0.75 MB with the core resources; the rest is headroom for the PDF viewer (pdf.js) and the webview apps. Raise it on purpose. */
-const maxVsixBytes = 6 * 1024 * 1024;
+/**
+ * Size budget for the whole VSIX. The PDF viewer (pdf.js), the webview apps and the core resources take under
+ * 2 MB. The diagram editor's engine takes about 5.4 MB compressed, nearly all of it the TeX fonts and
+ * hyphenation patterns it draws text with, so the budget is 9 MB. Raise it on purpose.
+ */
+const maxVsixBytes = 9 * 1024 * 1024;
+
+/** Files the package must contain. The license texts travel with the code and fonts they belong to. */
+const tikzMedia = 'media/webview/tikz';
+const required = () => [
+  ...['editor.js', 'editor.css', 'LICENSE-tikz-editor.md', 'engine/engine.mjs'].map(
+    (name) => `${tikzMedia}/${name}`,
+  ),
+  `${tikzMedia}/engine/notices/tikz-editor-MIT.txt`,
+  ...readdirSync(path.join(extensionDir, tikzMedia, 'engine', 'notices')).map(
+    (name) => `${tikzMedia}/engine/notices/${name}`,
+  ),
+];
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: 'inherit', cwd: repoRoot, ...options });
@@ -57,6 +73,14 @@ if (unexpected.length > 0) {
   console.error(
     `The package would contain files that are not on the allow list:\n${unexpected.join('\n')}`,
   );
+  process.exit(1);
+}
+
+const missing = required()
+  .map((file) => `extension/${file}`)
+  .filter((file) => !files.includes(file));
+if (missing.length > 0) {
+  console.error(`The package would lack files it must contain:\n${missing.join('\n')}`);
   process.exit(1);
 }
 

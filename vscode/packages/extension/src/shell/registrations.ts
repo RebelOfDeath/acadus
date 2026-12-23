@@ -24,11 +24,15 @@ import {
   registerScaffoldServices,
   registerSkillServices,
   registerStalenessServices,
+  registerTikzServices,
+  TikzEngineKey,
+  tikzEngineAt,
   registerTrajectoryServices,
   registerAiServices,
   registerConfigServices,
   type ServiceRegistration,
 } from '@acadus/core';
+import path from 'node:path';
 import { registerKbTabOpener } from '../kb/tabOpener';
 import { observingCompilation } from '../latex/CompileHub';
 import { PythonInterpreterLocator } from '../python/PythonInterpreterLocator';
@@ -86,6 +90,15 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   observingCompilation(registerLatexServices),
   registerPropagationServices,
   registerGroundingServices,
+  // The host side of the TikZ diagram editor.
+  registerTikzServices,
+  // The diagram engine of the acadus_tikz tools: the copy the editor page ships with, read on first use.
+  (registry) =>
+    registry.register(TikzEngineKey, () =>
+      tikzEngineAt(
+        path.resolve(__dirname, '..', 'media', 'webview', 'tikz', 'engine', 'engine.mjs'),
+      ),
+    ),
   // C7: references, Overleaf, scaffold, migration, skills.
   registerReferencesServices,
   registerOverleafServices,

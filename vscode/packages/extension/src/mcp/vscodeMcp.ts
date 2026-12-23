@@ -80,7 +80,7 @@ export function mcpResolver(shell: AcadusShell): WorkspaceResolver {
   };
 }
 
-/** The service for this window: the 76 tools over the folders of the shell, published for agent jobs and terminals. */
+/** The service for this window: the tools over the folders of the shell, published for agent jobs and terminals. */
 export function createMcpService(shell: AcadusShell): McpService {
   const version = String((shell.context.extension.packageJSON as { version: string }).version);
   const toolbox = new Toolbox({

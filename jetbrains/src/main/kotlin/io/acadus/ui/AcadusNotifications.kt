@@ -50,6 +50,12 @@ object AcadusNotifications {
     /** One "acadus-exp is not installed" per project at a time: a regeneration used to show one per producer. */
     private val expMissing = com.intellij.openapi.util.Key.create<SingleNotification>("acadus.notification.expMissing")
 
+    /** Why the TikZ diagram editor could not do something. */
+    fun tikzError(project: Project, message: String) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        group.createNotification("TikZ diagram", StringUtil.escapeXmlEntities(message), NotificationType.WARNING).notify(project)
+    }
+
     fun notifyRunFailure(project: Project, result: PropagationResult) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
         val producerId = result.producerId

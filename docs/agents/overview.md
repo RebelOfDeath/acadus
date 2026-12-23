@@ -5,7 +5,7 @@ description: What each part of Acadus is, how the parts connect, and which refer
 section: Overview
 ---
 
-Acadus keeps a research paper in step with the work behind it. It records which script produced each figure and number, notices when a result no longer matches the code or data behind it, regenerates it, and updates the manuscript. Around that core it has an experiment runner, a literature knowledge base, two IDE plugins, a command line, and plugins for Claude Code.
+Acadus keeps a research paper in step with the work behind it. It records which script produced each figure and number, notices when a result no longer matches the code or data behind it, regenerates it, and updates the manuscript. Around that core it has an experiment runner, a literature knowledge base, two IDE plugins with a TikZ diagram editor, a command line, and plugins for Claude Code.
 
 ## The parts
 

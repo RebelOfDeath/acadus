@@ -1,0 +1,78 @@
+Hyphenation patterns in the vendored engine
+===========================================
+
+The data files are in vendor/core/src/text/knuth-plass/languages/data. They were converted from TeX Live
+files into TypeScript modules and text lists, under new file names. The notices below are copied from the
+headers of the TeX Live 2026 source files.
+
+English: hyph-en-us.* (from hyphen.tex)
+---------------------------------------
+
+% The Plain TeX hyphenation tables [NOT TO BE CHANGED IN ANY WAY!]
+% Unlimited copying and redistribution of this file are permitted as long
+% as this file is not modified. Modifications are permitted, but only if
+% the resulting file is not named hyphen.tex.
+
+Russian for pdfTeX: hyph-ru-t2a.generated.ts (from ruhyphen.tex, ruhyphal.tex and cyryoal.tex)
+-----------------------------------------------------------------------------------------------
+Obtain the unmodified work from https://ctan.org/pkg/ruhyphen. License text: lppl-1.3c.txt.
+
+% ruhyphen package -- collection of Russian hyphenation patterns
+% Copyright 1998-2003 Werner Lemberg, Vladimir Volovich
+% and any individual authors listed elsewhere in package files.
+% See the README file for more information.
+%
+% It may be distributed and/or modified under the
+% conditions of the LaTeX Project Public License, either version 1.2
+% of this license or (at your option) any later version.
+% The latest version of this license is in
+%    http://www.latex-project.org/lppl.txt
+% and version 1.2 or later is part of all distributions of LaTeX
+% version 1999/12/01 or later.
+%
+% See the file `README' for additional information.
+%
+% In particular, permission is granted to customize this file to serve
+% the needs of your installation.
+%
+% However, NO PERMISSION is granted to distribute a modified version
+% of this file under its original name.
+
+% ruhyphal.tex:  Russian hyphenation patterns, version 2003/03/10
+% Copyright 1999-2003 Alexander I. Lebedev <swan@scon155.phys.msu.su>
+%
+% This program may be distributed and/or modified under the conditions
+% of the LaTeX Project Public License, either version 1.2 or any later
+% version.
+%
+% Patterns were generated with patgen from a 990,000-word list and then
+% manually corrected.
+%
+% The program consists of the files ruhyphal.tex, cyryoal.tex and two
+% document files README.ruhyphal and hyphen.rules.  The file cyryoal.tex
+% can be regenerated using mkcyryo script (a part of ruhyphen package)
+% and the latest release of rus-ispell dictionaries
+% <ftp://scon155.phys.msu.su/pub/russian/ispell/>.
+
+Russian for LuaTeX and XeTeX: hyph-ru.generated.ts (from hyph-ru.tex of hyph-utf8)
+-----------------------------------------------------------------------------------
+Obtain the unmodified work from https://ctan.org/pkg/hyph-utf8. License text: lppl-1.3c.txt.
+
+% title: Hyphenation patterns for Russian
+% copyright: Copyright (C) 1999-2003 Alexander I. Lebedev
+% notice:
+%     This file is part of the hyph-utf8 package.
+%     See http://www.hyphenation.org/tex for more information.
+% language:
+%     name: Russian
+%     tag: ru
+% version: 2003/03/10
+% authors:
+%     -
+%         name: Alexander I. Lebedev
+%         contact: swan (at) scon155.phys.msu.su
+% licence:
+%     name: LPPL
+%     version: 1.2
+%     or_later: true
+%     url: https://latex-project.org/lppl/

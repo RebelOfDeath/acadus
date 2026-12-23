@@ -1,5 +1,9 @@
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipFile
+import javax.inject.Inject
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
@@ -94,6 +98,9 @@ dependencies {
         testFramework(TestFrameworkType.Platform)
     }
 }
+
+/** The largest plugin zip `buildPlugin` accepts. */
+val PLUGIN_ZIP_BUDGET = 20L * 1024 * 1024
 
 // Tests in this codebase are plain BasePlatformTestCase (JUnit3-style TestCase) classes with no
 // @Test/@RunWith annotations, so JUnit4 @Category filtering wouldn't reliably apply to them.
@@ -232,3 +239,155 @@ intellijPlatformTesting {
         }
     }
 }
+
+// ---- The page of the TikZ diagram editor
+//
+// The page is the one of the VS Code extension: TypeScript in ../vscode, built by esbuild.tikz.mjs into
+// ../vscode/packages/extension/media/webview/tikz. It goes into the plugin as lib/acadus-tikz-page.jar, through
+// prepareSandbox, so compiling and testing the Kotlin code never runs npm. -Pacadus.tikzPage says how:
+//
+//   auto      (default) build it with Node.js 22 or later, running `npm ci` in ../vscode first if needed.
+//             Without Node.js, take a page that was built before, else leave the editor out: the plugin then
+//             says why when it is asked to open a diagram.
+//   require   build it, or fail. CI and releases use this, and publishPlugin implies it.
+//   prebuilt  copy the page that is already built, without running npm.
+//   skip      leave the editor out.
+abstract class TikzPageTask @Inject constructor(private val exec: ExecOperations, private val files: FileSystemOperations) : DefaultTask() {
+    @get:Input
+    abstract val mode: Property<String>
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val vscodeDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    private val windows = System.getProperty("os.name").startsWith("Windows")
+
+    private fun command(vararg words: String): List<String> = if (windows) listOf("cmd", "/c", *words) else words.toList()
+
+    /** Why Node.js cannot be used, or null when it can. */
+    private fun nodeProblem(): String? {
+        val out = ByteArrayOutputStream()
+        val status = runCatching {
+            exec.exec {
+                commandLine(command("node", "--version"))
+                standardOutput = out
+                isIgnoreExitValue = true
+            }.exitValue
+        }.getOrNull()
+        if (status != 0) return "Node.js was not found on PATH"
+        val major = out.toString().trim().removePrefix("v").substringBefore('.').toIntOrNull() ?: 0
+        return if (major < 22) "Node.js ${out.toString().trim()} is older than 22" else null
+    }
+
+    private fun build(): String? {
+        nodeProblem()?.let { return it }
+        val vscode = vscodeDir.get().asFile
+        return runCatching {
+            if (!vscode.resolve("node_modules/esbuild").isDirectory) {
+                logger.lifecycle("Installing the npm packages of ../vscode to build the diagram editor page (-Pacadus.tikzPage=skip leaves it out)")
+                exec.exec {
+                    workingDir = vscode
+                    commandLine(command("npm", "ci", "--no-audit", "--no-fund"))
+                }
+            }
+            exec.exec {
+                workingDir = vscode.resolve("packages/webview-ui")
+                commandLine(command("node", "esbuild.tikz.mjs", "--production"))
+            }
+            null
+        }.getOrElse { "the npm build failed (${it.message})" }
+    }
+
+    @TaskAction
+    fun run() {
+        val target = output.get().asFile
+        files.delete { delete(target) }
+        target.mkdirs()
+        val mode = mode.get()
+        if (mode == "skip") return
+        val page = vscodeDir.get().asFile.resolve("packages/extension/media/webview/tikz")
+        val built = page.resolve("editor.js").isFile
+        val problem = when (mode) {
+            "prebuilt" -> if (built) null else "no page is built in $page"
+            else -> build()
+        }
+        if (problem != null) {
+            if (mode != "auto") throw GradleException("The diagram editor page cannot be built: $problem.")
+            if (!page.resolve("editor.js").isFile) {
+                logger.warn("The plugin is built WITHOUT the TikZ diagram editor: $problem.")
+                return
+            }
+            logger.warn("The TikZ diagram editor page was not rebuilt ($problem). Using the one already in $page.")
+        }
+        files.copy {
+            from(page) { exclude("**/*.map") }
+            into(target.resolve("tikz-page"))
+        }
+        listOf("editor.js", "editor.css", "engine/engine.mjs", "engine/notices/README.md", "LICENSE-tikz-editor.md").forEach {
+            if (!target.resolve("tikz-page/$it").isFile) throw GradleException("The diagram editor page lacks $it.")
+        }
+    }
+}
+
+val publishing = gradle.startParameter.taskNames.any { it == "publishPlugin" || it.endsWith(":publishPlugin") }
+
+val tikzPage = tasks.register<TikzPageTask>("tikzPage") {
+    group = "build"
+    description = "Builds the page of the TikZ diagram editor from ../vscode. See -Pacadus.tikzPage."
+    val requested = providers.gradleProperty("acadus.tikzPage").orElse("auto").get()
+    require(requested in listOf("auto", "require", "prebuilt", "skip")) { "acadus.tikzPage is auto, require, prebuilt or skip" }
+    mode.set(if (publishing) "require" else requested)
+    vscodeDir.set(layout.projectDirectory.dir("../vscode"))
+    output.set(layout.buildDirectory.dir("tikz-page"))
+    val vscode = layout.projectDirectory.dir("../vscode")
+    sources.from(
+        vscode.file("package-lock.json"),
+        vscode.dir("packages/webview-ui/src/tikz"),
+        vscode.dir("packages/webview-ui/src/kit"),
+        vscode.dir("packages/webview-ui/src/protocol"),
+        vscode.file("packages/webview-ui/esbuild.tikz.mjs"),
+        vscode.dir("packages/tikz-engine/src"),
+        vscode.dir("packages/tikz-engine/vendor"),
+        vscode.dir("packages/tikz-engine/notices"),
+        vscode.file("packages/tikz-engine/esbuild.mjs"),
+    )
+    // A build that left the page out tries again, and a copied page is read again.
+    outputs.upToDateWhen { mode.get() != "prebuilt" && layout.buildDirectory.file("tikz-page/tikz-page/editor.js").get().asFile.isFile }
+}
+
+val tikzPageJar = tasks.register<Jar>("tikzPageJar") {
+    group = "build"
+    description = "The diagram editor page as a jar of resources."
+    archiveFileName.set("acadus-tikz-page.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("tikz-page-jar"))
+    from(tikzPage)
+}
+
+tasks.named<PrepareSandboxTask>("prepareSandbox") {
+    from(tikzPageJar) { into(pluginName.map { "$it/lib" }) }
+}
+
+// The plugin zip stays small enough to download quickly, and carries the engine's licence notices.
+val checkPluginSize = tasks.register("checkPluginSize") {
+    val zip = tasks.named<Zip>("buildPlugin").flatMap { it.archiveFile }
+    inputs.file(zip)
+    doLast {
+        val file = zip.get().asFile
+        val bytes = file.length()
+        logger.lifecycle("Plugin zip: $bytes bytes")
+        if (bytes > PLUGIN_ZIP_BUDGET) throw GradleException("${file.name} is $bytes bytes, over the budget of $PLUGIN_ZIP_BUDGET.")
+        ZipFile(file).use { archive ->
+            if (archive.entries().asSequence().none { it.name.endsWith("lib/acadus-tikz-page.jar") }) {
+                logger.warn("${file.name} has no diagram editor page.")
+            }
+        }
+    }
+}
+
+tasks.named("buildPlugin") { finalizedBy(checkPluginSize) }

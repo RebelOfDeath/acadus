@@ -29,6 +29,7 @@ import {
   registerScaffoldServices,
   registerSkillServices,
   registerStalenessServices,
+  registerTikzServices,
   registerTrajectoryServices,
   ManifestReaderKey,
   type AcadusWorkspace,
@@ -130,6 +131,7 @@ export const REGISTRATIONS: readonly (readonly [string, ServiceRegistration])[] 
   ['registerExecServices', registerExecServices],
   ['registerExpServices', registerExpServices],
   ['registerOpsServices', registerOpsServices],
+  ['registerTikzServices', registerTikzServices],
 ];
 
 function withoutKeys(

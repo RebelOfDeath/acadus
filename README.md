@@ -78,6 +78,16 @@ In Claude Code, `/plugin marketplace add ./` adds the clone as the marketplace. 
 
 The [install guide](https://acadus.io/docs/install.html) covers requirements, and the [quickstart](https://acadus.io/docs/quickstart.html) walks through a first project. The [iris example](examples/iris-classification) is a small Python project to try things on. [`r-regression`](examples/r-regression) has an R producer and [`rust-simulation`](examples/rust-simulation) a Rust one that is built before it runs.
 
+## Draw TikZ figures
+
+The VS Code extension and the JetBrains plugin have a diagram editor. It shows a `tikzpicture` on a canvas and writes every change back into the TikZ source. The canvas approximates TeX, and a preview compiled with your TeX installation shows the exact result. See [Diagrams](https://acadus.io/docs/diagrams.html).
+
+<p align="center">
+  <img alt="The diagram editor with a node selected and its properties in the side panel" src="docs/images/vscode/diagrams/diagram-editor.png" width="900">
+</p>
+
+The engine of the editor comes from [TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik Peters, used under the MIT license (see [NOTICE](NOTICE)).
+
 ## The research loop
 
 ```mermaid
@@ -99,7 +109,7 @@ Each piece works alone. They share one on-disk format, so a project can be opene
 |---|---|---|---|
 | Claude Code plugins | `claude/` | Skills, commands and MCP servers that let Claude Code work on the manuscript, the literature and the experiments | [AI agents](https://acadus.io/docs/ai-agents.html) |
 | Codex plugins | `codex/` | The same skills and servers for Codex, generated from `claude/` | [Codex plugin](docs/agents/integrations/codex-plugin.md) |
-| VS Code extension | `vscode/` | Manuscript provenance, staleness, regeneration, rewrites, experiments, the PDF viewer | [Manuscript](https://acadus.io/docs/manuscript.html) |
+| VS Code extension | `vscode/` | Manuscript provenance, staleness, regeneration, rewrites, experiments, the PDF viewer, the diagram editor | [Manuscript](https://acadus.io/docs/manuscript.html) |
 | JetBrains plugin | `jetbrains/` | The same features inside PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs | [Manuscript](https://acadus.io/docs/manuscript.html) |
 | acadus-kb | `kb/` | A knowledge base of the papers you have read: concepts, claims and open challenges with quotes, ideation, a citation check | [Literature](https://acadus.io/docs/literature.html) |
 | acadus-exp | `exp/` | Runs and sweeps on a laptop, over SSH or on Slurm, with a record of every run. Runs Python, R, Julia, MATLAB, Octave and Stata scripts and compiled programs | [Languages](https://acadus.io/docs/languages.html) |

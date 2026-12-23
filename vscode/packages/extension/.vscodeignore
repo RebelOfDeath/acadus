@@ -7,5 +7,7 @@
 !LICENSE
 !CHANGELOG.md
 !dist/extension.js
-!media/**/*.{js,css,html,svg,png,jpg,gif,woff,woff2,ttf,wasm,json,md}
+!media/**/*.{js,mjs,css,html,svg,png,jpg,gif,woff,woff2,ttf,wasm,json,md}
+# The license notices of the diagram engine are partly plain text.
+!media/webview/tikz/engine/notices/**
 !dist/resources/**

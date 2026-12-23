@@ -4,7 +4,15 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": [],
     "jsx": "react-jsx",
-    "jsxImportSource": "preact"
+    "jsxImportSource": "preact",
+    "paths": {
+      "@tikz-editor/core": ["../tikz-engine/types/vendor/core/src/index"],
+      "@tikz-editor/core/*": ["../tikz-engine/types/vendor/core/src/*"],
+      "@tikz-editor/lezer-tex": ["../tikz-engine/types/vendor/lezer-tex/src/index"],
+      "@tikz-editor/lezer-tex/*": ["../tikz-engine/types/vendor/lezer-tex/src/*"],
+      "@tikz-editor/lezer-tikz": ["../tikz-engine/types/vendor/lezer-tikz/src/index"],
+      "@tikz-editor/lezer-tikz/*": ["../tikz-engine/types/vendor/lezer-tikz/src/*"]
+    }
   },
   "include": ["src", "test"]
 }

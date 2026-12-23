@@ -6,6 +6,7 @@
 #   scenario.sh iris     the iris example: wizard, tool window tabs, missing acadus-exp, regeneration,
 #                        the .tex editor, a stale state, the rewrite review, the PDF, Settings
 #   scenario.sh empty    an empty folder: the tool window before setup, Initialize Research Project
+#   scenario.sh tikz     the TikZ diagram editor beside its source
 #   scenario.sh docs     the documentation screenshots in docs/images/jetbrains, on a 2160x1302 screen
 #                        with the IDE at scale 2 (ui-screenshots.sh sets both): writes /shots/<name>.png
 set -u
@@ -202,6 +203,24 @@ XML
   [ -n "$w" ] && shot initialize "$w"
   key Escape; sleep 2
 }
+# The diagram editor: a paper with one picture, the editor opened beside the source with "Edit TikZ Diagram".
+tikz() {
+  project tikz >/dev/null
+  cat > /ide/config/options/acadus.xml <<'XML'
+<application>
+  <component name="AcadusSettings">
+    <option name="setupWizardShown" value="true" />
+  </component>
+</application>
+XML
+  ide /work/tikz
+  wait_for_window "^tikz"; sleep 40
+  key Escape; sleep 1
+  for _ in 1 2 3; do maximize tikz; sleep 2; done
+  goto_file main.tex; goto_line 7; sleep 3; s tikz-source
+  find_action "Edit TikZ Diagram"; sleep 15; s tikz-editor
+}
+
 # docs_tab NAME: selects the Acadus tab NAME through the header's list of hidden tabs.
 docs_tab() { xdotool mousemove 1600 600 sleep 0.5 mousemove 1828 127 sleep 0.7 click 1 sleep 1.5; xdotool type --delay 120 "$1"; key Return; sleep 3; }
 # docs_kb_paper: opens the Adam paper in the knowledge base view.

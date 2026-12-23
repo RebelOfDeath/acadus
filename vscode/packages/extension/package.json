@@ -3,7 +3,7 @@
   "displayName": "Acadus",
   "icon": "media/icon.png",
   "description": "Keeps a LaTeX research manuscript in step with the code that produced its results.",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "publisher": "acadus",
   "author": {
     "name": "Roham Koohestani",
@@ -545,6 +545,33 @@
             "type": "boolean",
             "default": false,
             "markdownDescription": "Open the PDF preview beside the first `.tex` editor of a session."
+          }
+        }
+      },
+      {
+        "title": "Diagram Editor",
+        "order": 15,
+        "properties": {
+          "acadus.tikz.codeLens": {
+            "type": "boolean",
+            "default": true,
+            "scope": "resource",
+            "markdownDescription": "Show `Edit diagram` above each `tikzpicture` in `.tex` and `.tikz` files."
+          },
+          "acadus.tikz.snap": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Snap to the grid and to other elements in the diagram editor."
+          },
+          "acadus.tikz.grid": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Show the grid in the diagram editor."
+          },
+          "acadus.tikz.autoPreview": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Compile the picture with TeX shortly after each change while the preview of the diagram editor is shown."
           }
         }
       }
@@ -1173,6 +1200,22 @@
         "title": "Toggle Side by Side and Inline",
         "category": "Acadus",
         "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "acadus.tikz.edit",
+        "title": "Edit TikZ Diagram",
+        "category": "Acadus",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "acadus.tikz.new",
+        "title": "New TikZ Diagram",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "title": "Diagram Editor Key",
+        "category": "Acadus"
       }
     ],
     "submenus": [
@@ -1594,6 +1637,18 @@
         {
           "command": "acadus.review.toggleLayout",
           "when": "activeWebviewPanelId == 'acadus.review'"
+        },
+        {
+          "command": "acadus.tikz.edit",
+          "when": "resourceExtname == .tikz || editorLangId == latex"
+        },
+        {
+          "command": "acadus.tikz.new",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "acadus.tikz.keyHandled",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -1730,6 +1785,16 @@
           "command": "acadus.registerProducer",
           "when": "resourceExtname == .py && acadus.hasAcadusDir",
           "group": "acadus@6"
+        },
+        {
+          "command": "acadus.tikz.edit",
+          "when": "resourceExtname == .tikz || editorLangId == latex",
+          "group": "1_acadus_tikz@1"
+        },
+        {
+          "command": "acadus.tikz.new",
+          "when": "editorLangId == latex",
+          "group": "1_acadus_tikz@2"
         }
       ],
       "editor/title": [
@@ -1777,6 +1842,11 @@
           "command": "acadus.review.apply",
           "when": "activeWebviewPanelId == 'acadus.review'",
           "group": "navigation@5"
+        },
+        {
+          "command": "acadus.tikz.edit",
+          "when": "resourceExtname == .tikz || editorLangId == latex",
+          "group": "navigation@6"
         }
       ],
       "editor/title/context": [
@@ -1821,6 +1891,11 @@
           "command": "acadus.pdf.open",
           "when": "resourceExtname == .pdf",
           "group": "navigation@5"
+        },
+        {
+          "command": "acadus.tikz.edit",
+          "when": "resourceExtname == .tikz",
+          "group": "navigation@6"
         }
       ],
       "acadus.menu": [
@@ -2164,6 +2239,96 @@
         "command": "acadus.review.previousHunk",
         "key": "shift+alt+f5",
         "when": "activeWebviewPanelId == 'acadus.review'"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+z",
+        "mac": "cmd+z",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+shift+z",
+        "mac": "cmd+shift+z",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+y",
+        "mac": "cmd+y",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+a",
+        "mac": "cmd+a",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+d",
+        "mac": "cmd+d",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+g",
+        "mac": "cmd+g",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+shift+g",
+        "mac": "cmd+shift+g",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+0",
+        "mac": "cmd+0",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+1",
+        "mac": "cmd+1",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+=",
+        "mac": "cmd+=",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+-",
+        "mac": "cmd+-",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+[",
+        "mac": "cmd+[",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+]",
+        "mac": "cmd+]",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+shift+[",
+        "mac": "cmd+shift+[",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.tikz.keyHandled",
+        "key": "ctrl+shift+]",
+        "mac": "cmd+shift+]",
+        "when": "(activeCustomEditorId == 'acadus.tikzEditor' || activeWebviewPanelId == 'acadus.tikzEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
       }
     ],
     "viewsContainers": {
@@ -2387,6 +2552,16 @@
         "selector": [
           {
             "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "acadus.tikzEditor",
+        "displayName": "Acadus Diagram Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.tikz"
           }
         ],
         "priority": "option"

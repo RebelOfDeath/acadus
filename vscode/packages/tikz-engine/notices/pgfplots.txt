@@ -1,0 +1,7 @@
+Charts of pgfplots in the vendored engine
+=========================================
+
+The engine draws `axis` environments with code of its own, under TikZ Editor's MIT License. The pgfplots package is
+under the GNU General Public License 3 or later, and none of its code is meant to be here. This rests on the statement of
+TikZ Editor's author in design/pgfplots.md of https://github.com/DominikPeters/tikz-editor, that the code was written
+from the pgfplots manual and the output of TeX, without the package's sources.

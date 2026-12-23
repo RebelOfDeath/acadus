@@ -73,8 +73,8 @@ PLUGINS: dict[str, dict] = {
         "short": "Keep a LaTeX paper in step with the code behind its numbers",
         "description": (
             "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a "
-            "skill for the regenerate and review loop, and the skills acadus:init, acadus:status and "
-            "acadus:regenerate. Needs Node 20 or newer and the acadus command (npm install -g @acadus-io/cli)."
+            "skill for the regenerate and review loop, a skill for TikZ figures, and the skills acadus:init, "
+            "acadus:status and acadus:regenerate. Needs Node 20 or newer and the acadus command (npm install -g @acadus-io/cli)."
         ),
         "mcp": {
             "acadus": {
@@ -85,7 +85,7 @@ PLUGINS: dict[str, dict] = {
             }
         },
         "bin": ["acadus-mcp.mjs"],
-        "skills": ["acadus", "citations"],
+        "skills": ["acadus", "citations", "tikz-diagrams"],
         "commands": {
             "init": (
                 "Set up Acadus in the current folder with a manifest, a manuscript from a venue template and the "
@@ -153,6 +153,12 @@ SUBSTITUTIONS: list[tuple[str, str, str, str]] = [
         "   another venue from `acadus_list_templates`) sets up a venue template.",
         "Use the template the person named. Without one, use `plain` and say that asking for a venue template\n"
         "   (`neurips`, or another venue from `acadus_list_templates`) sets one up.",
+    ),
+    (
+        "acadus",
+        "skills/tikz-diagrams/SKILL.md",
+        "Pass `projectPath` only when the session works with several Acadus projects.",
+        PROJECT_PATH,
     ),
     ("acadus", "skills/init/SKILL.md", "`/acadus:regenerate`", "`$acadus:regenerate`"),
     ("acadus", "skills/status/SKILL.md", "`/acadus:regenerate`", "`$acadus:regenerate`"),

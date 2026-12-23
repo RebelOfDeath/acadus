@@ -8,6 +8,8 @@
         It tracks which scripts produce which figures and numbers, marks them stale when the code or data
         changes, regenerates them, writes them into the LaTeX source, and proposes prose rewrites for you
         to review.</p>
+        <p>TikZ figures can also be edited on a canvas that writes back into the LaTeX source. Its engine comes from
+        <a href="https://github.com/DominikPeters/tikz-editor">TikZ Editor</a> by Dominik Peters.</p>
         <p>Works in IntelliJ-based IDEs (IntelliJ IDEA, PyCharm, CLion, RustRover and others). The Python plugin is
         optional. Scripts in Python, R, Julia, MATLAB or Octave, and Stata can produce results; the built-in runner
         runs Python and acadus-exp runs the rest.</p>
@@ -25,8 +27,6 @@
     <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
     <!-- Acadus tools on the IDE's built-in MCP server, for AI agents connected to the IDE -->
     <depends optional="true" config-file="acadus-mcp.xml">com.intellij.mcpServer</depends>
-    <!-- ONB3: IDE Features Trainer course; EP registration is commented-out until training plugin dep is wired -->
-    <depends optional="true" config-file="acadus-ift.xml">training</depends>
 
     <resource-bundle>messages.AcadusBundle</resource-bundle>
 
@@ -83,6 +83,10 @@
         <projectService serviceImplementation="io.acadus.settings.AcadusConfig"/>
         <projectService serviceImplementation="io.acadus.settings.AcadusProjectSettings"/>
         <projectService serviceImplementation="io.acadus.engine.ManifestWriteService"/>
+
+        <!-- The visual TikZ editor: an editor tab beside the source, and a gutter icon at each picture -->
+        <fileEditorProvider implementation="io.acadus.ui.tikz.TikzDiagramEditorProvider"/>
+        <codeInsight.lineMarkerProvider language="" implementationClass="io.acadus.ui.tikz.TikzLineMarkerProvider"/>
 
         <!-- DOC3: in-IDE help mapped to docs/ vault pages, rendered on GitHub -->
         <webHelpProvider implementation="io.acadus.settings.AcadusWebHelpProvider"/>
@@ -161,6 +165,14 @@
             <action id="Acadus.BindFigure"
                     class="io.acadus.actions.BindFigureAction"
                     text="Acadus: Bind as Figure"/>
+            <action id="Acadus.Tikz.Edit"
+                    class="io.acadus.actions.tikz.EditTikzDiagramAction"
+                    text="Edit TikZ Diagram"
+                    description="Edit the TikZ picture at the caret on a canvas beside the source"/>
+            <action id="Acadus.Tikz.New"
+                    class="io.acadus.actions.tikz.NewTikzDiagramAction"
+                    text="New TikZ Diagram…"
+                    description="Create a .tikz file, input it at the caret, and open it on a canvas"/>
             <separator text="Literature"/>
             <action id="Acadus.CheckCitations"
                     class="io.acadus.actions.CheckCitationsAction"
@@ -278,6 +290,7 @@
         </action>
         <group id="Acadus.EditorPopupGroup" popup="false">
             <reference ref="Acadus.BindFigure"/>
+            <reference ref="Acadus.Tikz.Edit"/>
             <separator/>
             <reference ref="Acadus.ToggleBold"/>
             <reference ref="Acadus.ToggleItalic"/>
@@ -290,6 +303,7 @@
         <group id="Acadus.ProjectViewGroup" popup="false">
             <reference ref="Acadus.RegisterProducer"/>
             <reference ref="Acadus.KnowledgeBase.Add"/>
+            <reference ref="Acadus.Tikz.Edit"/>
             <action id="Acadus.Trajectory.ShowForFile" text="Idea Trajectory"
                     description="Show the trajectory of the idea this plan, implementation record, or experiment is about"
                     class="io.acadus.actions.trajectory.ShowFileIdeaTrajectoryAction"/>

@@ -5,9 +5,9 @@ description: The acadus_* MCP tools that the JetBrains plugin and the VS Code ex
 section: IDE plugins
 ---
 
-The JetBrains plugin and the VS Code extension each expose the same 76 `acadus_*` tools to AI agents. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 76 in both, and 5 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 65 of these tools without an IDE. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 65 of these tools without an IDE, and 70 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-All 76 tools exist in both IDEs with the same names, arguments and result fields. The argument schemas of the two servers come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. `acadus mcp` serves 65 of the 76 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+76 tools exist in both IDEs with the same names, arguments and result fields. The 5 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 70 of the 81 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -432,6 +432,109 @@ Errors:
 - Line <n> of '<file>' is already bound: <comment>
 - Unknown artifact '<id>'. acadus_list_artifacts lists the declared artifacts.
 - '<id>' is a value artifact; bind it by writing \acadusvalue{<id>} in the text.
+
+### Diagrams
+
+These tools measure and edit TikZ pictures. They are in VS Code and, with the package `@acadus-io/tikz`, in `acadus mcp`. The JetBrains plugin does not have them. Lengths are in cm with y pointing up, and positions are the centres of elements. Measurements come from a TikZ engine that approximates TeX, so `acadus_tikz_render` is the reference for how a picture prints. The `tikz-diagrams` skill of the `acadus` plugin teaches the loop of inspecting, editing, rendering and looking.
+
+An element is named by its node name or by the id `acadus_tikz_inspect` gave it. Ids belong to one state of the file. Node names stay.
+
+Macros, `\foreach` loops, plots, grids and styles that would expand without end are cut off, with a diagnostic that names the cause. A picture that still takes more than 20 s to draw ends in an error, and the server goes on.
+
+The engine reads the definitions of the paper's preamble, without redefinitions of the font size commands such as `\small`, which some venue styles define in terms of themselves.
+
+#### `acadus_tikz_list`
+
+Lists the pictures of the `.tex` and `.tikz` files of the project, or of one file.
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | no |  | Only this file, relative to the project. |
+
+Result: `pictures`, each with `file`, `picture` (from 0), `lines`, `caption` and `label` of the surrounding figure when there are any, `widthCm` and `heightCm`. Sizes are measured for the first 40 pictures.
+
+#### `acadus_tikz_inspect`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The `.tex` or `.tikz` file. |
+| `picture` | integer | no |  | Which picture, from 0. Needed when the file has several. |
+| `columnWidthCm` | number | no |  | The printed width, when the preamble does not tell. |
+
+Result: `hash` of the file, `widthCm`, `heightCm`, `columnWidthCm`, `printScale` (of a `\resizebox` or `\scalebox` around the picture), `elements` (id, kind, `name`, `text`, `x`, `y`, `width`, `height`, `style`, `from`, `to`, `via`, `line`, `group`, `members` of a loop), `findings` and `engineProblems`.
+
+A finding has `check`, `severity` (`problem`, `warning` or `note`), `message`, `elements`, `amount` and, when one operation removes it, `fix`.
+
+| Check | What it reports |
+|---|---|
+| `too-wide` | The picture is wider than the column. |
+| `overlap` | Two nodes overlap and neither contains the other. |
+| `text-overflow` | A word wider than the node's text width, or text wider than the rectangle around it. |
+| `line-through-node` | An arrow passes through a node it does not connect. |
+| `small-text` | Text prints below 7 pt. It is a problem below 6 pt. |
+| `nearly-aligned` | Two nodes are less than 1.5 mm off one row or column. |
+| `uneven-gaps` | The gaps of a row or column differ without separating groups. |
+| `greyscale` | Neighbouring fills of different hue look alike in greyscale. |
+| `tight-padding` | The text of a bordered box is less than 2 pt from its sides or 1.5 pt from its top or bottom, as printed. |
+| `crowded` | Two bordered boxes of different size or fill are less than 5 pt apart. |
+| `small-arrowhead` | An arrowhead such as `Latex` or `Stealth` prints shorter than 3 pt. TikZ's `->` is not judged. |
+| `thin-line` | A connector prints below 0.4 pt. Borders, grids and light guide lines are not judged. |
+
+#### `acadus_tikz_edit`
+
+Applies operations in order as one change, which is one undo step in an open editor. When an operation is refused, nothing is written and the error names the operation and the reason. Only the parts of the source an operation needs are changed.
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The `.tex` or `.tikz` file. |
+| `operations` | array | yes |  | Objects with `op` and its arguments, at most 100. |
+| `picture` | integer | no |  | Which picture, from 0. |
+| `dryRun` | boolean | no | false | Report the changes and write nothing. |
+| `expectedHash` | string | no |  | Refuse when the file no longer has this hash. |
+| `columnWidthCm` | number | no |  | The printed width, when the preamble does not tell. |
+
+| `op` | Arguments | Effect |
+|---|---|---|
+| `move` | `element`, `by` or `position` | Moves by an offset or to a centre. An arrow between nodes moves with its nodes only. |
+| `place` | `element`, `relativeTo`, `side`, `gap` (default 1) | Puts it next to another element. With the `positioning` library this writes `right=1cm of name`. |
+| `align` | `elements`, `how`, `relativeTo` | `left`, `center`, `right`, `top`, `middle` or `bottom`, to the first element or `relativeTo`. |
+| `distribute` | `elements`, `axis`, `gap` | Equal gaps between the outer two, or the given gap. |
+| `resize` | `element`, `width`, `height` | Minimum size of a node, size of an image or of a rectangle. |
+| `setText` | `element`, `text` | The text of a node. |
+| `setStyle` | `element` (or `picture`), `set`, `remove` | Option keys and values. |
+| `connect` | `from`, `to`, `arrow`, `route`, `bend`, `label`, `labelSide`, `options` | An arrow between nodes. |
+| `addNode` | `text`, `name`, `options`, `position` or `relativeTo` with `side` and `gap`, `width`, `height` | A new node. |
+| `addImage` | `image`, `width`, `height` and the arguments of `addNode` | A node with `\includegraphics`. |
+| `addRaw` | `tikz`, `before` | Statements as written. Statements that read or write files are refused. |
+| `delete` | `element` or `elements`, `withConnections` | Refused while other statements refer to a deleted node, unless `withConnections`. |
+| `duplicate` | `element`, `by`, `name` | A copy, moved down 1 cm by default. |
+| `reorder` | `element` or `elements`, `direction` | `front`, `back`, `forward` or `backward`. |
+| `group`, `ungroup` | `elements`, `element` | A `scope` around elements, and its removal. |
+
+Result: `changed`, `hash`, `widthCm`, `heightCm`, `changes` (line, removed and added), `elements` that changed, `newFindings`, `fixedFindings`, `remainingFindings` and `notes` (for example a library the preamble needs).
+
+Behavior: no confirmation; changes the project.
+
+#### `acadus_tikz_render`
+
+Compiles one picture with the paper's preamble and returns a PNG.
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The `.tex` or `.tikz` file. |
+| `picture` | integer | no |  | Which picture, from 0. |
+
+Result: `ok`, `compiledWith` (`TeX` or `engine`), `png`, and the image as MCP image content when it is at most 2 MB. A TeX error gives `ok: false` with `errors` (message and line) and `logTail`. Without TeX, or without `pdftocairo`, the answer is the engine's approximation, says so in `approximate`, and has a PNG only when `rsvg-convert` is installed. TeX runs without shell escape.
+
+#### `acadus_tikz_import_image`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `image` | string | yes |  | A PNG, JPG, PDF or SVG file, absolute or relative to the project. |
+| `file` | string | yes |  | The file that will show it. |
+| `name` | string | no |  | File name to store it under. |
+
+Copies the image into the figures folder of the project and returns `includePath`, `file`, `naturalWidthCm` and `naturalHeightCm`. An SVG becomes a PDF, which needs `rsvg-convert` or `inkscape`. A file from outside the project needs a confirmation, unless brave mode is on.
 
 ### Settings and environment
 

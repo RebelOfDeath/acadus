@@ -30,13 +30,17 @@ Install only the plugins you need. Run `/reload-plugins` or restart Claude Code 
 
 ## The acadus plugin
 
-The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves 65 IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus the 11 that need an editor ([the list](headless-cli.md#mcp-defaults)). The server needs no API key.
+The `acadus` MCP server is the headless CLI in MCP mode (see [Headless CLI](headless-cli.md)). It serves 65 IDE-independent `acadus_*` tools, the same tools and arguments as the IDE servers ([IDE MCP tools](../ide/mcp-tools.md)) minus the 11 that need an editor ([the list](headless-cli.md#mcp-defaults)) and the 5 diagram tools. The server needs no API key.
+
+The diagram tools make it 70. To get them, install both packages globally with `npm install -g @acadus-io/cli @acadus-io/tikz` and restart Claude Code, so that the launcher finds that `acadus` on `PATH`. The `npx` fallback fetches the CLI alone. A CLI named in the plugin option needs `@acadus-io/tikz` installed where Node finds it from that CLI, and a built checkout already has the engine.
 
 The plugin starts the server with `bin/acadus-mcp.mjs`, which tries in order: the plugin option "Acadus command" (`ACADUS_CLI`, a command split on spaces, or a path to `acadus.cjs`), an `acadus` command on `PATH`, then `npx -y @acadus-io/cli`. Set the option with `/plugin configure acadus@acadus`. When none of them starts, the launcher serves one tool, `acadus_status`, and MCP `instructions`. Both say what it tried and how to install the CLI, so Claude can tell the person. `ACADUS_MCP_NO_NPX=1` skips the `npx` step.
 
 Skill `acadus` teaches the loop for a project with a `.acadus/` folder: look (`acadus_status`), explain (`acadus_explain_freshness`), tell the person what will run, regenerate (`acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs`), check each sentence listed in the result's `valueChanges` and rewrite the ones the new value contradicts, settle any proposed rewrites (`acadus_apply_rewrite`, `acadus_discard_rewrite`), verify (`acadus_verify_values`, `acadus_compile_manuscript`), and report. It also covers binding a new value or figure, when to ask first (slow, costly or remote runs; rewrites that change what a sentence claims; settings that choose a program; pushing to Overleaf), and what to do when a tool fails, including a missing CLI.
 
 Skill `citations` checks a `.bib` file and explains the result ([Citation check](../kb/citation-check.md)). It can use the tool `acadus_check_citations` of the `acadus` server, which checks the manuscript's bibliography (or `bibPath`) and returns the acadus-kb report, the tool `cite_check` of the `acadus-kb` plugin, or the command `acadus-kb cite-check`. All three run `acadus-kb`, so it must be installed (version 3.0.0 or later for the `acadus` tool).
+
+Skill `tikz-diagrams` makes and fixes TikZ figures with the [diagram tools](../ide/mcp-tools.md#diagrams): inspect the picture, edit it, compile it, look at the PNG and fix what is off. It also gives default sizes, spacing and colours for paper figures.
 
 Commands:
 

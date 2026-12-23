@@ -40,8 +40,3 @@ State at the 0.1.0 release (2026-11-27). The audits of the port and the cross-ID
 - The IDX-31 reveal test of the kb suite failed in the v0.1.0 release run on Linux because it needed an acadus-exp installed on the machine. The suite now installs the scripted acadus-exp of the fixtures, so it no longer depends on the runner's tools. The v0.1.0 GitHub release was never created; the first release from the monorepo is cut with a `vscode-v<version>` tag.
 - A few process and git tests can still fail under very heavy machine load (some ClaudeCliEngine cases, LaTeXCompilationProcessTree, one KnowledgeBaseService case); they pass on CI and alone. The editor suite's Bind as Figure undo test failed once in a combined run after a rebuild.
 - Not run anywhere yet: Windows and Linux (run `npm run test:integration` there), a remote SSH or dev container window, Copilot agent mode with a signed-in model, the Claude Code VS Code extension, a real Overleaf or Zotero account, state that must survive a VS Code restart (OVL-02, OVL-12, RWR-15, MAN-61).
-
-## Process notes
-
-- During the audits, probes made real `claude` calls five times (about 0.99 USD in total) before the guard existed, and two probes read the machine's local Zotero API (read only). `ACADUS_FORBID_REAL_ENGINES` now makes real engine calls impossible in every test and launcher, and a guard test fails if a new launcher omits it.
-- The current screenshot set (240 images) is kept outside git, in the U1 review worktree; regenerate with scripts/capture-current/run.mjs.

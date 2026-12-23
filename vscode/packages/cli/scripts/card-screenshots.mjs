@@ -3,7 +3,7 @@
 // Screenshots of the MCP Apps cards of `acadus mcp`, in light and dark, in headless Chromium.
 //
 //   npm run build -w packages/cli
-//   node packages/cli/scripts/card-screenshots.mjs [--out ../notes/mcp-apps]
+//   node packages/cli/scripts/card-screenshots.mjs [--out artifacts/cards]
 //
 // Reads each card from the built server (dist/acadus.cjs mcp, over stdio) and loads it in a fake host
 // (test/cards/host.ts) that speaks the MCP Apps bridge through the SDK's AppBridge, sends the tool input and
@@ -23,7 +23,7 @@ const argv = process.argv.slice(2);
 const outIndex = argv.indexOf('--out');
 const outDir = path.resolve(
   packageDir,
-  outIndex >= 0 ? argv[outIndex + 1] : '../../../notes/mcp-apps',
+  outIndex >= 0 ? argv[outIndex + 1] : '../../artifacts/cards',
 );
 mkdirSync(outDir, { recursive: true });
 

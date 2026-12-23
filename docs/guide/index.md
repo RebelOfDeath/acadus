@@ -25,7 +25,7 @@ Each extra is optional. You can start with the first two and add the rest later.
 
 | Piece | What it is |
 |---|---|
-| Acadus for VS Code and JetBrains IDEs | The editor plugins. They show what is stale and update the paper. The JetBrains plugin installs in PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs. |
+| Acadus for VS Code and JetBrains IDEs | The editor plugins. They show what is stale, update the paper and [draw TikZ figures](diagrams.md) on a canvas. The JetBrains plugin installs in PyCharm, IntelliJ IDEA, CLion, RustRover and other IntelliJ-based IDEs. |
 | `acadus` command line | The same checks from a terminal or a script. |
 | Claude Code plugins | Let Claude Code check, regenerate and explain results. |
 | `acadus-kb` | A searchable knowledge base built from your papers. |

@@ -16,3 +16,6 @@ packages/core/resources
 site
 tools/parity/*.md
 tools/parity/mcp-tools.json
+packages/tikz-engine/vendor
+packages/tikz-engine/types
+packages/tikz-engine/notices

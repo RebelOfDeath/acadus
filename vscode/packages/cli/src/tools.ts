@@ -6,7 +6,8 @@ import {
   type ToolHandler,
   type ToolHandlers,
 } from '@acadus/core';
-import { type CliHost, prepareWorkspace } from './host';
+import { type CliHost, prepareWorkspace, tikzEngine } from './host';
+import { isTikzTool, type TikzEngineState, withTikzState } from './tikzEngine';
 
 /** Raised when a tool reports a failure. The message is the one an agent would read. */
 export class ToolFailure extends ToolError {
@@ -25,6 +26,8 @@ export class ToolFailure extends ToolError {
  */
 export class LocalTools {
   private readonly toolbox: Toolbox;
+  /** Whether the diagram tools have their engine. */
+  readonly tikz: TikzEngineState = tikzEngine();
 
   constructor(
     host: CliHost,
@@ -32,7 +35,7 @@ export class LocalTools {
   ) {
     this.toolbox = new Toolbox({
       specs: TOOL_SPECS,
-      handlers: preparingHandlers(TOOL_HANDLERS),
+      handlers: preparingHandlers(withTikzState(TOOL_HANDLERS, this.tikz)),
       resolver: host.resolver,
       braveMode: () => true,
       log: host.log,
@@ -46,6 +49,7 @@ export class LocalTools {
 
   /** Call a tool and return its result as the agent reads it: JSON for most tools, plain text for a few (run logs). */
   async callText(name: string, args: Record<string, unknown> = {}): Promise<string> {
+    if (!this.tikz.available && isTikzTool(name)) throw new ToolFailure(name, this.tikz.reason);
     const outcome = await this.toolbox.call(name, args, this.signal ? { signal: this.signal } : {});
     if (outcome.isError) throw new ToolFailure(name, outcome.text);
     return outcome.text;

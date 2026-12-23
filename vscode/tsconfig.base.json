@@ -14,6 +14,15 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "noEmit": true
+    "noEmit": true,
+    // The declarations of the diagram engine name its vendored sources by these.
+    "paths": {
+      "@tikz-editor/core": ["./packages/tikz-engine/types/vendor/core/src/index"],
+      "@tikz-editor/core/*": ["./packages/tikz-engine/types/vendor/core/src/*"],
+      "@tikz-editor/lezer-tex": ["./packages/tikz-engine/types/vendor/lezer-tex/src/index"],
+      "@tikz-editor/lezer-tex/*": ["./packages/tikz-engine/types/vendor/lezer-tex/src/*"],
+      "@tikz-editor/lezer-tikz": ["./packages/tikz-engine/types/vendor/lezer-tikz/src/index"],
+      "@tikz-editor/lezer-tikz/*": ["./packages/tikz-engine/types/vendor/lezer-tikz/src/*"]
+    }
   }
 }

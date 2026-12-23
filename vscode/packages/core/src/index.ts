@@ -7,6 +7,8 @@ export * from './contracts';
 export * from './runtime';
 export * from './node';
 export * from './latex';
+export * from './tikz';
+export * from './tikz/tools';
 export * from './propagation';
 export * from './grounding';
 export * from './references';

@@ -32,10 +32,14 @@ name: release
 #                             to `true`. The first version is uploaded by hand on plugins.jetbrains.com.
 #                             Give both environments a deployment rule for tags `v*` and a required
 #                             reviewer, so only an approved release run can read the token.
-#   npm                       trusted publishing, no token. Publish the first version of `@acadus-io/cli` by hand
-#                             (`node vscode/packages/cli/scripts/pack-npm.mjs dist && npm publish dist/acadus-io-cli-*.tgz`),
-#                             then add this repository and `release.yml` as its trusted publisher on npmjs.com.
-#                             Until the package exists the job skips npm; a version already there is skipped too.
+#   npm                       trusted publishing, no token. Two packages: `@acadus-io/cli`, and `@acadus-io/tikz`,
+#                             the diagram engine people add to it. The owner publishes the first version of each
+#                             by hand
+#                             (`node vscode/packages/cli/scripts/pack-npm.mjs dist`, then
+#                             `npm publish dist/acadus-io-tikz-*.tgz --access public` and the same for
+#                             `dist/acadus-io-cli-*.tgz`), and adds this repository and `release.yml` as the
+#                             trusted publisher of each on npmjs.com. Until a package exists the job skips it;
+#                             a version already there is skipped too.
 on:
   push:
     tags:
@@ -143,7 +147,7 @@ jobs:
           cache: npm
           cache-dependency-path: vscode/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - name: Pack the package
+      - name: Pack the packages
         run: |
           mkdir -p ../npm-dist
           node packages/cli/scripts/pack-npm.mjs ../npm-dist
@@ -168,6 +172,11 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo docker image prune --all --force >/dev/null || true
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
@@ -177,7 +186,7 @@ jobs:
           cache-provider: basic
           cache-read-only: true
       - name: Build the plugin
-        run: scripts/gradle-retry-resolution.sh buildPlugin
+        run: scripts/gradle-retry-resolution.sh buildPlugin -Pacadus.tikzPage=require
       - uses: actions/upload-artifact@v7
         with:
           name: jetbrains-plugin
@@ -268,7 +277,7 @@ jobs:
           npx --yes ovsx@1.5 publish "artifacts/acadus-$VERSION.vsix" --trusted-publishing --skip-duplicate "${extra[@]}"
 
   publish-npm:
-    name: Publish the CLI to npm as @acadus-io/cli
+    name: Publish @acadus-io/tikz and @acadus-io/cli to npm
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [versions, build-python, build-vscode, build-cli, build-jetbrains]
     runs-on: ubuntu-latest
@@ -286,19 +295,22 @@ jobs:
           registry-url: https://registry.npmjs.org
       # Trusted publishing (OIDC) needs npm 11.5.1 or later.
       - run: npm install --global npm@11
+      # The engine goes first, so that the CLI never names a version of it that is not there.
       - name: Publish
         env:
           VERSION: ${{ needs.versions.outputs.version }}
         run: |
-          if ! npm view @acadus-io/cli name >/dev/null 2>&1; then
-            echo "::notice::@acadus-io/cli is not on npm yet. Publish its first version by hand and add the trusted publisher (see the top of this file)."
-            exit 0
-          fi
-          if [ "$(npm view "@acadus-io/cli@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
-            echo "::notice::@acadus-io/cli $VERSION is already on npm."
-            exit 0
-          fi
-          npm publish ./npm-dist/*.tgz --access public
+          for package in tikz cli; do
+            if ! npm view "@acadus-io/$package" name >/dev/null 2>&1; then
+              echo "::notice::@acadus-io/$package is not on npm yet. Publish its first version by hand and add the trusted publisher (see the top of this file)."
+              continue
+            fi
+            if [ "$(npm view "@acadus-io/$package@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+              echo "::notice::@acadus-io/$package $VERSION is already on npm."
+              continue
+            fi
+            npm publish "./npm-dist/acadus-io-$package-$VERSION.tgz" --access public
+          done
 
   publish-jetbrains:
     name: Publish to JetBrains Marketplace
@@ -317,6 +329,11 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo docker image prune --all --force >/dev/null || true
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
@@ -328,7 +345,7 @@ jobs:
       - name: Publish the plugin
         env:
           PUBLISH_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
-        run: scripts/gradle-retry-resolution.sh publishPlugin
+        run: scripts/gradle-retry-resolution.sh publishPlugin -Pacadus.tikzPage=require
 
   release:
     name: GitHub release

@@ -121,7 +121,7 @@ stays in the background.
 - The extension's activation event is exactly `workspaceContains:.acadus/manifest.yaml`. No
   synchronous file system or process calls in `packages/extension/src`. `packages/extension/package.json`
   is partly generated (`npm run generate -w packages/extension`), and a test fails when it is stale.
-- `npm run package` fails when the VSIX has a file that is not on its allow list or grows past 6 MB.
+- `npm run package` fails when the VSIX has a file that is not on its allow list or grows past 9 MB, or lacks a license notice of the diagram engine.
 - Tests that need a project on disk use `useTempProjects()` from `@acadus/core/testing/vitest`. Fixtures
   in `packages/test-fixtures` that came from acadus-exp or acadus-kb are never edited by hand.
 - The Kotlin plugin is the reference for behavior. Record a deliberate difference in

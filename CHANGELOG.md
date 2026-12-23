@@ -15,6 +15,16 @@ to the repository as a whole.
 Releases before 3.0.0 were tagged per package (`kb-v*`, `exp-v*`, `vscode-v*`, `jetbrains-v*`). Those
 tags stay in the history.
 
+## 3.2.0 (2026-12-23)
+
+### Added
+
+- A TikZ diagram editor in the VS Code extension and the JetBrains plugin, and five `acadus_tikz_*` tools in the VS Code
+  extension and the CLI. See the package changelogs.
+- The npm package `@acadus-io/tikz`, the diagram engine, which the CLI loads when it is installed. The release publishes it
+  before `@acadus-io/cli`.
+- The skill `tikz-diagrams` in the `acadus` plugin for Claude Code and Codex.
+
 ## 3.1.0 (2026-12-22)
 
 ### Added

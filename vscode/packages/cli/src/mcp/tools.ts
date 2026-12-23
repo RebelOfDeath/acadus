@@ -38,6 +38,10 @@ const REWORDING: readonly (readonly [RegExp, string])[] = [
     '.',
   ],
   [/ ?The IDE asks the user first unless MCP brave mode is on\./g, ''],
+  [
+    / ?Copying a file from outside the project asks the user first unless MCP brave mode is on\./g,
+    '',
+  ],
   [/ unless MCP brave mode is on/g, ''],
   [/ of the Acadus research project open in the IDE:/g, ' of the Acadus research project:'],
   [/, as Register Producer does\./g, '.'],

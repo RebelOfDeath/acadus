@@ -1,4 +1,0 @@
-{"kind":"progress","payload":{"title":"Regenerating stale artifacts","cancellable":true,"location":"notification"}}
-{"kind":"message","payload":{"severity":"error","modal":false,"message":"acadus-exp is not installed. Nothing was run. Acadus looked on PATH, in ~/.local/bin and in the project's .venv/bin.","buttons":[{"title":"Install"},{"title":"Use built-in runner"},{"title":"Settings"}]}}
-{"kind":"progress","payload":{"title":"Compiling LaTeX manuscript","cancellable":true,"location":"notification"}}
-{"kind":"message","payload":{"severity":"info","modal":false,"message":"LaTeX compiled successfully","buttons":[{"title":"Open PDF"}]}}

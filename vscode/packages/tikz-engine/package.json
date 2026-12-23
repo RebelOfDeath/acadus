@@ -1,0 +1,27 @@
+{
+  "name": "@acadus/tikz-engine",
+  "version": "3.2.0",
+  "private": true,
+  "description": "The TikZ engine of the diagram editor: a session layer over the parser, evaluator and source editor vendored from TikZ Editor by Dominik Peters (MIT).",
+  "license": "SEE LICENSE IN notices/README.md",
+  "type": "module",
+  "scripts": {
+    "types": "tsc -p tsconfig.types.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "node esbuild.mjs",
+    "build:prod": "node esbuild.mjs --production"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/src/index.d.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@lezer/common": "^1.5.3",
+    "@lezer/lr": "^1.4.11",
+    "harfbuzzjs": "^1.6.4",
+    "xml-formatter": "^3.6.7"
+  },
+  "sideEffects": false
+}

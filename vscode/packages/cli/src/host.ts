@@ -37,6 +37,7 @@ import {
   registerScaffoldServices,
   registerSkillServices,
   registerStalenessServices,
+  registerTikzServices,
   registerTrajectoryServices,
   resolveWorkspace,
   type ServiceKey,
@@ -47,6 +48,10 @@ import {
   SystemClock,
   type SettingKey,
   type SettingValue,
+  TikzEngineKey,
+  tikzEngineAt,
+  type TikzEngineLoader,
+  ToolError,
   type WorkspaceResolver,
 } from '@acadus/core';
 import { CliPrompts, type CliPromptsOptions } from './platform/CliPrompts';
@@ -54,6 +59,7 @@ import { LayeredSettings, SETTINGS_FILE } from './platform/LayeredSettings';
 import { FileSecretStore, FileStateStore } from './platform/stores';
 import { parseLogLevel, StreamLogger } from './platform/StreamLogger';
 import { defaultRunner } from './runner';
+import { findTikzEngine, type TikzEngineState } from './tikzEngine';
 
 /** Where core finds the templates, prompts, LaTeX style files and the Python parser: next to the bundle, or in core when run from source. */
 export function resourcesDir(): string {
@@ -67,6 +73,18 @@ export function resourcesDir(): string {
   const found = candidates.find((dir) => existsSync(path.join(dir, 'reference.conf')));
   if (!found) throw new Error(`The Acadus resource folder was not found next to ${here}.`);
   return found;
+}
+
+/** The diagram engine, when this CLI has one (see `tikzEngine.ts`). */
+export function tikzEngine(): TikzEngineState {
+  return findTikzEngine(import.meta.dirname);
+}
+
+function tikzEngineLoader(): TikzEngineLoader {
+  const engine = tikzEngine();
+  return engine.available
+    ? tikzEngineAt(engine.file)
+    : { load: () => Promise.reject(new ToolError(engine.reason)) };
 }
 
 /** A registration without some of its keys (the implementation area has a stand-in manifest reader). */
@@ -101,6 +119,7 @@ export const CLI_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerLatexServices,
   registerPropagationServices,
   registerGroundingServices,
+  registerTikzServices,
   registerReferencesServices,
   registerOverleafServices,
   registerScaffoldServices,
@@ -113,6 +132,7 @@ export const CLI_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerExecServices,
   registerExpServices,
   registerOpsServices,
+  (registry) => registry.register(TikzEngineKey, tikzEngineLoader),
 ];
 
 export interface CliHostOptions {

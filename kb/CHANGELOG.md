@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.2.0 (2026-12-23)
+
+No changes. Released with the other Acadus packages, which share one version.
+
 ## 3.1.0 (2026-12-22)
 
 No changes. Released with the other Acadus packages, which share one version.
@@ -87,7 +91,7 @@ A knowledge base that enables no extension behaves, renders, and indexes as befo
 
 ### Ideation
 
-Ideation is the first extension (`acadus_kb.ideation`, enabled with `acadus-kb extensions enable ideation`). It registers fourteen tools (five readers, of which Ask may call four, and nine for contributors, three of them paid), five proposal kinds, five model stages, twenty `[ideation]` settings, and 35 web routes. See `docs/ideation.md` for all of it and `design/ideation.md` for the decisions and their reasons.
+Ideation is the first extension (`acadus_kb.ideation`, enabled with `acadus-kb extensions enable ideation`). It registers fourteen tools (five readers, of which Ask may call four, and nine for contributors, three of them paid), five proposal kinds, five model stages, twenty `[ideation]` settings, and 35 web routes. See `docs/ideation.md` for all of it.
 
 - **Ideas.** Questions, ideas, hypotheses, assumptions, and decisions are `ideas/<id>.md` records with stable ids, versions (a new statement or type makes one), statuses, typed links between ideas, and grounding on claims, papers, concepts, and challenges of the knowledge base or an upstream, each backed by a quote that is checked against the target. An idea with no accepted grounding says "No grounding yet."; grounding whose target has since changed is reported as stale and never fails validation. Ideas are index nodes (`search`, `neighbors`, and `path` reach them). Suggestions are `ideation-suggest` and `ideation-ground` proposals, and `acadus-kb ideation` has `new`, `list`, `show`, `edit`, `status`, `link`, `ground`, `unground`, `fork`, `contribute`, `suggestions`, `accept`, `drop`, `session`, `say`, `result`, `trajectory`, `check`, `authors`, and `transcript`. It works in a knowledge base with no papers.
 - **Conversations.** A session is `sessions/<id>.md` with append-only numbered turns and an edge `from-session` from each idea that came from it. A turn stores what you said, answers through the Ask engines from the knowledge base's tools over every layer, and then a separate structured call draws questions, ideas, hypotheses, assumptions, and decisions out of it as `ideation-suggest` proposals. Code drops grounding whose target the call was not given or whose quote the target does not hold, and items that cite turns that are not yours. The lock is not held during a model call, both calls stay inside `[ideation] turn_budget_usd`, and `say --plan` prices a turn. With `[ideation] recheck = true`, a sync that brings new papers also asks the light model how their claims bear on active and draft ideas and files `ideation-ground` proposals; without it the sync summary lists the lexical candidates for free.

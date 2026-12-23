@@ -55,7 +55,7 @@ These fail the build when broken.
 - Nothing outside `packages/extension/src/import/` mentions `.idea`, and nothing writes the runner setting except the Use the Built-in Runner command (`guards.test.ts`).
 - `packages/extension/package.json` is current: `contributes` and the untrusted workspace capability are generated, and `packageJson.test.ts` fails when the file differs from the generator's output.
 - `activate()` takes under 50 ms on the tiny fixture (the `active` integration suite).
-- `npm run package` fails when the VSIX contains a file that is not on its allow list, or grows past 6 MB.
+- `npm run package` fails when the VSIX contains a file that is not on its allow list, or grows past 9 MB, or when a license notice of the diagram engine is missing.
 
 ## The extension shell
 
@@ -136,10 +136,10 @@ npm run test:integration:docker -- bash                           # a shell in t
 npm run test:integration:docker -- node packages/extension/test/screenshots/run.mjs --theme dark
 ```
 
-Every command after `--` runs in the container on the virtual display with `VSCODE_BIN` set to the VS Code the tests downloaded. Checked there: `screenshots/capture.mjs` (about 1 minute per theme), `screenshots/run.mjs` (about 40 s per theme), `scripts/screenshot-views.mjs` in both modes, `screenshots/study/study.mjs` and `screenshots/forms-e2e.mjs` (20 s). When `capture.mjs` times out it prints the scenario's last steps. Every one of them opens a window, so do not run them on a host where someone is working. `pdf/runPdfTests.mjs` and `pdf/screenshots.mjs` were not tried. Their images land in the usual folders of the repository, because the repository is mounted. Run the command once without arguments first, so the VS Code download exists.
+Every command after `--` runs in the container on the virtual display with `VSCODE_BIN` set to the VS Code the tests downloaded. Checked there: `screenshots/capture.mjs` (about 1 minute per theme), `screenshots/run.mjs` (about 40 s per theme), `scripts/screenshot-views.mjs` in both modes and `screenshots/forms-e2e.mjs` (20 s). When `capture.mjs` times out it prints the scenario's last steps. Every one of them opens a window, so do not run them on a host where someone is working. `pdf/runPdfTests.mjs` and `pdf/screenshots.mjs` were not tried. Their images land in the usual folders of the repository, because the repository is mounted. Run the command once without arguments first, so the VS Code download exists.
 
 - The image (`docker/integration.Dockerfile`, Node 24 on Debian) holds Xvfb, the libraries of Electron, git, Python 3 (the `exp` suite) and latexmk with TeX Live (the `pdf` and `compile` suites), so no suite is skipped. It is built for the architecture of your machine (linux/arm64 on Apple silicon); set `ACADUS_DOCKER_PLATFORM=linux/amd64` to emulate x86.
-- `node_modules` and the downloaded VS Code live in the Docker volumes `acadus-vscode-node-modules` and `acadus-vscode-test-cache`, so the macOS binaries in your own `node_modules` are not touched. `docker volume rm` them to start clean.
+- `node_modules` and the downloaded VS Code live in the Docker volumes `acadus-vscode-node-modules` and `acadus-vscode-test-cache`, so the macOS binaries in your own `node_modules` are not touched. `node_modules` are installed again when `package-lock.json` differs from the one they were installed from. Checkouts with different lock files can each name a volume with `ACADUS_DOCKER_MODULES_VOLUME`. `docker volume rm` them to start clean.
 - First run: about 3 minutes (image build, `npm ci`, VS Code download). Later runs: about 2 minutes for all 17 suites.
 
 To run them directly (on Linux without a display: `xvfb-run -a npm run test:integration`), with the VS Code you already have, or another version:
