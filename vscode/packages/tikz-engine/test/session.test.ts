@@ -210,3 +210,16 @@ describe('edits that must keep the picture', () => {
     expect(outcome.ok && outcome.source).not.toContain('\\mark{2}');
   });
 });
+
+describe('pictures in listings', () => {
+  it('are not counted, so the numbers match those of the host', async () => {
+    const one = '\\begin{tikzpicture}\\node{x};\\end{tikzpicture}';
+    const two = '\\begin{tikzpicture}\\node{y};\\end{tikzpicture}';
+    const source = `\\begin{minted}{latex}\n${one}\n\\end{minted}\n% \\begin{comment}\n${two}\n`;
+    const snapshot = await new TikzSession().update({ source, figureIndex: 0 });
+    expect(snapshot.figures.map((f) => source.slice(f.range.from, f.range.to))).toEqual([two]);
+    expect(snapshot.semantic.scene.elements.some((e) => e.kind === 'Text' && e.text === 'y')).toBe(
+      true,
+    );
+  });
+});

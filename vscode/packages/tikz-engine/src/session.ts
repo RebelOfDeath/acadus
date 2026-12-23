@@ -132,8 +132,10 @@ export function parseFigures(source: string): FigureInfo[] {
 
 function figureInfos(parse: ParseTikzResult, offset: number): FigureInfo[] {
   const contextLines = offset === 0 ? 0 : parse.source.slice(0, offset).split('\n').length - 1;
+  const inert = inertSpans(parse.source);
   return parse.figures
     .filter((figure) => figure.span.from >= offset)
+    .filter((figure) => !inert.some((s) => s.from <= figure.span.from && figure.span.from < s.to))
     .map((figure, index) => ({
       index,
       id: figure.id,
@@ -141,6 +143,25 @@ function figureInfos(parse: ParseTikzResult, offset: number): FigureInfo[] {
       startLine: figure.startLine - contextLines,
       endLine: figure.endLine - contextLines,
     }));
+}
+
+/** Comments are matched so that an environment named in one does not count. */
+const INERT = /(?<!\\)%.*|\\begin\{(verbatim\*?|Verbatim|lstlisting|minted|comment)\}/g;
+
+/**
+ * Listings and comment environments, whose pictures are text. The engine knows only `verbatim`; the host, which
+ * numbers the pictures the editor is opened on, knows these too.
+ */
+function inertSpans(source: string): TextRange[] {
+  const spans: TextRange[] = [];
+  const scan = new RegExp(INERT);
+  for (let match = scan.exec(source); match; match = scan.exec(source)) {
+    if (!match[1]) continue;
+    const end = source.indexOf(`\\end{${match[1]}}`, scan.lastIndex);
+    scan.lastIndex = end < 0 ? source.length : end;
+    spans.push({ from: match.index, to: scan.lastIndex });
+  }
+  return spans;
 }
 
 /**
