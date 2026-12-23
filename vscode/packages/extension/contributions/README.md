@@ -1,6 +1,6 @@
 # Contribution fragments
 
-Each extension workstream that needs entries in `package.json` adds a file `contributions/<area>.json` here (for example `pdf.json`, `views.json`, `forms.json`). A fragment has the shape of `contributes`: `commands`, `menus`, `views`, `customEditors`, `configuration`, `keybindings` and so on. Nobody edits `package.json` by hand.
+Each area of the extension that needs entries in `package.json` adds a file `contributions/<area>.json` here (for example `pdf.json`, `views.json`, `forms.json`). A fragment has the shape of `contributes`: `commands`, `menus`, `views`, `customEditors`, `configuration`, `keybindings` and so on. Nobody edits `package.json` by hand.
 
 `npm run generate -w packages/extension` merges the fragments, in file name order, after the contributions that the shell generates from `src/contributes/`. Arrays are concatenated and objects merge per key (`menus`, `views`). The command fails when a fragment repeats a command, view, view container, submenu, walkthrough, custom editor or setting id, or sets a scalar that is already set. `npm test` fails when `package.json` is out of date.
 

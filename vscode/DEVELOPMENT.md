@@ -59,7 +59,7 @@ These fail the build when broken.
 
 ## The extension shell
 
-`packages/extension/src` is built so that each workstream plugs in at one named place. Handlers, features and integration suites are collected from files of their own, so adding one edits no shared list and two workstreams do not conflict there.
+`packages/extension/src` is built so that each area plugs in at one named place. Handlers, features and integration suites are collected from files of their own, so adding one edits no shared list and two workstreams do not conflict there.
 
 | You add                                               | Where                                                                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -91,7 +91,7 @@ The esbuild bundle and vitest build the virtual module `virtual:acadus-areas` fr
 
 An integration suite is one file `packages/extension/test/suites/<name>.ts` that exports `suite = defineSuite({ name, testFile, open, userSettings?, env?, harness? })` (see `test/support/definition.ts`). `open()` builds the folder or workspace the window opens (`test/support/projects.ts` has `irisProject()`, `withPdf()` and the fixture paths) and returns `undefined` to skip the suite when a tool is missing. `testFile` names the mocha file in `test/suite/` without extension (`editor.test`). `runTest.ts` runs every compiled file of `test/suites/` in name order, unless its name starts with `_`. Two suites with one name fail the run. `ACADUS_SUITES=name,name` selects some.
 
-### Forms and the review editor (E5)
+### Forms and the review editor
 
 The review editor and the forms are reached through functions, never through UI code of your own. Import them from `../forms` and `../review`.
 
@@ -162,7 +162,7 @@ To run the extension while developing, open the folder in VS Code, run `npm inst
 
 The user documentation is the guide at <https://acadus.io/docs/>, whose sources are in the root `docs/` folder, and the agent reference at <https://acadus.io/docs/agents/>. The in-editor help links (`packages/extension/src/help/docs.ts`) open the guide pages, and a unit test checks that every topic names a page of the guide. When a command title, setting key or view changes, update the guide in the same pull request.
 
-This package keeps three plain files next to the code. `CONTRACTS.md` explains the seams of `packages/core`. `KNOWN_ISSUES.md` lists open problems and follow-up work. `tools/parity/` holds the tables that tests read.
+Open problems are listed in `docs/agents/project/known-issues.md`. Two references stay next to the code: `CONTRACTS.md` explains the seams of `packages/core`, and `tools/parity/` holds the tables that tests read.
 
 ## Never reach a real model
 

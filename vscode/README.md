@@ -68,7 +68,7 @@ tokens and keys again. Artifacts last run in PyCharm can show as changed until y
 ## Development
 
 [DEVELOPMENT.md](DEVELOPMENT.md) describes this package, its commands and its tests.
-[KNOWN_ISSUES.md](KNOWN_ISSUES.md) lists open problems.
+[Known issues](https://acadus.io/docs/agents/project/known-issues.html) lists open problems.
 
 ## License
 

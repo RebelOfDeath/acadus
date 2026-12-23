@@ -33,7 +33,7 @@ import { existsSync, readFileSync } from 'node:fs';
 
 /**
  * Cross-IDE check (workstream I2). Opt-in: needs a project that the PyCharm plugin regenerated with
- * `scripts/crosside/prepare.sh`, named by ACADUS_CROSSIDE_PROJECT; skipped when it is absent. The prepared
+ * `scripts/crosside/run-kotlin.sh`, named by ACADUS_CROSSIDE_PROJECT; skipped when it is absent. The prepared
  * project is only read: every test works on a copy.
  *
  *   ACADUS_CROSSIDE_PROJECT=/tmp/crosside-out/project npm run test:tools -- CrossIde

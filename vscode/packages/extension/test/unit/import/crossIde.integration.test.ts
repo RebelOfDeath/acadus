@@ -9,7 +9,7 @@ import { planImport, runImport } from '../../../src/import/runImport';
 
 /**
  * Cross-IDE check (workstream I2), the Import Settings from PyCharm path. Opt-in: reads the `.idea` files that
- * the PyCharm plugin's own classes left in the project that `scripts/crosside/prepare.sh` made, named by
+ * the PyCharm plugin's own classes left in the project that `scripts/crosside/run-kotlin.sh` made, named by
  * ACADUS_CROSSIDE_PROJECT; skipped when it is absent.
  *
  *   ACADUS_CROSSIDE_PROJECT=/tmp/crosside-out/project npm run test:tools -- crossIde

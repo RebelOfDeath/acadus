@@ -64,7 +64,7 @@ All Acadus packages now share one version and are released together, starting wi
 
 ## [0.1.0] - 2026-11-27
 
-First release of the VS Code port of the Acadus PyCharm plugin. Every feature of the plugin is ported; Open issues and follow-up work are listed in KNOWN_ISSUES.md. Overleaf sync has known data-loss risks with binary files and Overleaf-only root files (OVL-10, OVL-05, OVL-04): keep a copy of the Overleaf project until they are fixed.
+First release of the VS Code port of the Acadus PyCharm plugin. Every feature of the plugin is ported; Open issues and follow-up work are listed in [Known issues](https://acadus.io/docs/agents/project/known-issues.html). Overleaf sync has known data-loss risks with binary files and Overleaf-only root files (OVL-10, OVL-05, OVL-04): keep a copy of the Overleaf project until they are fixed.
 
 ### Added
 

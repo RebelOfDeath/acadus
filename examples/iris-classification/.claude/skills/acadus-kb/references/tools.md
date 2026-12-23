@@ -17,6 +17,33 @@ command uses. Results are JSON.
 | `mark` | `paper_id`, `status` | the paper's updated `reading` block |
 | `propose` | `kind`, `patch`, `rationale`, `evidence` (list of `{paper_id, quote}`) | `proposal` id; nothing is applied |
 
+## The `layer` argument
+
+With `[[upstreams]]` configured, every tool above except `propose` also takes
+`layer`: `local`, an upstream's name, a comma list, or `all` (the default).
+Without upstreams the argument does not exist and every result is as shown in
+the table. With them:
+
+- Each row of `results`, `queue`, `challenges`, `contradictions`, `events`,
+  `nodes`, and `edges` has a `layer`, and so do `get` and `mark` results.
+- `search` and `queue` list a paper that several layers hold once, from the
+  first layer in order (`local`, then upstreams as configured), with `also_in`:
+  `[{"layer", "id"}]` for the other layers (matched by DOI, arXiv id, OpenAlex id,
+  or Semantic Scholar id, since ids differ between versions). Concepts and
+  challenges with one slug in two layers are two rows.
+- A result lists the `layers` it drew on (`{layer, pulled_at, stale}`) and, when
+  something needs saying, `warnings`: an upstream that was never pulled, or whose
+  access was lost (its mirror is shown as last pulled).
+- `get` returns the first layer that has the id; pass `layer` to choose. For an
+  upstream's paper the frontmatter's `reading` block and `personal_notes` are the
+  user's own, from their overlay, and `sections.Notes` is the upstream's.
+- `neighbors`, `path`, `timeline`: each layer is its own graph, so a path joins
+  two nodes of one layer.
+- `sql`: the local index is `main`, each pulled upstream is attached read-only as
+  `up_<name>`, and the result has `attached`.
+- `mark` marks this knowledge base's paper of that id, else the first upstream
+  that has it; `layer` names the upstream.
+
 ## Proposal patches
 
 | Kind | Patch |

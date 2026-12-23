@@ -5,7 +5,7 @@ description: Open defects and deliberate limits of the IDE plugins, with the cas
 section: Project
 ---
 
-This page lists behavior that a user or an agent can run into and that is not fixed. It is written from the code and the audits of the VS Code extension and the JetBrains plugin. Symptom-oriented fixes for common failures are in [Troubleshooting](../manuscript/troubleshooting.md). Limits of acadus-kb and acadus-exp are in their own pages ([acadus-kb troubleshooting](../kb/troubleshooting.md), [Support matrix](../exp/support.md)).
+This page lists behavior that a user or an agent can run into and that is not fixed. Symptom-oriented fixes for common failures are in [Troubleshooting](../manuscript/troubleshooting.md). Limits of acadus-kb and acadus-exp are in their own pages ([acadus-kb troubleshooting](../kb/troubleshooting.md), [Support matrix](../exp/support.md)).
 
 ## Rewrites
 
@@ -33,6 +33,7 @@ This page lists behavior that a user or an agent can run into and that is not fi
 - A duplicate artifact id gives a Problems entry on line 1.
 - Open Knowledge Base does not report an empty command prefix or a plain-http server address before acting.
 - There are no commands for configuring agent roles, or for setting or clearing the Overleaf token. Use the settings and the Overleaf view.
+- The forms have no link to the documentation.
 - The manifest writer keeps comments but can change the spacing before trailing comments.
 - The Experiments view does nothing on a double-click of a run row. The Overview shows the state of the MCP server but offers no start or stop.
 - The knowledge base tab has no high-contrast look, because the acadus-kb web UI has no such theme.

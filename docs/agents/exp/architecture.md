@@ -85,18 +85,6 @@ Acadus plugin and acadus-kb read.
 | Tracker adapter MLflow ([Trackers](trackers.md)) | built |
 | Tracker adapter Weights & Biases | planned |
 
-## Status against the plan, Phases 0 to 3
-
-Everything in the acadus-exp parts of Phases 0 to 3 is built, with these exceptions.
-
-| Planned | State |
-|---|---|
-| Tracker adapter for Weights & Biases (Phase 3) | Not built. The MLflow adapter ships as the extra `mlflow`; a W&B adapter would register under `acadus_exp.trackers` the same way |
-| Plugin work of each phase (runner setting, Runs tab, target picker, Experiments view) | Not part of this repository |
-| acadus-kb accepting `acadus-run/2` (Phase 0) | Not part of this repository; the export is tested against a scratch acadus-kb when one is installed |
-| "Done when" checks on a GPU machine and a cluster (Phase 2, Phase 3) | Run on the owner's testbed, a single-node Slurm machine with a GPU, and not on a multi-node cluster. The Phase 3 sweep (3 configurations with 5 seeds, one idea version, one Slurm job array with a `uv` environment, compared, mirrored to MLflow, and recorded as one result citing 15 runs in a scratch acadus-kb) ran on that testbed; see the [support matrix](support.md#phase-3-acceptance-sweep) |
-| Phase 1's Regenerate on a `uv` target and a Docker target | Plugin work; the `uv` and `docker` targets themselves are tested here |
-
 ## Layout of the code
 
 | Module | What it holds |

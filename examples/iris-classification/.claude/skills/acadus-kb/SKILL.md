@@ -56,6 +56,30 @@ zotero-mcp when it is attached; a paper's `source_ids.zotero` is its item key.
   open and active are computed from the papers; the other three were set
   by a human approving a proposal.
 
+## Several knowledge bases (upstreams)
+
+When the knowledge base subscribes to others (an `[[upstreams]]` table in its
+config), the read tools take a `layer` argument (`local`, an upstream's name,
+or `all`, the default) and every row says which `layer` it came from. A paper
+that is in two layers is shown once, with `also_in` naming the other copy;
+cite the id of the layer you read it from, and mention the layer when it is not
+`local`. The `sql` tool has your own index as `main` and each upstream as
+`up_<name>` (references/sql.md has recipes). `mark` also works on an
+upstream's paper; the state goes to the user's own overlay. Results can carry
+`warnings`, for example an upstream that was never pulled or whose access was
+lost: pass them on. Pulling is the user's command (`acadus-kb pull`); suggest it
+when a layer is missing or stale. `acadus-kb copy <upstream>:<paper id>` imports
+a paper into the user's knowledge base, and is also theirs to run.
+
+A concept or challenge can carry `mappings` to an upstream's entries (`get`
+lists them, in both directions, with the predicate in `words`: "same as",
+"close to", "broader than", "narrower than", "related to" for how the other
+entry relates to this one). Mappings are relations between vocabularies and
+leave both alone: treat "same as" and "close to" as a reason to read the
+upstream's entry too, and name the layer when you cite it. A result with
+`via_mapping` was found through a mapping. Approving suggested mappings is the
+user's decision (`acadus-kb proposals`).
+
 ## Writing
 
 Two tools write, and both are deliberately narrow:
@@ -93,5 +117,5 @@ papers but are not in the knowledge base yet.
 
 ## References
 
-- [references/tools.md](references/tools.md): every tool's arguments and result shape.
+- [references/tools.md](references/tools.md): every tool's arguments and result shape, and the `layer` argument.
 - [references/sql.md](references/sql.md): the index schema and query recipes.
