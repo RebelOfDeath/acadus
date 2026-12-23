@@ -138,8 +138,8 @@ In PyCharm the current text is an editable side of the diff and the text Acadus 
 | Message | Cause |
 |---|---|
 | acadus-kb is not installed. Install it with `uv tool install acadus-kb`, or set its path in the setting. | No executable was found. The notification has **Copy Install Command** |
-| acadus-kb at <path> does not run (`acadus-kb --version` failed). | The configured program exists but fails |
-| acadus-kb <version> has no cite-check command; Check Citations needs acadus-kb 3.0.0 or later. Upgrade with `uv tool upgrade acadus-kb`. | The version is older, or the program has the version number but no `cite-check` command |
+| acadus-kb at `<path>` does not run (`acadus-kb --version` failed). | The configured program exists but fails |
+| acadus-kb `<version>` has no cite-check command; Check Citations needs acadus-kb 3.0.0 or later. Upgrade with `uv tool upgrade acadus-kb`. | The version is older, or the program has the version number but no `cite-check` command |
 | `Check Citations failed: <reason>` | acadus-kb printed no report, for example after a usage error |
 
 Cancelling stops the acadus-kb process and shows nothing. A check has a time limit of 30 minutes.

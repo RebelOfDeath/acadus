@@ -336,10 +336,51 @@ def absolutize_markdown(text: str, linker: Linker, src: str, problems: list[str]
 
 # Rendering -----------------------------------------------------------------------------------------
 
+FENCED = re.compile(r"^( *)(```+|~~~+).*?^\1\2[`~]* *$", re.S | re.M)
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)", re.S)
+RAW_TAG = re.compile(r"</?([A-Za-z][\w-]*)(@\w+|\s[^<>]*)?/?>")
+# HTML a page may use. Anything else in angle brackets is a placeholder that a browser would hide, or worse:
+# `<s>` outside code strikes out the rest of the page.
+HTML_TAGS = {"br", "details", "div", "img", "kbd", "p", "picture", "source", "sub", "summary", "sup"}
+LIST_ITEM = re.compile(r"([-*+]|1[.)]) +\S")
+
+
+def stray_tags(body: str) -> list[tuple[int, str]]:
+    """The line and text of every tag outside code that is not HTML a page may use."""
+    def blank(m: re.Match) -> str:
+        return re.sub(r"[^\n]", " ", m.group(0))
+    text = CODE_SPAN.sub(blank, FENCED.sub(blank, body))
+    return [(text.count("\n", 0, m.start()) + 1, m.group(0)) for m in RAW_TAG.finditer(text)
+            if m.group(1).lower() not in HTML_TAGS
+            and not (m.group(1).lower() == "a" and (m.group(2) or m.group(0).startswith("</")))]
+
+
+def separate_lists(body: str) -> str:
+    """Puts a blank line between a paragraph and the list under it, which GitHub does not need and python-markdown does."""
+    code = {n for m in FENCED.finditer(body)
+            for n in range(body.count("\n", 0, m.start()), body.count("\n", 0, m.end()) + 1)}
+    out: list[str] = []
+    in_list = False
+    for n, line in enumerate(body.split("\n")):
+        if n not in code:
+            item = bool(LIST_ITEM.match(line))
+            if item and not in_list and out and out[-1].strip() and n - 1 not in code:
+                out.append("")
+            if item:
+                in_list = True
+            elif not line.strip():
+                in_list = False
+        out.append(line)
+    return "\n".join(out)
+
+
 def render(page: Page, linker: Linker, problems: list[str]) -> None:
     body = page.body.lstrip("\n")
     if not re.match(r"#\s+\S", body):
         body = f"# {page.title}\n\n{body}"
+    problems += [f"{page.src}: {tag} (line {line} of the text) is not in code, so a browser reads it as HTML"
+                 for line, tag in stray_tags(body)]
+    body = separate_lists(body)
     md = markdown.Markdown(
         extensions=["tables", "fenced_code", "toc", "attr_list", "md_in_html", "sane_lists", "def_list"],
         extension_configs={"toc": {"permalink": "#", "permalink_class": "anchor", "permalink_title": "Link to this section"}},
@@ -749,7 +790,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--out", default=str(SITE / "_build"), help="where to write the site (default site/_build)")
     ap.add_argument("--docs", help="a folder with guide/, agents/ and images/ to use instead of docs/")
-    ap.add_argument("--check", action="store_true", help="exit 1 on broken links, missing images or anchors, bad front matter")
+    ap.add_argument("--check", action="store_true", help="exit 1 on broken links, missing images or anchors, placeholders outside code, bad front matter")
     args = ap.parse_args()
     docs = Path(args.docs).resolve() if args.docs else ROOT / "docs"
     return build(Path(args.out).resolve(), docs, args.check, default_docs=args.docs is None)

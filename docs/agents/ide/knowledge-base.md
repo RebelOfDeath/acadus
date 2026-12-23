@@ -149,7 +149,7 @@ In VS Code, **Connect Agents to Knowledge Base** is a different command from **A
 | "Could not reach https://..." | The server is down, the address is wrong or the network is off. Mirrors you pulled earlier stay readable offline |
 | "You are not signed in to https://..." | A subscription names a server that has no stored token on this machine. Enter the address and a token (VS Code: **Sign In to Knowledge Base Server**) |
 | A pull says `stale` | The server refused the token, or the knowledge base was removed or you lost access. The previous mirror still answers searches. Check the token and your role with the knowledge base's maintainers |
-| "Your token cannot read '<slug>'" | The token is limited to another knowledge base, or your role there was removed |
+| "Your token cannot read '`<slug>`'" | The token is limited to another knowledge base, or your role there was removed |
 | "acadus-kb did not accept the change to acadus-kb.toml, so it was undone" | acadus-kb read the edited file and refused an entry. The message has its reason and the file is as it was |
 | The tool says `contribute` is missing | The installed acadus-kb has no `contribute` command yet. Nothing was sent |
 | A hosted tab shows a JSON error | The token is not accepted or cannot read that knowledge base. Reload the tab after fixing the token |

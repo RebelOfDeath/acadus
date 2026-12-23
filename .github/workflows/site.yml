@@ -33,6 +33,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install markdown pyyaml
+      - name: Test the generator
+        run: python3 -m unittest discover -s site
       - name: Build and check the site
         run: python3 site/build.py --check
       - uses: actions/configure-pages@v6

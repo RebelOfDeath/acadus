@@ -86,11 +86,11 @@ params:
 
 The first two acceptance criteria are written by Acadus, so every plan names the producer to add or change with `tests: idea@version` and a smoke configuration. The smoke block is a `producer` (its manifest id), an optional `target` and `params`. It is what the check runs, so keep it small. Edit the plan freely before approving it. Acadus reads it back as you left it, including a file with CRLF line endings or bullets written as `* item`.
 
-In VS Code a CodeLens line on the first line of a plan shows its state and the next steps. A draft reads "Draft plan for <idea@n>. Edit it, then approve it." with **Approve plan** and **Idea trajectory**. An approved plan offers **Implement plan**, **Review the diff**, **Mark plan implemented** and **Idea trajectory**. An implemented or abandoned plan shows its status and **Idea trajectory**. A record in `.acadus/implementations/` gets "Implementation of plan <plan> for <idea>@<version> (<state>)." with **Idea trajectory** ([The idea trajectory](ideation.md#the-idea-trajectory)). PyCharm shows the same texts in a banner.
+In VS Code a CodeLens line on the first line of a plan shows its state and the next steps. A draft reads "Draft plan for `<idea@n>`. Edit it, then approve it." with **Approve plan** and **Idea trajectory**. An approved plan offers **Implement plan**, **Review the diff**, **Mark plan implemented** and **Idea trajectory**. An implemented or abandoned plan shows its status and **Idea trajectory**. A record in `.acadus/implementations/` gets "Implementation of plan `<plan>` for `<idea>`@`<version>` (`<state>`)." with **Idea trajectory** ([The idea trajectory](ideation.md#the-idea-trajectory)). PyCharm shows the same texts in a banner.
 
 ## Approving
 
-Use **Approve plan** on the banner or CodeLens, **Approve Plan...** from the menu or Command Palette, or `acadus_approve_plan` for an agent. In VS Code, with the plan file open the command takes that file. With one draft plan it goes straight to the question, and with several it shows a quick pick. Approval asks first, since it is your decision, and an agent's call skips the prompt only when brave mode is on ([MCP tools](mcp-tools.md#calling-conventions)). The question reads "Approve plan <id> for <idea@n>, as <user name>? An agent will build exactly what it says." The name is your operating system user name. Approval records who and when in the front matter.
+Use **Approve plan** on the banner or CodeLens, **Approve Plan...** from the menu or Command Palette, or `acadus_approve_plan` for an agent. In VS Code, with the plan file open the command takes that file. With one draft plan it goes straight to the question, and with several it shows a quick pick. Approval asks first, since it is your decision, and an agent's call skips the prompt only when brave mode is on ([MCP tools](mcp-tools.md#calling-conventions)). The question reads "Approve plan `<id>` for `<idea@n>`, as `<user name>`? An agent will build exactly what it says." The name is your operating system user name. Approval records who and when in the front matter.
 
 ## Implementing
 
@@ -98,17 +98,17 @@ Use **Approve plan** on the banner or CodeLens, **Approve Plan...** from the men
 
 1. The plan file must be committed as it is on disk, because the worktree comes from a commit. The confirmation says Acadus will commit it first, and `acadus_implement_plan` takes `commitPlan` for the same. Other uncommitted changes in the project are not an error. The branch starts from the last commit, and Acadus warns that the agent will not see them.
 2. It creates the branch `acadus/<plan id>` in a new worktree at `<worktree folder>/<plan id>`. The worktree folder is outside the project. The default is `<project parent>/.acadus-worktrees/<project>/`, created when missing. An existing branch or folder stops the start with the reason.
-3. It writes the [implementation record](#the-record) with state `running` on the branch and commits it ("Start implementation <id>").
+3. It writes the [implementation record](#the-record) with state `running` on the branch and commits it ("Start implementation `<id>`").
 4. It submits an `implement` job: agentic, `edit-and-run`, workspace the worktree, system prompt `implement/v1`, and the time and cost limits from settings. The job may use the MCP servers you allowed in settings: the IDE's Acadus tools, acadus-kb and `acadus-exp --project <worktree> serve mcp`. How each is started, and what happens with an older acadus-kb, is in [Agent jobs](agents.md#mcp-servers-given-to-a-job).
 5. When it ends, Acadus checks the definition of done and finalizes the record. Progress shows in the task view (PyCharm) or a notification with **Cancel** (VS Code). Cancelling cancels the job and marks the record `abandoned`.
 
-When the job ends, a VS Code notification gives the outcome: "Implementation <id> is done: all checks passed on branch <branch>.", a warning that names each failed check, or "Implementation <id> was cancelled and marked abandoned. The worktree is at <path>." It offers **Review the diff** unless the implementation was abandoned.
+When the job ends, a VS Code notification gives the outcome: "Implementation `<id>` is done: all checks passed on branch `<branch>`.", a warning that names each failed check, or "Implementation `<id>` was cancelled and marked abandoned. The worktree is at `<path>`." It offers **Review the diff** unless the implementation was abandoned.
 
 ### What the agent is told
 
 The system prompt `implement/v1` sets these rules: work only in the worktree. Commit in small steps with clear messages and no AI attribution of any kind. Never push, merge or create other branches. Never touch `.acadus/runs/`, `.acadus/implementations/` or the manuscript. Declare every added or changed producer in the manifest with `tests: idea@version`. Run the smoke configuration through acadus-exp. Leave the work committed. End with one JSON summary: what was built, deviations from the plan, assumptions that changed, what was hard, and a revised idea statement when the work calls for one.
 
-Acadus commits changes the agent left uncommitted before the checks, with the message "Commit the remaining changes of implementation <id>".
+Acadus commits changes the agent left uncommitted before the checks, with the message "Commit the remaining changes of implementation `<id>`".
 
 ## The record
 
@@ -147,7 +147,7 @@ When the job returns a summary, Acadus drafts proposals for the idea and shows t
 - without a revised statement, each changed assumption becomes an `ideation-suggest` of type `assumption`;
 - in both cases each thing that was hard becomes an `ideation-suggest` of type `question`.
 
-You can edit or drop each one (a checkbox and editable title, statement and reason fields). Only **File selected** sends anything. Acadus files them with the acadus-kb commands `ideation suggest` and `ideation propose-edit`, which only file proposals. An author accepts or drops each in acadus-kb. The ids go into the record's `suggestions`, and the record is committed again ("Record the suggestions filed for implementation <id>").
+You can edit or drop each one (a checkbox and editable title, statement and reason fields). Only **File selected** sends anything. Acadus files them with the acadus-kb commands `ideation suggest` and `ideation propose-edit`, which only file proposals. An author accepts or drops each in acadus-kb. The ids go into the record's `suggestions`, and the record is committed again ("Record the suggestions filed for implementation `<id>`").
 
 An agent calls `acadus_implementation_feedback`. Without `confirm: true` it returns the drafts and files nothing. With it, the IDE still asks you first unless brave mode is on.
 

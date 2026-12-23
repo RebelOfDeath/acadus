@@ -206,7 +206,7 @@ A knowledge base that enabled ideation before `transcripts/` was a private folde
 
 `[ideation] transcript_max_mb` (default `5`) caps the file and `transcript_max_turns` (default `5000`) caps the turns; a larger file is refused with the numbers. A run of cues by one speaker that is longer than `transcript_max_turn_chars` (default `20000`) becomes several turns of that speaker, cut after a sentence end or at whitespace.
 
-What the import notes about the file, it says in its result: a start or end time that is not a number of at least 0 (or an end before its start) is left out of that turn, and a JSON speaker that is a number or a boolean (`0`, `1`, `true`) is read as the text "0", "1", "true". Only a missing or empty speaker is "(no speaker)". The title is "Meeting on <date of import>" unless `--title` gives one; it is never the file's name, which often names a person or a customer.
+What the import notes about the file, it says in its result: a start or end time that is not a number of at least 0 (or an end before its start) is left out of that turn, and a JSON speaker that is a number or a boolean (`0`, `1`, `true`) is read as the text "0", "1", "true". Only a missing or empty speaker is "(no speaker)". The title is "Meeting on `<date of import>`" unless `--title` gives one; it is never the file's name, which often names a person or a customer.
 
 ### Review
 
@@ -285,7 +285,7 @@ On a shared knowledge base with a role:
 | Accept or drop an `ideation-suggest` that its session lists | no | whoever spoke a person turn numbered at or before the last turn it cites (speaking later grants nothing); in a published transcript, only the person who published it | yes |
 | Accept or drop an `ideation-suggest` with no session, or one its session does not list | no | no | yes |
 | Accept or drop `ideation-ground`, `ideation-edit`, `ideation-status` | no | the idea's authors | yes |
-| Drop (withdraw) your own `ideation-suggest` or `ideation-edit` | no | yes; the decision says "withdrawn by <you>" | yes |
+| Drop (withdraw) your own `ideation-suggest` or `ideation-edit` | no | yes; the decision says "withdrawn by `<you>`" | yes |
 | `proposals approve` and `reject`, and the Review page's Approve and Reject | no | no | yes (unchanged) |
 
 "Their own ideas" means ideas where they are listed as an author. A person's `ideation-edit` proposal can be decided by an author or a maintainer, never by the person who filed it unless they are one. The assistant never counts as a speaker. A suggestion belongs to a session only when the session lists it in `suggested`; `idea_suggest` and `propose` with a `session` must cite turns the acting person spoke and then add the suggestion to that list, so nobody can attach a suggestion to a conversation they were not in. A personal knowledge base, or one with no role, allows everything to the person acting. Forking an idea creates a new idea that the forker authors and leaves the original untouched, so a contributor may fork any idea.
