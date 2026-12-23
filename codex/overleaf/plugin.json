@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "overleaf",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Overleaf's official MCP server and a skill that pushes Acadus values and prose rewrites to an Overleaf project. Needs an individual Overleaf premium plan, and Overleaf decides which clients may sign in.",
   "author": {
     "name": "Roham Koohestani",

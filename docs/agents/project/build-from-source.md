@@ -5,7 +5,7 @@ description: How to install every part of Acadus from a clone of the repository,
 section: Project
 ---
 
-Acadus 3.1.0 is published: acadus-kb and acadus-exp on PyPI, the CLI as `@acadus-io/cli` on npm, the extension as `acadus.acadus` on the VS Code Marketplace and Open VSX, and the plugin as `io.acadus` on JetBrains Marketplace. The [install guide](https://acadus.io/docs/install.html) uses the published packages. This page is for running the current `main` or a change of your own from a clone: the commands, the files they produce and how a build from source differs.
+Acadus 3.2.0 is published: acadus-kb and acadus-exp on PyPI, the CLI as `@acadus-io/cli` on npm, the extension as `acadus.acadus` on the VS Code Marketplace and Open VSX, and the plugin as `io.acadus` on JetBrains Marketplace. The [install guide](https://acadus.io/docs/install.html) uses the published packages. This page is for running the current `main` or a change of your own from a clone: the commands, the files they produce and how a build from source differs.
 
 ```sh
 git clone https://github.com/RebelOfDeath/acadus.git
@@ -50,7 +50,7 @@ Needs Node 22 or later and VS Code 1.101 or later.
 cd vscode
 npm ci
 npm run package                     # writes artifacts/acadus-<version>.vsix
-code --install-extension artifacts/acadus-3.1.0.vsix
+code --install-extension artifacts/acadus-3.2.0.vsix
 ```
 
 The file is `vscode/artifacts/acadus-<version>.vsix`, where the version is the one in `vscode/packages/extension/package.json`. Instead of the command, choose **Install from VSIX** in the Extensions view. For development, press F5 with `vscode/` open to start an Extension Development Host.

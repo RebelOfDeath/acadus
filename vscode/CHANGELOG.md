@@ -4,10 +4,11 @@ All notable changes to the extension are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.2.0] - 2026-12-23
 
 ### Added
 
+- **TikZ diagram editor.** **Acadus: Edit TikZ Diagram** and the **Edit diagram** link above a `tikzpicture` open the figure on a canvas, and **Acadus: New TikZ Diagram** starts one. Draw, connect, move and style elements, insert blocks and starter figures with five color palettes, add images, compare with a preview compiled by TeX, and export PDF, SVG, PNG or standalone TeX. Every change is written into the TikZ source as one undo step. The canvas approximates TeX. The engine comes from [TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik Peters (MIT). Settings are under `acadus.tikz.*`. See [Diagrams](https://acadus.io/docs/diagrams.html).
 - MCP tools that let agents read and edit TikZ diagrams: `acadus_tikz_list`, `acadus_tikz_inspect` (sizes and positions in cm, and checks for overlaps, small text, figures wider than the column and more), `acadus_tikz_edit` (move, align, connect, restyle and add elements as one change), `acadus_tikz_render` (a PNG of the compiled picture) and `acadus_tikz_import_image`. The server now has 81 tools. The engine stops macros, loops, plots, grids and styles that would expand without end, with a diagnostic. The JetBrains plugin does not have these five.
 
 ## [3.1.0] - 2026-12-22
