@@ -26,7 +26,7 @@ RUN set -eu; \
 # after it are what the IDE's embedded browser (JCEF, for the knowledge base tab) loads.
 RUN apt-get update && apt-get install -y --no-install-recommends python3-pip python3-venv \
         libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 libxcomposite1 libxdamage1 \
-        libxrandr2 libxkbcommon0 libasound2t64 libpango-1.0-0 libxshmfence1 \
+        libxrandr2 libxkbcommon0 libasound2t64 libpango-1.0-0 libxshmfence1 dvisvgm poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # acadus-kb from this checkout, for the knowledge base tab. ui-screenshots.sh passes the package (with the

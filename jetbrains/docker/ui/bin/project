@@ -8,6 +8,22 @@ rm -rf "$dir"
 case $name in
   iris) cp -r /src/iris-classification "$dir" ;;
   empty) mkdir -p "$dir" ;;
+  tikz)
+    mkdir -p "$dir"
+    cat > "$dir/main.tex" <<'TEX'
+\documentclass{article}
+\usepackage{tikz}
+\begin{document}
+Figure 1 shows the model.
+
+\begin{tikzpicture}[>=stealth, box/.style={draw, fill=blue!12, rounded corners=3pt, minimum width=2.2cm, minimum height=1cm}]
+  \node[box] (enc) at (0,0) {Encoder $f_\theta$};
+  \node[box] (dec) at (5,0) {Decoder};
+  \draw[->] (enc) -- (dec);
+\end{tikzpicture}
+\end{document}
+TEX
+    ;;
   *) echo "unknown project $name" >&2; exit 1 ;;
 esac
 cd "$dir" && git init -q -b main && git add -A && git -c user.email=ui@example.com -c user.name=ui commit -qm init --allow-empty

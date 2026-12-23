@@ -6,7 +6,7 @@
 #   jetbrains/scripts/ui-screenshots.sh [--zip PATH] [--suffix NAME] [--out DIR] [--keep]
 #                                       [--screen WxH] [--scale N] [--full] [SCENARIO...]
 #
-# SCENARIO is `iris`, `empty` or `docs` (default: iris and empty); see jetbrains/docker/ui/scenario.sh.
+# SCENARIO is `iris`, `empty`, `tikz` or `docs` (default: iris and empty); see jetbrains/docker/ui/scenario.sh.
 # Without --zip the plugin is built with `./gradlew buildPlugin` first. Screenshots go to DIR (default
 # notes/ux/jetbrains-shots) as <view>-<suffix>.png. --keep leaves the container running for
 # `docker exec -it acadus-jb-ui bash` (then `shot NAME` saves the screen to DIR/NAME.png).
