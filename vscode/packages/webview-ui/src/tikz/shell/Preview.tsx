@@ -27,7 +27,7 @@ function Problems(props: { store: Store; result: Extract<PreviewResult, { ok: fa
       <div class="tz-empty">
         <h2>TeX is not installed</h2>
         <p>
-          The preview compiles the picture with latexmk and dvisvgm. Install TeX Live or MacTeX and
+          The preview compiles the picture with LaTeX and dvisvgm. Install TeX Live or MacTeX and
           update the preview. Editing on the canvas works without it.
         </p>
       </div>

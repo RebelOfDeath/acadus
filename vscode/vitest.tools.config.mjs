@@ -13,7 +13,10 @@ export default defineConfig({
         find: /^@tikz-editor\/(core|lezer-tex|lezer-tikz)$/,
         replacement: `${vendor}/$1/src/index.ts`,
       },
-      { find: /^@tikz-editor\/(core|lezer-tex|lezer-tikz)\/(.*)$/, replacement: `${vendor}/$1/src/$2` },
+      {
+        find: /^@tikz-editor\/(core|lezer-tex|lezer-tikz)\/(.*)$/,
+        replacement: `${vendor}/$1/src/$2`,
+      },
     ],
   },
   test: {
