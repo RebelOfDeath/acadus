@@ -377,7 +377,7 @@ function findStatement(snapshot: SessionSnapshot, ids: ReadonlySet<string>): Sta
     }
     return undefined;
   };
-  return find(snapshot.parse.figure.body as unknown as Statement[]);
+  return find(snapshot.parse.figure.body);
 }
 
 /** The source with `[]` on the `\\matrix` the action styles, so that there is a place to write. */
@@ -450,7 +450,7 @@ function onCoordinate(handle: EditHandle): EditHandle {
     ...handle,
     sourceText: text,
     sourceRef: { ...handle.sourceRef, sourceSpan: { from, to: from + text.length } },
-  } as EditHandle;
+  };
 }
 
 /** The elements and handles an action names. */
