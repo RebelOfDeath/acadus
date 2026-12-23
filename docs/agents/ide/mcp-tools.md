@@ -439,6 +439,8 @@ These tools measure and edit TikZ pictures. They are in VS Code and, with the pa
 
 An element is named by its node name or by the id `acadus_tikz_inspect` gave it. Ids belong to one state of the file. Node names stay.
 
+Macros, `\foreach` loops, plots, grids and styles that would expand without end are cut off, with a diagnostic that names the cause. A picture that still takes more than 20 s to draw ends in an error, and the server goes on.
+
 The engine reads the definitions of the paper's preamble, without redefinitions of the font size commands such as `\small`, which some venue styles define in terms of themselves.
 
 #### `acadus_tikz_list`
