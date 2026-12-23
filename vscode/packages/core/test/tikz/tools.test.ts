@@ -38,6 +38,7 @@ interface Seen {
   x: number;
   y: number;
   width: number;
+  height: number;
   members?: string[];
 }
 
@@ -393,6 +394,9 @@ describe('acadus_tikz_import_image', () => {
       { op: 'addImage', image: path, name: 'img', width: 2, relativeTo: 'enc', side: 'above' },
     ]);
     expect(placed.isError, placed.text).toBe(false);
+    // The edit measures the image as a later look does.
+    const added = placed.json!.elements.find((e) => e.name === 'img')!;
+    expect(added.height).toBeCloseTo((await element('img')).height, 2);
     expect(await text()).toContain(`\\includegraphics[width=2cm]{${path}}`);
     expect((await element('img')).width).toBeCloseTo(2, 1);
     await edit([{ op: 'resize', element: 'img', width: 3 }]);

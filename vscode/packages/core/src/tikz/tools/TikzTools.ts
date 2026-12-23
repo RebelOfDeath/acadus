@@ -70,7 +70,12 @@ export class TikzTools {
     return { absolute, file: await relativize(this.workspace, absolute), source };
   }
 
-  private async open(file: string, wanted: number | null): Promise<Opened> {
+  /** `images` are those about to be added, so that they are measured at their real size. */
+  private async open(
+    file: string,
+    wanted: number | null,
+    images: readonly string[] = [],
+  ): Promise<Opened> {
     const read = await this.read(file);
     const pictures = findTikzPictures(read.source);
     if (pictures.length === 0) {
@@ -94,15 +99,19 @@ export class TikzTools {
         figureIndex: index,
         context: engineContext(context.context),
         preamble: context.context,
-        graphics: await this.graphics(read.absolute, read.source),
+        graphics: await this.graphics(read.absolute, read.source, images),
       },
       read.source,
     );
     return { ...read, index, pictures, context, picture };
   }
 
-  private async graphics(file: string, source: string): Promise<Map<string, GraphicAsset>> {
-    const names = graphicsNames(source);
+  private async graphics(
+    file: string,
+    source: string,
+    images: readonly string[],
+  ): Promise<Map<string, GraphicAsset>> {
+    const names = [...new Set([...graphicsNames(source), ...images])];
     if (names.length === 0) return new Map();
     const loaded = await this.workspace.get(TikzGraphicsServiceKey).load(file, names, { source });
     return new Map(Object.entries(loaded));
@@ -221,7 +230,10 @@ export class TikzTools {
     if (operations.length > MAX_OPERATIONS) {
       throw new ToolError(`At most ${MAX_OPERATIONS} operations in one call.`);
     }
-    const opened = await this.open(file, index);
+    const images = operations.flatMap((o) =>
+      o.op === 'addImage' && typeof o.image === 'string' ? [o.image.trim()] : [],
+    );
+    const opened = await this.open(file, index, images);
     const { picture, context, source } = opened;
     if (options.expectedHash !== null && options.expectedHash !== hashOf(source)) {
       throw new ToolError(
