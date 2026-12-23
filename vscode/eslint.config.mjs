@@ -19,8 +19,6 @@ export default defineConfig(
       'packages/tikz-engine/vendor/**',
       'packages/tikz-engine/types/**',
       'docs/**',
-      // Runs inside VS Code next to the extension; typed against the test suite's helpers, not part of the build.
-      'scripts/capture-current/driver.ts',
     ],
   },
   js.configs.recommended,
