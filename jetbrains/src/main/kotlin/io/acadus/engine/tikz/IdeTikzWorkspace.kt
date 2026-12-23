@@ -3,6 +3,7 @@ package io.acadus.engine.tikz
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.service
@@ -30,7 +31,11 @@ class IdeTikzWorkspace(private val project: Project) : TikzWorkspace {
     override val cacheDir: Path
         get() = Path.of(PathManager.getSystemPath(), "acadus", "tikz")
 
-    override val processes: TikzProcessRunner = IdeTikzProcessRunner
+    // An untrusted project's files are read, but no program is run on them.
+    override val processes: TikzProcessRunner = TikzProcessRunner { argv, cwd, env, timeoutMs, cancel ->
+        if (TrustedProjects.isProjectTrusted(project)) IdeTikzProcessRunner.run(argv, cwd, env, timeoutMs, cancel)
+        else TikzProcessResult(-1, startError = true, refusal = UNTRUSTED)
+    }
 
     private fun virtualFile(file: Path): VirtualFile? = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(file)
 
@@ -74,6 +79,8 @@ class IdeTikzWorkspace(private val project: Project) : TikzWorkspace {
         else -> null
     }
 }
+
+private const val UNTRUSTED = "This project is not trusted, so Acadus runs no programs on it. Trust the project to compile the picture."
 
 /** Runs TeX and the image converters with the environment of a login shell, so a GUI-started IDE finds them. */
 object IdeTikzProcessRunner : TikzProcessRunner {

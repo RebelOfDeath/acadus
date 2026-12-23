@@ -30,8 +30,10 @@ import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.ui.jcef.JBCefBrowserBase
+import com.intellij.ui.jcef.JBCefClient
 import com.intellij.ui.jcef.JBCefJSQuery
 import io.acadus.ui.AcadusNotifications
 import org.cef.browser.CefBrowser
@@ -54,7 +56,7 @@ import java.util.Base64
 import javax.swing.JComponent
 
 /** The editor-tab "file" of the diagram of one source file. Not on disk, so never restored on reopen. */
-class TikzDiagramVirtualFile(val source: VirtualFile, @Volatile var figureIndex: Int) : LightVirtualFile("Diagram: ${source.name}") {
+class TikzDiagramVirtualFile(val source: VirtualFile, @Volatile var figureIndex: Int) : LightVirtualFile("${source.name} (diagram)") {
     init {
         isWritable = false
     }
@@ -64,7 +66,7 @@ class TikzDiagramEditorProvider : FileEditorProvider, DumbAware {
     override fun accept(project: Project, file: VirtualFile): Boolean = file is TikzDiagramVirtualFile
     override fun createEditor(project: Project, file: VirtualFile): FileEditor = TikzDiagramEditor(project, file as TikzDiagramVirtualFile)
     override fun getEditorTypeId(): String = "acadus-tikz-diagram"
-    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
+    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_OTHER_EDITORS
 }
 
 /**
@@ -77,7 +79,10 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
     private val document = requireNotNull(FileDocumentManager.getInstance().getDocument(tab.source)) {
         "${tab.source.name} is not a text file"
     }
-    private val browser = JBCefBrowser.createBuilder().build()
+    // The query below is registered after the browser may already exist, which needs a pool set up before it:
+    // without one the page of every diagram but the first of a session gets no way to send messages.
+    private val client = JBCefApp.getInstance().createClient().apply { setProperty(JBCefClient.Properties.JS_QUERY_POOL_SIZE, 1) }
+    private val browser = JBCefBrowser.createBuilder().setClient(client).build()
     private val query = JBCefJSQuery.create(browser as JBCefBrowserBase)
     private val nonce = Base64.getEncoder().encodeToString(ByteArray(18).also { SecureRandom().nextBytes(it) })
 
@@ -88,6 +93,8 @@ class TikzDiagramEditor(private val project: Project, private val tab: TikzDiagr
     )
 
     init {
+        // Disposal runs in reverse order of registration: the query, the browser, then its client.
+        Disposer.register(this, client)
         Disposer.register(this, browser)
         Disposer.register(browser, query)
         Disposer.register(this, session)

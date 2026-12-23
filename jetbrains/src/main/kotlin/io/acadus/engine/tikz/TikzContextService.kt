@@ -10,7 +10,8 @@ data class TikzPreambleFile(val file: Path, val content: String)
 data class TikzContext(
     /**
      * Text for the diagram engine: the root document's preamble, with the definitions of the files it inputs and
-     * of its local packages written out. Empty when the document has its own preamble.
+     * of its local packages written out. Without the preamble when the document has its own. A document that
+     * uses `\acadusvalue` gets its definition here, with the current values.
      */
     val context: String,
     /** The same written out preamble, also for a document with its own. */
@@ -46,8 +47,14 @@ class TikzContextService(private val workspace: TikzWorkspace) {
 
         val dependencies = mutableListOf<TikzPreambleFile>()
         val inlined = inline(preamble, rootDir, dependencies, mutableSetOf(file), 0)
+        var context = if (ownPreamble) "" else inlined
+        val ids = TikzValues.referenced("$inlined\n$text")
+        if (ids.isNotEmpty()) {
+            val definitions = TikzValues.definitions(ids, workspace.values(rootDir).first)
+            context = "${context.trimEnd()}\n$definitions\n".removePrefix("\n")
+        }
         return TikzContext(
-            context = if (ownPreamble) "" else inlined,
+            context = context,
             inlined = inlined,
             preamble = preamble,
             ownPreamble = ownPreamble,

@@ -30,6 +30,8 @@ data class TikzProcessResult(
     val cancelled: Boolean = false,
     /** The program could not be started, for example because it is not installed. */
     val startError: Boolean = false,
+    /** Why it was not permitted to start, to be told apart from a missing program. */
+    val refusal: String? = null,
 ) {
     val succeeded get() = !timedOut && !cancelled && !startError && exitCode == 0
 }

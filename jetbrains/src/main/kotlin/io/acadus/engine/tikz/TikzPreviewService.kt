@@ -89,7 +89,7 @@ class TikzPreviewService(
             .filter { it.from >= from && it.to <= picture.from }
 
         val (values, content) = workspace.values(context.rootDir)
-        fun substitute(text: String) = VALUE_MACRO.replace(text) { m -> values[m.groupValues[1]]?.let { "{$it}" } ?: m.value }
+        fun substitute(text: String) = TikzValues.substitute(text, values)
 
         var preamble = context.preamble.trimEnd()
         if (!TikzTex.stripComments(preamble).contains("\\documentclass")) preamble = "\\documentclass{article}\\usepackage{amsmath}"
@@ -312,6 +312,8 @@ class TikzPreviewService(
             val result = workspace.processes.run(argv, cwd, env, remaining, cancel)
             if (result.cancelled || cancel.isCancelled) throw Cancelled()
             if (result.timedOut) throw failed(TOO_LONG)
+            // Not permitted to start, as in an untrusted project: say that, not that the program is missing.
+            result.refusal?.let { throw failed(it) }
             return result
         }
     }
@@ -326,7 +328,6 @@ class TikzPreviewService(
         private const val TOO_LONG = "TeX took too long and was stopped."
         private const val LOG_TAIL = 6000
         private const val KEPT_FORMATS = 8
-        private val VALUE_MACRO = Regex("""\\acadusvalue\s*\{([A-Za-z0-9_]+)\}""")
         private val STANDALONE_CLASS = Regex("""(\\documentclass\s*(?:\[[^\]]*\])?\s*)\{standalone\}""")
         private val MAGIC = Regex("""%\s*!TEX\s+(?:TS-)?program\s*=\s*(lualatex|xelatex)""", RegexOption.IGNORE_CASE)
         private val NEEDS_LUA = Regex(
@@ -343,6 +344,9 @@ class TikzPreviewService(
             listOfNotNull(if (withPreamble) "\\input{$PREAMBLE}" else null) + listOf(
                 "\\begin{document}",
                 "\\providecommand{\\acadusvalue}[1]{\\textbf{??}}",
+                // icml2026.sty warns at the end of a document that never printed the affiliations, and the warning
+                // does not survive the shipout below.
+                "\\ifcsname icml@noticeprintedtrue\\endcsname\\csname icml@noticeprintedtrue\\endcsname\\fi",
                 "\\ifdefined\\tikzexternaldisable\\tikzexternaldisable\\fi",
                 "\\input{$DEFINITIONS}",
                 "\\newbox\\acadustikzbox",

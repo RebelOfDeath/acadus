@@ -50,7 +50,7 @@ class TikzServicesTest : TestCase() {
     fun testDocumentWithItsOwnPreambleSendsNoContext() {
         val file = workspace.write("alone.tex", "\\documentclass{article}\n\\begin{document}\n$picture\\end{document}\n")
         val context = contexts.contextFor(file)
-        assertEquals("", context.context)
+        assertTrue("only the values are added", context.context.startsWith("\\newcommand{\\acadusvalue}"))
         assertTrue(context.ownPreamble)
         assertEquals(file, context.rootFile)
     }
@@ -182,5 +182,32 @@ class TikzServicesTest : TestCase() {
         assertEquals(TikzProblem("In the preamble of main.tex: Missing number, treated as zero."), problems[1])
         assertEquals(2, problems.size)
         assertEquals(3, TikzPreviewService.texProblems(output, ownPreamble = true, rootFile = null)[1].line)
+    }
+
+    fun testValuesReachTheCanvasContext() {
+        val figure = paper()
+        workspace.values = mapOf("acc" to "91.2")
+        val context = contexts.contextFor(figure)
+        assertTrue(context.context.contains("\\newcommand{\\acadusvalue}[1]{\\ifthenelse{\\equal{#1}{acc}}{91.2}{??}}"))
+        assertFalse(context.inlined.contains("ifthenelse"))
+        val alone = workspace.write("alone.tex", "\\documentclass{article}\n\\begin{document}\n$picture\\end{document}\n")
+        assertTrue(contexts.contextFor(alone).context.startsWith("\\newcommand{\\acadusvalue}"))
+    }
+
+    fun testARefusedProgramIsSaidAsSuch() {
+        val figure = paper()
+        workspace.program = { _, _, _ -> TikzProcessResult(-1, startError = true, refusal = "Not trusted.") }
+        val result = preview.preview(figure, workspace.readText(figure)!!, 0) as TikzCompile.Failed
+        assertEquals("failed", result.kind)
+        assertEquals("Not trusted.", result.problems.single().message)
+    }
+
+    fun testDroppedFiles() {
+        val image = workspace.write("img/a.png", TikzImageFormatsTest.png(4, 4))
+        assertEquals(TikzDropped.Image("a.png", image), TikzDropped.resolve(image.toUri().toString(), workspace.root))
+        listOf(
+            "https://example.com/a.png", "file:///etc/passwd", "file:///tmp/outside.png", "not a uri",
+            workspace.root.toUri().toString() + "img/%2e%2e/%2e%2e/x.png", workspace.root.toUri().toString() + "missing.png",
+        ).forEach { assertTrue(it, TikzDropped.resolve(it, workspace.root) is TikzDropped.Refused) }
     }
 }

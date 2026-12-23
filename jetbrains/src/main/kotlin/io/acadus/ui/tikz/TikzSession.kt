@@ -32,6 +32,8 @@ import com.intellij.util.Alarm
 import com.intellij.util.concurrency.AppExecutorUtil
 import io.acadus.engine.tikz.TikzCompile
 import io.acadus.engine.tikz.TikzContext
+import io.acadus.engine.tikz.TikzDropped
+import io.acadus.engine.tikz.TikzValues
 import io.acadus.engine.tikz.TikzGraphicsService
 import io.acadus.engine.tikz.TikzImport
 import io.acadus.engine.tikz.TikzTex
@@ -113,6 +115,10 @@ class TikzSession(
     @Volatile
     private var ownPreamble = false
 
+    /** The `\\acadusvalue` ids of the context the page has. */
+    @Volatile
+    private var valueIds = emptyList<String>()
+
     /** Image names the page asked for, with the revision it has. */
     private val graphics = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -188,6 +194,7 @@ class TikzSession(
                         is TikzMessages.Request.LoadGraphics -> loadGraphics(request.names)
                         is TikzMessages.Request.ImportImage -> importImage(request.name, request.dataBase64)
                         is TikzMessages.Request.PickImages -> pickImages()
+                        is TikzMessages.Request.ImportUris -> importUris(request.uris)
                         is TikzMessages.Request.RenderPreview -> renderPreview()
                         is TikzMessages.Request.AddLibraries -> JsonPrimitive(addLibraries(request.libraries))
                         is TikzMessages.Request.ExportPicture -> JsonPrimitive(exportPicture(request.format))
@@ -232,6 +239,7 @@ class TikzSession(
     private fun loadContext(): TikzContext {
         val source = text()
         ownPreamble = TikzTex.hasOwnPreamble(source)
+        valueIds = TikzValues.referenced(source)
         return services.contexts.contextFor(servicePath, source).also { context = it }
     }
 
@@ -280,7 +288,7 @@ class TikzSession(
         if (index < 0) index = figureIndex.coerceIn(0, maxOf(0, starts.size - 1))
         val moved = index != figureIndex
         follow(index, starts.getOrElse(index) { 0 })
-        if (TikzTex.hasOwnPreamble(source) != ownPreamble) scheduleContext()
+        if (TikzTex.hasOwnPreamble(source) != ownPreamble || TikzValues.referenced(source) != valueIds) scheduleContext()
         // The picture moved to another place in the document, which only `open` can say.
         if (moved) background.execute { sendOpen() } else emitDocument(source)
     }
@@ -506,29 +514,38 @@ class TikzSession(
         return imported(importBytes(name, data))
     }
 
-    private fun pickImages(): JsonElement {
-        val picked = ui.pickImages(servicePath.parent)
-        return buildJsonArray {
-            for (source in picked) {
-                val name = source.fileName.toString()
-                add(
-                    try {
-                        if (Files.size(source) > TikzGraphicsService.MAX_IMAGE_BYTES) {
-                            refusedImport("$name is larger than ${TikzGraphicsService.MAX_IMAGE_BYTES / (1024 * 1024)} MB.")
-                        } else {
-                            when (val result = importBytes(name, Files.readAllBytes(source))) {
-                                TikzImport.NeedsRaster -> refusedImport(
-                                    "No program here converts $name to PDF (rsvg-convert, inkscape or cairosvg). " +
-                                        "Drag it from the file manager onto the canvas to add it as a PNG.",
-                                )
-                                else -> imported(result)
-                            }
-                        }
-                    } catch (e: IOException) {
-                        refusedImport("$name could not be read: ${e.message ?: e}")
-                    },
-                )
+    private fun pickImages(): JsonElement = buildJsonArray {
+        for (source in ui.pickImages(servicePath.parent)) add(importFile(source))
+    }
+
+    /** Images dragged in by their URI. Only files of the project are read. */
+    private fun importUris(uris: List<String>): JsonElement = buildJsonArray {
+        for (uri in uris.take(MAX_DROPPED)) {
+            add(
+                when (val dropped = TikzDropped.resolve(uri, workspace.root)) {
+                    is TikzDropped.Image -> importFile(dropped.file)
+                    is TikzDropped.Refused -> refusedImport(dropped.reason)
+                },
+            )
+        }
+    }
+
+    private fun importFile(source: Path): JsonObject {
+        val name = source.fileName.toString()
+        return try {
+            if (Files.size(source) > TikzGraphicsService.MAX_IMAGE_BYTES) {
+                refusedImport("$name is larger than ${TikzGraphicsService.MAX_IMAGE_BYTES / (1024 * 1024)} MB.")
+            } else {
+                when (val result = importBytes(name, Files.readAllBytes(source))) {
+                    TikzImport.NeedsRaster -> refusedImport(
+                        "No program here converts $name to PDF (rsvg-convert, inkscape or cairosvg). " +
+                            "Drag it from the file manager onto the canvas to add it as a PNG.",
+                    )
+                    else -> imported(result)
+                }
             }
+        } catch (e: IOException) {
+            refusedImport("$name could not be read: ${e.message ?: e}")
         }
     }
 
@@ -607,6 +624,8 @@ class TikzSession(
     }
 
     companion object {
+        private const val MAX_DROPPED = 20
+
         private val LOG = logger<TikzSession>()
         private const val CONTEXT_DELAY_MS = 400
         private const val GRAPHICS_DELAY_MS = 300

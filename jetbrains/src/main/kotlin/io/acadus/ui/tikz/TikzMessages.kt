@@ -34,6 +34,7 @@ object TikzMessages {
         data class LoadGraphics(val names: List<String>) : Request
         data class ImportImage(val name: String, val dataBase64: String) : Request
         data object PickImages : Request
+        data class ImportUris(val uris: List<String>) : Request
         data object RenderPreview : Request
         data class AddLibraries(val libraries: List<String>) : Request
         data class ExportPicture(val format: String) : Request
@@ -113,6 +114,8 @@ object TikzMessages {
                 if (name == null || data == null) Request.Refused("The editor sent no image.") else Request.ImportImage(name, data)
             }
             "pickImages" -> Request.PickImages
+            "importUris" -> params["uris"].strings(MAX_NAMES)?.let { Request.ImportUris(it) }
+                ?: Request.Refused("The editor sent no files.")
             "renderPreview" -> Request.RenderPreview
             "addLibraries" -> params["libraries"].strings(MAX_NAMES)
                 ?.takeIf { names -> names.all { TikzTex.LIBRARY_NAME.matches(it) } }
