@@ -35,15 +35,21 @@ describe('curves to nodes', () => {
   });
 
   it('keep the points that are written when an anchor or a coordinate is given', async () => {
-    const { from, to } = await ends(`${NODES}\n\\draw (a.center) .. controls (1,1) and (2,1) .. (3.5,0);`);
+    const { from, to } = await ends(
+      `${NODES}\n\\draw (a.center) .. controls (1,1) and (2,1) .. (3.5,0);`,
+    );
     expect(from.x).toBeCloseTo(0, 3);
     expect(to.x / CM).toBeCloseTo(3.5, 3);
   });
 
   it('continue from a node that a curve has just reached', async () => {
     const source = `${NODES}\n\\draw (0,2) .. controls (0,1) .. (a) -- (b);`;
-    const snapshot = await new TikzSession().update({ source: `\\begin{tikzpicture}\n${source}\n\\end{tikzpicture}\n` });
-    const commands = snapshot.semantic.scene.elements.filter((e) => e.kind === 'Path').at(-1)!.commands;
+    const snapshot = await new TikzSession().update({
+      source: `\\begin{tikzpicture}\n${source}\n\\end{tikzpicture}\n`,
+    });
+    const commands = snapshot.semantic.scene.elements
+      .filter((e) => e.kind === 'Path')
+      .at(-1)!.commands;
     const line = commands.at(-1)!;
     expect(line.kind).toBe('L');
     if (line.kind === 'L') expect(line.to.x / CM).toBeLessThan(3.01);

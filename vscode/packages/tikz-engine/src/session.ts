@@ -17,6 +17,7 @@ import type { SvgRenderModel } from '@tikz-editor/core/svg/types';
 import { withTexGlyphOutlines } from '@tikz-editor/core/text/tex/fonts/glyph-outlines';
 import { createTexNodeTextEngine } from '@tikz-editor/core/text/tex-node-text-engine';
 import type { NodeTextEngine } from '@tikz-editor/core/text/types';
+import { withLibrariesTexNeeds } from './libraries';
 
 /** Offsets into the document text (UTF-16 units), end exclusive. */
 export interface TextRange {
@@ -198,7 +199,7 @@ export class TikzSession {
       figureIndex,
       svg: result.svg.svg,
       model: result.svg.model,
-      semantic: result.semantic,
+      semantic: withLibrariesTexNeeds(result.semantic, source),
       parse: result.parse,
       bounds: collectSourceWorldBounds(result.semantic.scene.elements),
       diagnostics: all.map((d) => ({
