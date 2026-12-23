@@ -158,8 +158,11 @@ export class TikzContextService {
         if (definitions.length > 0) packages.push(...loads, ...definitions);
       }
     }
-    let out = text;
-    for (const [written, content] of inputs) out = out.replace(written, () => content.trimEnd());
+    // Comments are matched too, so that the first mention, which may be one, is left alone.
+    let out = text.replace(
+      new RegExp(`(?<!\\\\)%.*|${INPUT.source}`, 'g'),
+      (written) => inputs.get(written)?.trimEnd() ?? written,
+    );
     if (packages.length > 0)
       out = `${out.trimEnd()}\n\\makeatletter\n${packages.join('\n')}\n\\makeatother\n`;
     return out;

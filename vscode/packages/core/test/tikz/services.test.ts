@@ -65,6 +65,16 @@ describe('context of a picture', () => {
     expect(found.context).not.toContain('\\begin{document}');
   });
 
+  it('writes a file out where TeX reads it, not where a comment names it', async () => {
+    const { context } = setup({
+      '/project/main.tex':
+        '\\documentclass{article}\n% \\input{macros}\n\\input{macros}\n\\begin{document}\n\\input{figures/a.tikz}\n\\end{document}\n',
+      '/project/macros.tex': '\\def\\one{1}\n\\def\\two{2}\n',
+    });
+    const found = await context.contextFor(FILE);
+    expect(found.context).toContain('% \\input{macros}\n\\def\\one{1}\n\\def\\two{2}');
+  });
+
   it('reads unsaved text of the root, and is empty for a document with its own preamble', async () => {
     const { context, platform } = setup();
     await platform.documents.replaceText('/project/macros.tex', '\\def\\unsaved{}\n');
