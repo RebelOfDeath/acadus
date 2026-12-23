@@ -35,3 +35,11 @@ export type ToolArgs = Readonly<Record<string, unknown>>;
 
 /** A table of handlers by tool name. Every toolset module exports one. */
 export type ToolHandlers = Readonly<Record<string, ToolHandler>>;
+
+/** A result that carries pictures besides its JSON, for clients that show image content. */
+export class ImageToolResult {
+  constructor(
+    readonly value: unknown,
+    readonly images: readonly { data: string; mimeType: string }[],
+  ) {}
+}

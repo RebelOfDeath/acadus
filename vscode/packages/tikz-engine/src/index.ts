@@ -1,6 +1,6 @@
 // The public face of the TikZ engine. Everything outside this package imports from here and never from
 // vendor/, so an upstream update touches this package only.
-export { TikzSession, parseFigures } from './session';
+export { TikzSession, parseFigures, smallestChange } from './session';
 export type {
   EditOutcome,
   EngineDiagnostic,
