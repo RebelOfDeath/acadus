@@ -66,7 +66,7 @@ class TikzDiagramEditorProvider : FileEditorProvider, DumbAware {
     override fun accept(project: Project, file: VirtualFile): Boolean = file is TikzDiagramVirtualFile
     override fun createEditor(project: Project, file: VirtualFile): FileEditor = TikzDiagramEditor(project, file as TikzDiagramVirtualFile)
     override fun getEditorTypeId(): String = "acadus-tikz-diagram"
-    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_OTHER_EDITORS
+    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
 }
 
 /**
