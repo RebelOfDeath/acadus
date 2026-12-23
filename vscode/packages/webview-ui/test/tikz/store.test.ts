@@ -11,7 +11,7 @@ interface Sent {
 }
 
 /** A host that records what the page asks for and answers when told to. */
-function host() {
+function host(changedMeanwhile?: { source: string }) {
   const sent: Sent[] = [];
   let listener: ((message: unknown) => void) | null = null;
   const transport: MessageTransport = {
@@ -31,10 +31,17 @@ function host() {
             result: { ok: true, svg: '<svg/>', durationMs: 1, version: 1 },
           }),
         );
-      if (m.type === 'request' && m.method === 'applyChange')
-        queueMicrotask(() =>
-          listener?.({ type: 'response', id: m.id, ok: true, result: { ok: true, version: 99 } }),
-        );
+      if (m.type === 'request' && m.method === 'applyChange') {
+        // The first change can find that the document is no longer the one the page had.
+        const stale = changedMeanwhile && changes(sent).length === 1;
+        queueMicrotask(() => {
+          if (stale) emit('document', { ...changedMeanwhile, version: 2, context: '' });
+          const result = stale
+            ? { ok: false, stale: true, reason: 'The document changed meanwhile.' }
+            : { ok: true, version: 99 };
+          listener?.({ type: 'response', id: m.id, ok: true, result });
+        });
+      }
     },
   };
   const emit = (name: string, payload: unknown): void =>
@@ -58,12 +65,18 @@ const changes = (sent: Sent[]) => sent.filter((m) => m.method === 'applyChange')
 describe('Store', () => {
   it('edits nothing while the newest source cannot be drawn', async () => {
     const { sent, transport, emit } = host();
-    const store = new Store(transport, engine);
+    class Fragile extends engine.TikzSession {
+      override update(input: Parameters<engine.TikzSession['update']>[0]) {
+        if (input.source.includes('unfinished')) return Promise.reject(new Error('unfinished'));
+        return super.update(input);
+      }
+    }
+    const store = new Store(transport, { ...engine, TikzSession: Fragile });
     emit('open', open(picture('  \\node (a) at (0,0) {A};')));
     await store.sync();
-    // Half typed: the engine cannot draw this, and the old picture stays on screen.
+    // The engine cannot draw this, and the old picture stays on screen.
     emit('document', {
-      source: picture('  \\draw decorate [decoration={crosses,\n  \\node (a) at (0,0) {A};'),
+      source: picture('  % unfinished\n  \\node (a) at (0,0) {A};'),
       version: 2,
       context: '',
     });
@@ -94,6 +107,35 @@ describe('Store', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(changes(sent)[0]?.params).toMatchObject({ baseVersion: 1 });
+    store.dispose();
+  });
+
+  const first = picture('  \\node (a) at (0,0) {A};');
+  const second = picture('  \\node (b) at (0,0) {B};');
+  it.each([
+    ['a picture was added above', 0, first, second + first, second.length],
+    ['the picture was edited as well', 0, first, first.replace('(0,0)', '(1,0)'), 0],
+    ['two pictures are alike', 1, first + first, second + first + first, 2 * first.length],
+    ['its twin was deleted', 0, first + first, first, undefined],
+    ['it is gone', 0, first + second, second, undefined],
+  ])('retries on the same picture when %s', async (_, figureIndex, source, next, at) => {
+    const { sent, transport, emit } = host({ source: next });
+    const store = new Store(transport, engine);
+    emit('open', { ...open(source), figureIndex });
+    await store.sync();
+    const done = await store.run(
+      { kind: 'updateNodeText', elementId: 'path:0', text: 'C' },
+      'Edit text',
+    );
+    expect(done).toBe(at !== undefined);
+    if (at === undefined) {
+      expect(changes(sent)).toHaveLength(1);
+      expect(store.state.message).toContain('which picture');
+    } else {
+      const range = (changes(sent)[1]!.params as { range: { from: number } }).range;
+      expect(range.from).toBeGreaterThanOrEqual(at);
+      expect(range.from).toBeLessThan(at + first.length);
+    }
     store.dispose();
   });
 

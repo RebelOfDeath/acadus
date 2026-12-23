@@ -52,3 +52,42 @@ export function shiftOffset(before: string, after: string, offset: number): numb
   if (offset >= before.length - end) return offset + after.length - before.length;
   return start;
 }
+
+interface Pictures {
+  source: string;
+  figures: readonly { range: { from: number; to: number } }[];
+}
+
+/**
+ * Which picture of `after` is picture `index` of `before`: the one with the same text, or, when the picture
+ * itself was edited, the one that starts where it started. Undefined when that is not certain.
+ * `changed` is the part of `before.source` that was replaced, by `length` characters.
+ */
+export function samePicture(
+  before: Pictures,
+  index: number,
+  after: Pictures,
+  changed: { from: number; to: number },
+  length: number,
+): number | undefined {
+  const figure = before.figures[index];
+  if (!figure) return undefined;
+  const textOf = (of: Pictures, at: number): string => {
+    const range = of.figures[at]!.range;
+    return of.source.slice(range.from, range.to);
+  };
+  const text = textOf(before, index);
+  const equal = (of: Pictures): number[] =>
+    of.figures.map((_, i) => i).filter((i) => textOf(of, i) === text);
+  const then = equal(before);
+  const now = equal(after);
+  if (now.length > 0) return now.length === then.length ? now[then.indexOf(index)] : undefined;
+  if (after.figures.length !== before.figures.length) return undefined;
+  const start = figure.range.from;
+  let moved: number;
+  if (start < changed.from) moved = start;
+  else if (start >= changed.to) moved = start + length - (changed.to - changed.from);
+  else return undefined;
+  const found = after.figures.findIndex((f) => f.range.from === moved);
+  return found === index ? found : undefined;
+}

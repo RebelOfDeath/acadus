@@ -12,7 +12,7 @@ import type { Editor, EditorState, Tool } from './editor';
 import type { EngineModule } from './engine';
 import { imageType, rasterizeSvg, toBase64 } from './images';
 import { PT_PER_CM, type Point } from './model/geometry';
-import { remapId, remapIds } from './model/remap';
+import { remapId, remapIds, samePicture } from './model/remap';
 import { SceneIndex } from './model/scene';
 import { addNodeName, addPictureStyles, freeName } from './model/source';
 import type {
@@ -53,6 +53,8 @@ export interface StoreOptions {
 
 const MESSAGE_MS = 8000;
 const NOT_DRAWN = 'The source cannot be drawn right now, so the picture cannot be edited.';
+const LOST_PICTURE =
+  'The source changed, and the editor cannot tell which picture this edit was for, so it was not made.';
 const DRAG_LOST = 'The source changed under the drag, so the drag was cancelled.';
 
 export function smallestChange(before: string, after: string) {
@@ -548,6 +550,11 @@ export class Store implements Editor {
         return false;
       }
       for (let attempt = 0; attempt < 2; attempt++) {
+        if (planned && !this.#follow(planned)) {
+          this.notify(LOST_PICTURE);
+          this.#dropTemp();
+          return false;
+        }
         await this.sync();
         const index = this.#index;
         if (!index || !planned) return false;
@@ -601,6 +608,30 @@ export class Store implements Editor {
       this.#dropTemp();
       return false;
     });
+  }
+
+  /**
+   * Keeps showing the picture the change was planned on, wherever the document has it now. The host says which
+   * picture it follows only later.
+   */
+  #follow(planned: SceneIndex): boolean {
+    const before = planned.snapshot;
+    const source = this.#doc.source;
+    if (source === before.source && this.#figureIndex === before.figureIndex) return true;
+    const change = smallestChange(before.source, source);
+    const found = samePicture(
+      before,
+      before.figureIndex,
+      { source, figures: this.engine.parseFigures(source) },
+      change.range,
+      change.text.length,
+    );
+    if (found === undefined) return false;
+    if (found !== this.#figureIndex) {
+      this.#figureIndex = found;
+      this.#invalidate();
+    }
+    return true;
   }
 
   #newerThan(version: number): Promise<void> {
