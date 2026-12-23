@@ -1,4 +1,5 @@
-import type { WorldBounds } from '@tikz-editor/core/coords/points';
+import { pt } from '@tikz-editor/core/coords/scalars';
+import { type WorldBounds, worldPoint } from '@tikz-editor/core/coords/points';
 import {
   applyEditAction,
   type EditAction,
@@ -251,18 +252,31 @@ export class TikzSession {
     const evaluateOptions = this.#evaluation.get(snapshot);
     const all = snapshot.semantic.editHandles;
     const handles = all.filter(writesCoordinate);
-    if (handles.length < all.length) {
+    if (handles.length < all.length && WRITES_POSITIONS.has(action.kind)) {
       const targets = targetsOf(action);
       const lost = all.some(
         (h) => !writesCoordinate(h) && (targets.has(h.sourceRef.sourceId) || targets.has(h.id)),
       );
       if (lost) return { ok: false, reason: NOT_WRITTEN_HERE };
     }
-    const result = applyEditAction(full, handles.map(onCoordinate), action, {
-      ...(evaluateOptions ? { evaluateOptions } : {}),
-      ...options,
-      parseOptions: this.parseOptions(snapshot),
-    });
+    const run = (source: string, parseOptions: EditParseOptions) =>
+      applyEditAction(source, handles.map(onCoordinate), placeable(full, snapshot, action), {
+        ...(evaluateOptions ? { evaluateOptions } : {}),
+        ...options,
+        parseOptions,
+      });
+    let result = run(full, this.parseOptions(snapshot));
+    if (result.kind === 'success' || result.kind === 'partial') {
+      if (breaksPicture(full, result.newSource, snapshot, action)) {
+        const opened = withOptionList(full, snapshot, action);
+        if (opened === undefined) return { ok: false, reason: CANNOT_PLACE };
+        const activeFigureId = snapshot.parse.activeFigureId;
+        result = run(opened, {
+          activeFigureId,
+          colorAliases: snapshot.semantic.colorAliases,
+        });
+      }
+    }
     if (result.kind === 'unsupported') return { ok: false, reason: result.reason };
     if (result.kind === 'error') return { ok: false, reason: result.message };
     const change = smallestChange(full, result.newSource);
@@ -286,6 +300,102 @@ export class TikzSession {
     };
   }
 }
+
+const CANNOT_PLACE = 'The editor cannot tell where to write this. Change it in the source.';
+
+/**
+ * Whether the result lost the `\begin` or `\end` of the picture, or changed text around it. The engine does that
+ * when it has no place for an option, as on a `\matrix` without an option list. Only a change of a style
+ * definition may touch what comes before the picture.
+ */
+function breaksPicture(
+  before: string,
+  after: string,
+  snapshot: SessionSnapshot,
+  action: EditAction,
+): boolean {
+  const figure = snapshot.parse.figures.find((f) => f.id === snapshot.parse.activeFigureId);
+  if (!figure) return false;
+  const text = before.slice(figure.span.from, figure.span.to);
+  const begin = /^\\begin\s*\{[^}]*\}/.exec(text)?.[0] ?? '';
+  const end = /\\end\s*\{[^}]*\}$/.exec(text)?.[0] ?? '';
+  if (!after.endsWith(end + before.slice(figure.span.to))) return true;
+  const actions =
+    action.kind === 'setProperties'
+      ? action.actions
+      : action.kind === 'setProperty'
+        ? [action]
+        : [];
+  if (actions.some((a) => a.level !== 'command')) return false;
+  return !after.startsWith(before.slice(0, figure.span.from) + begin);
+}
+
+/**
+ * A copy is moved by the engine itself, which writes a node's `at={(x,y)}` option as a bare coordinate. Such a
+ * copy is placed on its original instead.
+ */
+function placeable(source: string, snapshot: SessionSnapshot, action: EditAction): EditAction {
+  if (action.kind !== 'duplicateElements' && action.kind !== 'pasteStatements') return action;
+  const copied =
+    action.kind === 'pasteStatements'
+      ? action.snippets
+      : action.elementIds.map((id) => {
+          const span = findStatement(snapshot, new Set([id]))?.span;
+          return span ? source.slice(span.from, span.to) : '';
+        });
+  if (!copied.some((statement) => /\[[^\]]*\bat\s*=/.test(statement))) return action;
+  return { ...action, delta: worldPoint(pt(0), pt(0)) };
+}
+
+function findStatement(snapshot: SessionSnapshot, ids: ReadonlySet<string>): Statement | undefined {
+  const find = (list: readonly Statement[]): Statement | undefined => {
+    for (const statement of list) {
+      if (ids.has(statement.id)) return statement;
+      const inner = find(statement.body ?? []);
+      if (inner) return inner;
+    }
+    return undefined;
+  };
+  return find(snapshot.parse.figure.body as unknown as Statement[]);
+}
+
+/** The source with `[]` on the `\\matrix` the action styles, so that there is a place to write. */
+function withOptionList(
+  source: string,
+  snapshot: SessionSnapshot,
+  action: EditAction,
+): string | undefined {
+  const targets = targetsOf(action);
+  if (action.kind === 'setProperties') for (const a of action.actions) targets.add(a.elementId);
+  const statement = findStatement(snapshot, targets);
+  if (!statement) return undefined;
+  const at = statement.span.from + '\\matrix'.length;
+  if (!source.startsWith('\\matrix', statement.span.from) || /^\s*\[/.test(source.slice(at)))
+    return undefined;
+  return `${source.slice(0, at)}[]${source.slice(at)}`;
+}
+
+interface Statement {
+  id: string;
+  span: TextRange;
+  body?: Statement[];
+}
+
+/** The actions that write coordinates where a handle points. The others keep or remove whole statements. */
+const WRITES_POSITIONS: ReadonlySet<EditAction['kind']> = new Set([
+  'moveElement',
+  'moveElements',
+  'moveHandle',
+  'resizeElement',
+  'rotateElement',
+  'alignElements',
+  'distributeElements',
+  'connectHandle',
+  'deletePathPoint',
+  'insertPathPoint',
+  'splitPath',
+  'joinPaths',
+]);
 
 const NOT_WRITTEN_HERE =
   'A macro, loop or other construct writes this position, so change it in the source.';

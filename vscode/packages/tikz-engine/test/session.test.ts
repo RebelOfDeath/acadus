@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type GraphicAsset, TikzSession, parseFigures, pt, worldPoint } from '../src/index';
+import {
+  type EditAction,
+  type GraphicAsset,
+  TikzSession,
+  parseFigures,
+  pt,
+  worldPoint,
+} from '../src/index';
 import { smallestChange } from '../src/session';
 
 const FIGURE = String.raw`% keep   this comment
@@ -142,5 +149,64 @@ describe('moves that must not destroy source', () => {
       ok: true,
       source: `\\begin{tikzpicture}\n${statement.replace('(1,2)', '(2,3)')}\n\\end{tikzpicture}\n`,
     });
+  });
+});
+
+describe('edits that must keep the picture', () => {
+  const picture = (body: string) => `\\begin{tikzpicture}\n${body}\n\\end{tikzpicture}\n`;
+  const fill = async (source: string) => {
+    const { session } = await open(source);
+    return session.apply({
+      kind: 'setProperty',
+      elementId: 'path:0',
+      level: 'command',
+      key: 'fill',
+      value: 'red',
+    });
+  };
+
+  it.each([
+    ['', String.raw`\matrix {`, String.raw`\matrix[fill=red] {`],
+    ['', String.raw`\matrix (m) {`, String.raw`\matrix[fill=red] (m) {`],
+    [
+      '\\documentclass{article}\n\\begin{document}\n',
+      String.raw`\matrix {`,
+      String.raw`\matrix[fill=red] {`,
+    ],
+  ])('colors a matrix that has no option list', async (head, written, styled) => {
+    const tail = head ? '\\end{document}\n' : '';
+    const source = head + picture(`${written}\n  A & B \\\\\n};`) + tail;
+    expect(await fill(source)).toMatchObject({ ok: true, source: source.replace(written, styled) });
+  });
+
+  it('changes the command of a path that gets a fill', async () => {
+    const source = picture(String.raw`\path[draw] (0,0) rectangle (1,1);`);
+    expect(await fill(source)).toMatchObject({ ok: true });
+  });
+
+  it('places a copy on its original when moving it would break its at option', async () => {
+    const statement = String.raw`\node[at={(1,2)}] {x};`;
+    const { session } = await open(picture(statement));
+    const delta = worldPoint(pt(10), pt(-10));
+    const actions: EditAction[] = [
+      { kind: 'duplicateElements', elementIds: ['path:0'], delta },
+      { kind: 'pasteStatements', snippets: [statement], delta },
+    ];
+    for (const action of actions) {
+      const outcome = session.apply(action);
+      expect(outcome.ok && outcome.source.match(/at=\{\(1,2\)\}/g)).toHaveLength(2);
+    }
+  });
+
+  it('deletes a macro call, which only its position cannot be edited', async () => {
+    const source = picture(
+      String.raw`\newcommand{\mark}[1]{\node at (#1,0) {X};}` + '\n' + String.raw`\mark{2}`,
+    );
+    const { session } = await open(source);
+    const outcome = session.apply({
+      kind: 'deleteElements',
+      elementIds: ['unknown-statement:1'],
+    });
+    expect(outcome.ok && outcome.source).not.toContain('\\mark{2}');
   });
 });
