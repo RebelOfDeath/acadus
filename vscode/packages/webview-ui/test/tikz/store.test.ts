@@ -22,6 +22,15 @@ function host() {
     postMessage(message: unknown) {
       const m = message as Sent;
       sent.push(m);
+      if (m.type === 'request' && m.method === 'renderPreview')
+        queueMicrotask(() =>
+          listener?.({
+            type: 'response',
+            id: m.id,
+            ok: true,
+            result: { ok: true, svg: '<svg/>', durationMs: 1, version: 1 },
+          }),
+        );
       if (m.type === 'request' && m.method === 'applyChange')
         queueMicrotask(() =>
           listener?.({ type: 'response', id: m.id, ok: true, result: { ok: true, version: 99 } }),
@@ -85,6 +94,18 @@ describe('Store', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(changes(sent)[0]?.params).toMatchObject({ baseVersion: 1 });
+    store.dispose();
+  });
+
+  it('marks the TeX preview as old when an image or an included file changes', async () => {
+    const { transport, emit } = host();
+    const store = new Store(transport, engine);
+    emit('open', open(picture('  \\node (a) at (0,0) {A};')));
+    await store.sync();
+    await store.renderPreview();
+    expect(store.state.preview?.outdated).toBe(false);
+    emit('graphicsChanged', { names: [] });
+    expect(store.state.preview?.outdated).toBe(true);
     store.dispose();
   });
 });

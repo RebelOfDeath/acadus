@@ -352,7 +352,8 @@ export class Store implements Editor {
       this.#graphics.delete(name);
       this.#requestedGraphics.delete(name);
     }
-    this.#invalidate();
+    // The compiled picture was made with the old files.
+    this.#changed();
   }
 
   // Rendering.
