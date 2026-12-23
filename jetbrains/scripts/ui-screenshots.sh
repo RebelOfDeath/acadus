@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the plugin in PyCharm inside a Linux container on Xvfb and takes the UX study screenshots, so no
+# Runs the plugin in PyCharm inside a Linux container on Xvfb and takes screenshots, so no
 # IDE window opens on this machine. Needs Docker; the first run downloads PyCharm (about 1.2 GB) into
 # the image.
 #
@@ -8,7 +8,7 @@
 #
 # SCENARIO is `iris`, `empty`, `tikz` or `docs` (default: iris and empty); see jetbrains/docker/ui/scenario.sh.
 # Without --zip the plugin is built with `./gradlew buildPlugin` first. Screenshots go to DIR (default
-# notes/ux/jetbrains-shots) as <view>-<suffix>.png. --keep leaves the container running for
+# jetbrains/build/ui-screenshots) as <view>-<suffix>.png. --keep leaves the container running for
 # `docker exec -it acadus-jb-ui bash` (then `shot NAME` saves the screen to DIR/NAME.png).
 # --screen sets the Xvfb screen (default 1600x1000) and --scale the IDE's scale factor. --full keeps the
 # screenshots as taken; by default they are shrunk to 1200 pixels wide with a 128 colour palette.
@@ -20,7 +20,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(cd "$here/.." && pwd)
-zip="" suffix="after" out="$repo/notes/ux/jetbrains-shots" keep=0 full=0 screen="" scale="" scenarios=()
+zip="" suffix="after" out="$repo/jetbrains/build/ui-screenshots" keep=0 full=0 screen="" scale="" scenarios=()
 while [ $# -gt 0 ]; do
   case $1 in
     --zip) zip=$2; shift 2 ;;

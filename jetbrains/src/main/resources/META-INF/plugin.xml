@@ -27,8 +27,6 @@
     <depends optional="true" config-file="acadus-texify.xml">nl.rubensten.texifyidea</depends>
     <!-- Acadus tools on the IDE's built-in MCP server, for AI agents connected to the IDE -->
     <depends optional="true" config-file="acadus-mcp.xml">com.intellij.mcpServer</depends>
-    <!-- ONB3: IDE Features Trainer course; EP registration is commented-out until training plugin dep is wired -->
-    <depends optional="true" config-file="acadus-ift.xml">training</depends>
 
     <resource-bundle>messages.AcadusBundle</resource-bundle>
 

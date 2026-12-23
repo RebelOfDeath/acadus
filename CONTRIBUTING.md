@@ -85,7 +85,7 @@ programs and stay out of `check`.
 Linux container on Xvfb:
 
 ```sh
-jetbrains/scripts/ui-screenshots.sh                 # builds the plugin, runs both walks, writes notes/ux/jetbrains-shots/*-after.png
+jetbrains/scripts/ui-screenshots.sh                 # builds the plugin, runs both walks, writes jetbrains/build/ui-screenshots/*-after.png
 jetbrains/scripts/ui-screenshots.sh --keep iris     # one walk, and the container stays up
 docker exec -it acadus-jb-ui bash                    # then: shot NAME saves the screen, xdotool drives the IDE
 ```

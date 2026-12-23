@@ -31,7 +31,7 @@ All Acadus packages now share one version and are released together, starting wi
 ### Changed
 
 - The plugin's vendor on the JetBrains Marketplace is Acadus (https://acadus.io).
-- The UX study in `notes/ux/jetbrains-study.md` led to these changes. The Overview shows one line per feature with its state (`Not connected`, `6 papers`, the template), the longer text as a tooltip, and before initialization only **Initialize Research Project...**. Done checklist steps lose their links.
+- A UX study led to these changes. The Overview shows one line per feature with its state (`Not connected`, `6 papers`, the template), the longer text as a tooltip, and before initialization only **Initialize Research Project...**. Done checklist steps lose their links.
 - The Issues tab folds the stale results of a producer that share a reason into one expandable row (`train: 16 results stale, input changed`).
 - The rewrite review dialog says which value changed from what to what and in which file, wraps long lines, counts a series (**Proposed Prose Rewrite 2 of 4**) and offers **Reject Remaining**. The regeneration summary says how many of the proposed rewrites were approved.
 - A stale value in the editor says which value, why and from which producer. The gutter tooltip shows the produced date as a date and a short commit.

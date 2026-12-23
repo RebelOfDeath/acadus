@@ -1,7 +1,7 @@
 """A turn of a conversation: the person's words stored, a reply through the Ask engines, and ideas drawn out of the
 turn as suggestions a person accepts or drops.
 
-Four steps (design/ideation.md, "A turn, step by step"):
+Four steps (see docs/agents/kb/ideation.md):
 
 1. The person's turn is stored first, under the writer lock, and the lock is released before any model call.
 2. The reply comes from the same engines as Ask (`claude -p`, `codex exec`, or the harness) with the KB's read tools
