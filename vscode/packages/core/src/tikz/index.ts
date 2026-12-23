@@ -5,3 +5,4 @@ export * from './tex';
 export * from './TikzContextService';
 export * from './TikzGraphicsService';
 export * from './TikzPreviewService';
+export * from './values';

@@ -6,11 +6,9 @@ import {
   CancellationTokenSource,
   NEVER_CANCELLED,
   type ProcessResult,
-  PropagationServiceKey,
   processSucceeded,
   serviceKey,
 } from '../contracts';
-import { parseGeneratedValuesContent } from '../latex/generatedValues';
 import { type TikzContext, TikzContextServiceKey } from './TikzContextService';
 import { TikzGraphicsServiceKey } from './TikzGraphicsService';
 import {
@@ -21,6 +19,7 @@ import {
   keepLines,
   stripComments,
 } from './tex';
+import { readValues, substituteValues } from './values';
 
 export type TikzExportFormat = 'pdf' | 'svg' | 'png' | 'tex';
 
@@ -60,7 +59,6 @@ const JOB = 'acadus-tikz-preview';
 const TIME_LIMIT_MS = 60_000;
 const LOG_TAIL = 6000;
 const KEPT_FORMATS = 8;
-const VALUE_MACRO = /\\acadusvalue\s*\{([A-Za-z0-9_]+)\}/g;
 /** Packages that change how a picture looks, kept in the standalone export. Layout and venue packages are not. */
 const STANDALONE_PACKAGES =
   /^(amsmath|amssymb|amsfonts|mathtools|bm|bbm|dsfont|xcolor|color|graphicx|tikz[\w-]*|pgf[\w-]*|fontenc|inputenc|times|helvet|courier|mathptmx|newtxtext|newtxmath|libertine|lmodern|siunitx|nicefrac|array|multirow|booktabs|fontspec|unicode-math)$/;
@@ -175,12 +173,8 @@ export class TikzPreviewService {
       (d) => d.from >= from && d.to <= picture.from,
     );
 
-    const { values, content } = await this.values(context);
-    const substitute = (text: string): string =>
-      text.replace(VALUE_MACRO, (written, id: string) => {
-        const value = values.get(id);
-        return value === undefined ? written : `{${value}}`;
-      });
+    const { values, content } = await readValues(this.workspace, context.rootDir);
+    const substitute = (text: string): string => substituteValues(text, values);
 
     let preamble = context.preamble.trimEnd();
     if (!/\\documentclass/.test(stripComments(preamble))) {
@@ -218,26 +212,6 @@ export class TikzPreviewService {
       unicode: this.unicodeProgram(context, source),
       needsPdf,
     };
-  }
-
-  /** The values `\acadusvalue` stands for, from the generated values file. */
-  private async values(
-    context: TikzContext,
-  ): Promise<{ values: Map<string, string>; content: string }> {
-    try {
-      await this.workspace.tryGet(PropagationServiceKey)?.ensureValuesFileWritten();
-    } catch {
-      // The preview then shows the values as unknown.
-    }
-    const setting = this.workspace.platform.settings.get('acadus.latex.generatedValuesPath');
-    for (const file of [
-      this.workspace.resolve(setting),
-      path.join(context.rootDir, 'acadus-values.tex'),
-    ]) {
-      const content = await this.fs.readText(file).catch(() => undefined);
-      if (content !== undefined) return { values: parseGeneratedValuesContent(content), content };
-    }
-    return { values: new Map(), content: '' };
   }
 
   private unicodeProgram(context: TikzContext, source: string): 'lualatex' | 'xelatex' | undefined {
@@ -408,7 +382,10 @@ export class TikzPreviewService {
     if (!version) {
       version = this.workspace.platform.process
         .run({ argv: [program, '--version'], timeoutMs: 10_000 })
-        .then((r) => r.stdout.split('\n')[0] ?? '');
+        .then((r) => {
+          if (r.startError) this.versions.delete(program);
+          return r.stdout.split('\n')[0] ?? '';
+        });
       this.versions.set(program, version);
     }
     return version;
@@ -524,6 +501,14 @@ class Run {
     });
     if (result.cancelled) throw new Cancelled();
     if (result.timedOut) throw timeout;
+    // Not permitted to start, as in an untrusted workspace: say that, not that the program is missing.
+    if (result.startError?.code === 'EPERM') {
+      throw new Failed({
+        ok: false,
+        kind: 'failed',
+        problems: [{ message: result.startError.message }],
+      });
+    }
     return result;
   }
 }

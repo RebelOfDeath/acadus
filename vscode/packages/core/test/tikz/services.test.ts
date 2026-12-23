@@ -249,3 +249,37 @@ describe('preview', () => {
     );
   });
 });
+
+describe('generated values and trust', () => {
+  const picture = (id: string): string =>
+    `\\begin{tikzpicture}\\node{\\acadusvalue{${id}}};\\end{tikzpicture}\n`;
+
+  it('puts the current values of a picture into its context', async () => {
+    const { context } = setup({
+      '/project/acadus-values.tex':
+        '\\expandafter\\def\\csname acadus@acc\\endcsname{0.91}\n\\expandafter\\def\\csname acadus@other\\endcsname{7}\n',
+    });
+    const found = await context.contextFor(FILE, picture('acc'));
+    expect(found.context).toContain('\\ifthenelse{\\equal{#1}{acc}}{0.91}');
+    expect(found.context).not.toContain('{other}');
+    const own = await context.contextFor(
+      '/project/own.tex',
+      `\\documentclass{article}\\begin{document}\n${picture('acc')}\\end{document}\n`,
+    );
+    expect(own.context).toContain('{0.91}');
+    expect(own.context).not.toContain('documentclass');
+  });
+
+  it('says that the workspace is not trusted when programs may not start', async () => {
+    const { preview, platform } = setup();
+    const message = 'This workspace is not trusted.';
+    platform.process.when(['**'], { startError: { code: 'EPERM', message } });
+    const request = { file: FILE, source: PICTURE, figureIndex: 0 };
+    expect(await preview.preview(request)).toMatchObject({
+      ok: false,
+      kind: 'failed',
+      problems: [{ message }],
+    });
+    expect(await preview.export(request, 'pdf')).toMatchObject({ ok: false, kind: 'failed' });
+  });
+});

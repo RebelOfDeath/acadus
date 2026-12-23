@@ -4,6 +4,7 @@ import { LaTeXProjectServiceKey } from '../latex/LaTeXProjectService';
 import { TexFilesKey } from '../latex/TexFiles';
 import { type PaperWidth, paperWidths } from './paperWidths';
 import { collectDefinitions, documentStart, hasOwnPreamble, stripComments } from './tex';
+import { readValues, referencedValues, valueDefinitions } from './values';
 
 /** A local file that a preamble reads. */
 export interface PreambleFile {
@@ -15,7 +16,8 @@ export interface PreambleFile {
 export interface TikzContext {
   /**
    * Text for the diagram engine: the root document's preamble, with the definitions of the files it inputs and
-   * of its local packages written out. Empty when the document has its own preamble.
+   * of its local packages written out. Without the preamble when the document has its own. A document that
+   * uses `\acadusvalue` gets its definition here, with the current values.
    */
   readonly context: string;
   /** The same written out preamble, also for a document with its own. */
@@ -56,8 +58,14 @@ export class TikzContextService {
 
     const dependencies: PreambleFile[] = [];
     const inlined = await this.inline(preamble, rootDir, dependencies, new Set([file]), 0);
+    let context = ownPreamble ? '' : inlined;
+    const ids = referencedValues(`${inlined}\n${text}`);
+    if (ids.length > 0) {
+      const { values } = await readValues(this.workspace, rootDir);
+      context = `${context.trimEnd()}\n${valueDefinitions(ids, values)}\n`.replace(/^\n/, '');
+    }
     return {
-      context: ownPreamble ? '' : inlined,
+      context,
       inlined,
       preamble,
       ownPreamble,
