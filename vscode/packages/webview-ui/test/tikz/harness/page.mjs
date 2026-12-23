@@ -76,6 +76,24 @@ const THEMES = {
   },
 };
 
+THEMES['high-contrast'] = {
+  class: 'vscode-high-contrast',
+  vars: {
+    ...THEMES.dark.vars,
+    foreground: '#ffffff',
+    'editor-background': '#000000',
+    'sideBar-background': '#000000',
+    'panel-border': '#6fc3df',
+    contrastBorder: '#6fc3df',
+    contrastActiveBorder: '#f38518',
+    focusBorder: '#f38518',
+    descriptionForeground: '#ffffff',
+    'icon-foreground': '#ffffff',
+    'input-background': '#000000',
+    'input-foreground': '#ffffff',
+  },
+};
+
 const TYPES = {
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',

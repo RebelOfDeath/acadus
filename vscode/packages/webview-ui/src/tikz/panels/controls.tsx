@@ -263,6 +263,8 @@ export function ColorField(props: {
         id={id}
         type="button"
         class="tikz-input tikz-color__button"
+        // The label names the field; without this a screen reader would not say which color it holds.
+        aria-label={`${props.label}: ${props.mixed ? 'mixed' : value || 'none'}`}
         aria-expanded={open}
         disabled={props.disabled}
         onClick={() => setOpen(!open)}

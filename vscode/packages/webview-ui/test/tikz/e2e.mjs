@@ -3,7 +3,7 @@
 //
 //   node packages/webview-ui/esbuild.tikz.mjs   (run it in packages/webview-ui)
 //   node packages/webview-ui/test/tikz/e2e.mjs [--shots <dir>] [--only <substring>]
-/* global window, document, DataTransfer, ClipboardEvent, File, DragEvent -- functions passed to the page run in the browser */
+/* global window, document, DataTransfer, ClipboardEvent, File, DragEvent, atob -- functions passed to the page run in the browser */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -630,6 +630,135 @@ const tests = {
     await page.evaluate(() => (window.fakeHost.previewResult = 'ok'));
   },
 
+  async 'a block is dragged from the palette to a place on the canvas'() {
+    await h.open(FIGURE);
+    await page.click('#tz-tab-blocks');
+    const to = await h.client(2, 3);
+    const box = await page.locator('.tz-canvas').boundingBox();
+    await page
+      .locator('.tikz-block[title="Insert process box"]')
+      .dragTo(page.locator('.tz-canvas'), {
+        targetPosition: { x: to.x - box.x, y: to.y - box.y },
+      });
+    await h.settle();
+    const source = await h.source();
+    assert.match(source, /module\/\.style=/);
+    const [x, y] = coords(source, 'step');
+    near(x, 2, 0.15, 'x');
+    near(y, 3, 0.15, 'y');
+    assert.equal((await h.edits()).filter((label) => /Insert/.test(label)).length, 1);
+  },
+
+  async 'a block is inserted by a click and does not take over a style of the picture'() {
+    await h.open(FIGURE.replace('box/.style', 'module/.style={fill=red}, box/.style'));
+    await page.click('#tz-tab-blocks');
+    await page.click('.tikz-block[title="Insert process box"]');
+    await h.settle();
+    const source = await h.source();
+    assert.match(source, /module\/\.style=\{fill=red\}/);
+    assert.match(source, /module2\/\.style=\{draw=black!65/);
+    assert.match(source, /\\node\[module2\] \(step\)/);
+  },
+
+  async 'layers reorder by dragging and group from the keyboard'() {
+    await h.open(FIGURE);
+    await page.click('#tz-tab-layers');
+    const row = (text) => page.locator('[role=treeitem]', { hasText: text });
+    await row('Encoder').dragTo(row('Decoder'), { targetPosition: { x: 40, y: 20 } });
+    await h.settle();
+    let source = await h.source();
+    assert.ok(source.indexOf('(dec)') < source.indexOf('(enc)'), source);
+    await row('Encoder').click();
+    await row('Decoder').click({ modifiers: ['Shift'] });
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+g' : 'Control+g');
+    await h.settle();
+    source = await h.source();
+    assert.match(source, /\\begin\{scope\}[\s\S]*\(dec\)[\s\S]*\(enc\)[\s\S]*\\end\{scope\}/);
+  },
+
+  async 'a group has its own options and is entered by a double-click'() {
+    await h.open(
+      '\\begin{tikzpicture}\n\\begin{scope}\n  \\node[draw] (a) at (0,0) {A};\n  \\node[draw] (b) at (3,0) {B};\n\\end{scope}\n\\node[draw] (c) at (0,-2) {C};\n\\end{tikzpicture}\n',
+    );
+    const a = await h.on('a');
+    await page.mouse.click(a.x, a.y);
+    await page.waitForSelector('text=Double-click the group to edit what is inside it.');
+    const options = page.locator('details', { hasText: 'Group options' });
+    await options.getByRole('button', { name: 'Fill: none' }).click();
+    await options.getByRole('button', { name: 'red', exact: true }).click();
+    await h.settle();
+    assert.match(await h.source(), /\\begin\{scope\}\[fill=red\]/);
+    const c = await h.on('c');
+    await page.keyboard.down('Shift');
+    await page.mouse.click(c.x, c.y);
+    await page.keyboard.up('Shift');
+    await page.waitForSelector('text=The selection holds a group');
+    await page.mouse.click(5 + a.x - 200, a.y - 150);
+    const again = await h.on('a');
+    await page.mouse.dblclick(again.x, again.y);
+    await page.waitForSelector('textarea[aria-label="Text in TeX"]');
+    assert.equal((await h.state()).selection.length, 1);
+    assert.ok(!(await h.state()).selection[0].startsWith('scope:'));
+  },
+
+  async 'a color chosen in the inspector is written to the node'() {
+    await h.open(FIGURE);
+    const at = await h.on('enc', -0.3, 0);
+    await page.mouse.click(at.x, at.y);
+    await page.getByRole('button', { name: 'Fill color: blue!12' }).click();
+    await page.getByLabel('Fill color in TikZ notation').fill('orange!30');
+    await page.keyboard.press('Enter');
+    await h.settle();
+    assert.match(await h.source(), /\\node\[box, fill=orange!30\] \(enc\)/);
+  },
+
+  async 'scrubbing a number is one undo step'() {
+    await h.open(FIGURE);
+    const at = await h.on('enc', -0.3, 0);
+    await page.mouse.click(at.x, at.y);
+    const label = page.locator('.tikz-row__label--scrub', { hasText: /^X$/ }).first();
+    const box = await label.boundingBox();
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await h.drag(from, { x: from.x + 40, y: from.y }, { steps: 20 });
+    await h.settle();
+    assert.equal((await h.edits()).length, 1);
+    assert.ok(coords(await h.source(), 'enc')[0] > 0.2);
+    await page.click('.tz-rail button[aria-label^="Undo"]');
+    await h.settle();
+    assert.equal(await h.source(), FIGURE);
+  },
+
+  async 'the width of an image is set in the inspector'() {
+    await h.open(FIGURE);
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwQZYAwAR8oH+Rq28akAAAAASUVORK5CYII=';
+    await page.evaluate((data) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(
+        new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], 'sample.png', {
+          type: 'image/png',
+        }),
+      );
+      const canvas = document.querySelector('.tz-canvas');
+      const box = canvas.getBoundingClientRect();
+      const event = new DragEvent('drop', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: transfer,
+        clientX: box.x + 100,
+        clientY: box.y + 100,
+      });
+      canvas.dispatchEvent(event);
+    }, png);
+    await page.waitForFunction(() => window.fakeHost.source.includes('includegraphics'));
+    await h.settle();
+    const field = page.getByLabel('Image width');
+    await field.fill('3');
+    await field.press('Enter');
+    await h.settle();
+    assert.match(await h.source(), /\\includegraphics\[[^\]]*width=3cm/);
+  },
+
   async 'states: empty, no picture, unreadable, read only'() {
     await h.open('\\begin{tikzpicture}\n\\end{tikzpicture}\n');
     await page.waitForSelector('text=The picture is empty');
@@ -659,6 +788,17 @@ for (const [name, test] of Object.entries(tests)) {
     console.log(`FAIL  ${name}\n${error.stack}\n${session.errors.join('\n')}`);
     await h.shot(`failed-${name.replace(/\W+/g, '-')}`);
   }
+  await session.browser.close();
+}
+// High contrast is looked at, not asserted beyond loading without errors.
+if (shots && !only) {
+  session = await openEditor({ theme: 'high-contrast' });
+  page = session.page;
+  await h.open(FIGURE);
+  const at = await h.on('enc', -0.3, 0);
+  await page.mouse.click(at.x, at.y);
+  await h.shot('high-contrast');
+  if (session.errors.length) failed++;
   await session.browser.close();
 }
 console.log(failed ? `${failed} failed` : 'all passed');

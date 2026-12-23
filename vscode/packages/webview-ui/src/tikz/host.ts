@@ -1,7 +1,16 @@
 import type { MessageTransport } from '../protocol';
 import type { PageStateStore } from '../kit/host';
 
-/** What a host that is not VS Code puts on `window` before the page's script runs. */
+/**
+ * The adapter for a host that is not VS Code, such as the JetBrains plugin's JCEF browser. Keep it stable.
+ *
+ * Before `editor.js` (an ES module) runs, the host sets `window.acadusHost`. It loads `editor.css`, gives the page an
+ * empty `<div id="root">`, and the page mounts itself there; a root with `data-manual` is left for the host to pass to
+ * the exported `mount(root, { host })`, which returns a function that takes the page down again.
+ *
+ * Messages are the envelopes of `../protocol`, as plain objects, with the requests and events of `./protocol`.
+ * The page calls `postMessage`, and assigns `onmessage`, which the host then calls with each message.
+ */
 export interface AcadusHost {
   postMessage(message: unknown): void;
   /** Set by the page. The host calls it with each message. */
