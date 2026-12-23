@@ -16,7 +16,6 @@ import {
   stripComments,
   type TikzPictureSpan,
 } from '../tex';
-import { engineContext } from './context';
 import { lineChanges } from './diff';
 import { TikzEngineKey, type TikzEngine } from './engine';
 import { Editing, type Operation, Refused } from './operations';
@@ -97,8 +96,7 @@ export class TikzTools {
       {
         engine: await this.engine(),
         figureIndex: index,
-        context: engineContext(context.context),
-        preamble: context.context,
+        context: context.context,
         graphics: await this.graphics(read.absolute, read.source, images),
       },
       read.source,

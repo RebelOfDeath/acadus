@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   registerLatexServices,
   registerTikzServices,
-  engineContext,
   type TikzEngine,
   TikzEngineKey,
   TOOL_SPECS,
@@ -456,20 +455,5 @@ describe('spacing a row', () => {
     await edit([{ op: 'distribute', elements: ['enc', 'z', 'dec'], axis: 'horizontal', gap: 0.5 }]);
     expect(await text()).toContain('right=0.5cm of enc');
     expect(await text()).toContain('right=0.5cm of z');
-  });
-});
-
-describe('a venue preamble', () => {
-  it('does not send the engine into a loop over its font sizes', () => {
-    const context = engineContext(
-      [
-        '\\def\\small{\\@setsize\\small{10pt}\\ixpt\\@ixpt}',
-        '\\def\\again{x \\again}',
-        '\\def\\fine{\\finer}',
-        '\\newcommand{\\R}{\\mathbb{R}}',
-        '\\icmltitlerunning{A title}',
-      ].join('\n'),
-    );
-    expect(context).toBe('\\def\\fine{\\finer}\n\\newcommand{\\R}{\\mathbb{R}}');
   });
 });

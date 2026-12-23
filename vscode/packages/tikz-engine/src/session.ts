@@ -17,6 +17,7 @@ import type { SvgRenderModel } from '@tikz-editor/core/svg/types';
 import { withTexGlyphOutlines } from '@tikz-editor/core/text/tex/fonts/glyph-outlines';
 import { createTexNodeTextEngine } from '@tikz-editor/core/text/tex-node-text-engine';
 import type { NodeTextEngine } from '@tikz-editor/core/text/types';
+import { engineContext } from './context';
 import { withLibrariesTexNeeds } from './libraries';
 
 /** Offsets into the document text (UTF-16 units), end exclusive. */
@@ -172,7 +173,7 @@ export class TikzSession {
   }
 
   async #render(input: SessionInput): Promise<SessionSnapshot> {
-    const prefix = input.context ? `${input.context.trimEnd()}\n` : '';
+    const prefix = input.context ? `${engineContext(input.context).trimEnd()}\n` : '';
     const source = prefix + input.source;
     this.#textEngine ??= Promise.resolve(createTexNodeTextEngine());
     const textEngine = await this.#textEngine;

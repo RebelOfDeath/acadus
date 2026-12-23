@@ -15,10 +15,8 @@ import type { TikzEngine } from './engine';
 export interface PictureInput {
   engine: TikzEngine;
   figureIndex: number;
-  /** The definitions the engine reads before this document. */
+  /** What TeX reads before this document. */
   context: string;
-  /** Everything TeX reads before it, when that is more: packages and libraries are looked up here. */
-  preamble?: string;
   graphics: ReadonlyMap<string, GraphicAsset>;
 }
 
@@ -47,7 +45,7 @@ export class Picture {
 
   /** The preamble the picture is read with, then the document. */
   get everything(): string {
-    return `${this.input.preamble ?? this.input.context}\n${this.source}`;
+    return `${this.input.context}\n${this.source}`;
   }
 
   async load(source: string): Promise<void> {
