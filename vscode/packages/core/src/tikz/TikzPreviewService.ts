@@ -531,6 +531,9 @@ function body(withPreamble: boolean): string {
     ...(withPreamble ? [`\\input{${PREAMBLE}}`] : []),
     '\\begin{document}',
     '\\providecommand{\\acadusvalue}[1]{\\textbf{??}}',
+    // icml2026.sty warns at the end of a document that never printed the affiliations, and the warning does not
+    // survive the shipout below.
+    '\\ifcsname icml@noticeprintedtrue\\endcsname\\csname icml@noticeprintedtrue\\endcsname\\fi',
     '\\ifdefined\\tikzexternaldisable\\tikzexternaldisable\\fi',
     `\\input{${DEFINITIONS}}`,
     '\\newbox\\acadustikzbox',
