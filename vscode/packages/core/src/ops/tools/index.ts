@@ -13,6 +13,7 @@ import { referencesTools } from './references';
 import { regenerationTools } from './regeneration';
 import { runnerTools } from './runner';
 import { settingsTools } from './settings';
+import { tikzTools } from './tikz';
 import { trajectoryTools } from './trajectory';
 
 /**
@@ -36,4 +37,5 @@ export const TOOL_HANDLERS: ToolHandlers = {
   ...agentsTools,
   ...implementationTools,
   ...trajectoryTools,
+  ...tikzTools,
 };

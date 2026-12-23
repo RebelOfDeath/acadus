@@ -6,7 +6,7 @@ import type { WorkspaceResolver } from '../contracts/projects';
 import type { AcadusWorkspace } from '../contracts/workspace';
 import { ManifestUnreadableError } from '../manifest/ManifestWriteServiceImpl';
 import { McpSessionKey } from './McpSession';
-import type { ToolContext, ToolHandlers } from './ToolContext';
+import { ImageToolResult, type ToolContext, type ToolHandlers } from './ToolContext';
 import type { ToolSpec } from './ToolSpec';
 import { InvalidToolArgumentsError, validateArguments } from './validate';
 
@@ -22,6 +22,8 @@ export class UnknownToolError extends Error {
 export interface ToolOutcome {
   text: string;
   isError: boolean;
+  /** Pictures that go along with the text, base64. */
+  images?: readonly { data: string; mimeType: string }[];
 }
 
 export interface ToolCallOptions {
@@ -54,7 +56,7 @@ function isBrave(read: () => boolean): boolean {
 const DECLINED_PREFIX = 'Acadus: ';
 
 /**
- * The 76 tools without a transport: lists them, validates a call, picks the project, runs the handler and
+ * The tools without a transport: lists them, validates a call, picks the project, runs the handler and
  * turns the result or the failure into text. The MCP host wraps it; tests call it directly.
  */
 export class Toolbox {
@@ -92,6 +94,9 @@ export class Toolbox {
       const workspace = this.options.resolver.resolve(projectPath);
       const context = this.contextFor(workspace, call);
       const result = await handler(context, args);
+      if (result instanceof ImageToolResult) {
+        return { text: JSON.stringify(result.value), isError: false, images: result.images };
+      }
       return {
         text: typeof result === 'string' ? result : JSON.stringify(result ?? null),
         isError: false,

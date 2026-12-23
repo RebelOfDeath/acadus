@@ -56,7 +56,10 @@ export function createProtocolServer(
         ...(progress ? { progress } : {}),
       });
       return {
-        content: [{ type: 'text' as const, text: outcome.text }],
+        content: [
+          { type: 'text' as const, text: outcome.text },
+          ...(outcome.images ?? []).map((image) => ({ type: 'image' as const, ...image })),
+        ],
         ...(outcome.isError ? { isError: true } : {}),
       };
     } catch (error) {

@@ -1,11 +1,24 @@
 /**
- * Builds the table of the 76 tool specifications (name, description, input schema, defaults) from
- * `tools/parity/mcp-tools.json`. Used by `generate-tool-specs.mjs`, which writes
+ * Builds the table of the tool specifications (name, description, input schema, defaults) from
+ * `tools/parity/mcp-tools.json`, the 76 tools of the JetBrains plugin, and `tools/parity/mcp-tools-vscode.json`,
+ * those it does not have. Used by `generate-tool-specs.mjs`, which writes
  * `src/ops/toolSpecs.ts`, and by the test that checks that file is current.
  */
 
 export const PROJECT_PATH_DESCRIPTION =
   'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.';
+
+/** The plugin's catalogue followed by the tools only VS Code and the CLI have. No name may be in both. */
+export function mergeCatalogs(plugin, vscodeOnly) {
+  const names = new Set(plugin.tools.map((tool) => tool.name));
+  for (const tool of vscodeOnly.tools) {
+    if (names.has(tool.name)) throw new Error(`${tool.name} is in both tool catalogues`);
+  }
+  return {
+    tools: [...plugin.tools, ...vscodeOnly.tools],
+    types: { ...plugin.types, ...vscodeOnly.types },
+  };
+}
 
 /** Replace `$ref` nodes by the type they name, with each field's description folded in. */
 function inline(schema, types) {

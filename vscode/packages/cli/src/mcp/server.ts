@@ -227,6 +227,7 @@ export function createMcpServer(host: CliHost, options: { version: string }): Cr
       return {
         content: [
           { type: 'text' as const, text: outcome.isError ? outcome.text : forAgent(outcome.text) },
+          ...(outcome.images ?? []).map((image) => ({ type: 'image' as const, ...image })),
         ],
         ...(outcome.isError ? { isError: true } : {}),
       };

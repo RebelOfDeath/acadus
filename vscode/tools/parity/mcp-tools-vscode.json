@@ -1,0 +1,338 @@
+{
+  "note": "Tools of the VS Code extension and of `acadus mcp` that the JetBrains plugin does not have yet. Written by hand. mcp-tools.json is extracted from the Kotlin toolsets and must stay equal to them; when a tool here gets a Kotlin toolset, move it there.",
+  "tools": [
+    {
+      "name": "acadus_tikz_list",
+      "toolset": "AcadusTikzToolset",
+      "description": "Lists the TikZ pictures of the project, or of one file: file, picture number, lines, caption and label of the figure around it, and width and height in cm as the diagram engine measures them. Read-only.",
+      "parameters": [
+        {
+          "name": "file",
+          "schema": {
+            "type": "string"
+          },
+          "optional": true,
+          "nullable": true,
+          "default": null,
+          "description": "Only this file, relative to the project."
+        }
+      ]
+    },
+    {
+      "name": "acadus_tikz_inspect",
+      "toolset": "AcadusTikzToolset",
+      "description": "Measures one TikZ picture so that you can reason about its layout. Returns each element (nodes, arrows, labels, images, loops) with id, kind, node name, text, centre and size in cm (y up), style facts, what an arrow connects, source line and group; the size of the picture and the width of the paper's column when the preamble tells; a hash of the file; and findings: overlapping nodes, text sticking out, arrows through unrelated nodes, nearly aligned nodes, uneven gaps, text below the readable size, a picture wider than the column and fills that are one grey, each with an edit operation that fixes it when there is one. Sizes come from the diagram engine, which approximates TeX. Ids are valid for this state of the file only; node names stay. Read-only.",
+      "parameters": [
+        {
+          "name": "file",
+          "schema": {
+            "type": "string"
+          },
+          "optional": false,
+          "nullable": false,
+          "default": null,
+          "description": "The .tex or .tikz file, relative to the project."
+        },
+        {
+          "name": "picture",
+          "schema": {
+            "type": "integer"
+          },
+          "optional": true,
+          "nullable": true,
+          "default": null,
+          "description": "Which picture of the file, from 0 in the order they stand. Needed only when the file has several."
+        },
+        {
+          "name": "columnWidthCm",
+          "schema": {
+            "type": "number"
+          },
+          "optional": true,
+          "nullable": true,
+          "default": null,
+          "description": "The width the picture is printed in, when the preamble does not tell."
+        }
+      ]
+    },
+    {
+      "name": "acadus_tikz_edit",
+      "toolset": "AcadusTikzToolset",
+      "description": "Edits one TikZ picture with a list of operations, applied in order as one change (one undo step in an open editor). Operations: move, place (next to another element with a gap), align, distribute, resize, setText, setStyle, connect, addNode, addImage, addRaw, delete, duplicate, reorder, group, ungroup. Name elements by node name or by the id inspect gave; ids are read against the picture as it was when the call began. All or nothing: when an operation is refused, nothing is written and the answer names it and says why. Only the parts of the source that an operation needs are changed. Returns the changed lines, the new position and size of the elements that changed, and new findings. Use dryRun to see them without writing. Pass the hash of inspect as expectedHash to refuse the edit when the file changed meanwhile.",
+      "parameters": [
+        {
+          "name": "file",
+          "schema": {
+            "type": "string"
+          },
+          "optional": false,
+          "nullable": false,
+          "default": null,
+          "description": "The .tex or .tikz file, relative to the project."
+        },
+        {
+          "name": "operations",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["op"],
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "description": "move, place, align, distribute, resize, setText, setStyle, connect, addNode, addImage, addRaw, delete, duplicate, reorder, group or ungroup."
+                },
+                "element": {
+                  "type": "string",
+                  "description": "A node name, or an id from acadus_tikz_inspect. \"picture\" for the picture's own options in setStyle."
+                },
+                "elements": {
+                  "type": "array",
+                  "description": "Node names or ids, for align, distribute, delete, reorder and group. align lines the others up with the first.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "by": {
+                  "type": "object",
+                  "description": "move and duplicate: how far, in cm, y up.",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "position": {
+                  "type": "object",
+                  "description": "move and addNode and addImage: the centre to put it at, in cm, as inspect reports it.",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "relativeTo": {
+                  "type": "string",
+                  "description": "place, addNode and addImage: the element to stand next to. align: what to line up with."
+                },
+                "side": {
+                  "type": "string",
+                  "description": "Of relativeTo: left, right, above, below, above left, above right, below left or below right."
+                },
+                "gap": {
+                  "type": "number",
+                  "description": "Space between the borders in cm. place: default 1. distribute: default keeps the two outer elements where they are."
+                },
+                "how": {
+                  "type": "string",
+                  "description": "align: left, center, right (into a column) or top, middle, bottom (into a row)."
+                },
+                "axis": {
+                  "type": "string",
+                  "description": "distribute: horizontal or vertical."
+                },
+                "width": {
+                  "type": "number",
+                  "description": "resize, addNode: width in cm. addImage: width of the image in cm."
+                },
+                "height": {
+                  "type": "number",
+                  "description": "Height in cm."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "setText and addNode: the LaTeX text of the node."
+                },
+                "set": {
+                  "type": "object",
+                  "description": "setStyle: TikZ option keys and values, for example {\"fill\": \"blue!15\", \"thick\": \"\"}. An empty value writes a flag.",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "remove": {
+                  "type": "array",
+                  "description": "setStyle: option keys to take out.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "from": {
+                  "type": "string",
+                  "description": "connect: the node the arrow starts at, a name, or name.anchor such as enc.east."
+                },
+                "to": {
+                  "type": "string",
+                  "description": "connect: the node the arrow ends at."
+                },
+                "arrow": {
+                  "type": "string",
+                  "description": "connect: ->, <-, <-> or - (default ->)."
+                },
+                "route": {
+                  "type": "string",
+                  "description": "connect: straight (default), horizontal-vertical (-|) or vertical-horizontal (|-)."
+                },
+                "bend": {
+                  "type": "string",
+                  "description": "connect: left or right, for a curved arrow."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "connect: text on the arrow."
+                },
+                "labelSide": {
+                  "type": "string",
+                  "description": "connect: above (default), below, left, right or on."
+                },
+                "options": {
+                  "type": "string",
+                  "description": "addNode, addImage and connect: TikZ options as written between brackets, for example \"box, fill=blue!15\"."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "addNode, addImage and duplicate: the node name of the new element."
+                },
+                "image": {
+                  "type": "string",
+                  "description": "addImage: the includePath that acadus_tikz_import_image returned."
+                },
+                "tikz": {
+                  "type": "string",
+                  "description": "addRaw: statements to add, without \\begin{tikzpicture}."
+                },
+                "before": {
+                  "type": "string",
+                  "description": "addRaw: put the statements before this element (so that they are drawn under it)."
+                },
+                "direction": {
+                  "type": "string",
+                  "description": "reorder: front, back, forward or backward."
+                },
+                "withConnections": {
+                  "type": "boolean",
+                  "description": "delete: also delete the arrows that refer to the deleted nodes."
+                }
+              }
+            }
+          },
+          "optional": false,
+          "nullable": false,
+          "default": null,
+          "description": "The operations, in order."
+        },
+        {
+          "name": "picture",
+          "schema": {
+            "type": "integer"
+          },
+          "optional": true,
+          "nullable": true,
+          "default": null,
+          "description": "Which picture of the file, from 0 in the order they stand. Needed only when the file has several."
+        },
+        {
+          "name": "dryRun",
+          "schema": {
+            "type": "boolean"
+          },
+          "optional": true,
+          "nullable": false,
+          "default": false,
+          "description": "Answer what would change and write nothing."
+        },
+        {
+          "name": "expectedHash",
+          "schema": {
+            "type": "string"
+          },
+          "optional": true,
+          "nullable": true,
+          "default": null,
+          "description": "The hash from inspect or an earlier edit."
+        },
+        {
+          "name": "columnWidthCm",
+          "schema": {
+            "type": "number"
+          },
+          "optional": true,
+          "nullable": true,
+          "default": null,
+          "description": "The width the picture is printed in, when the preamble does not tell."
+        }
+      ]
+    },
+    {
+      "name": "acadus_tikz_render",
+      "toolset": "AcadusTikzToolset",
+      "description": "Compiles one TikZ picture with TeX, with the preamble of the paper, and returns the path of a PNG and the PNG itself. TeX errors come back with their lines. Without a TeX installation it answers with the diagram engine's approximation and says so. Look at the picture after editing: it is the reference for how the figure prints.",
+      "parameters": [
+        {
+          "name": "file",
+          "schema": {
+            "type": "string"
+          },
+          "optional": false,
+          "nullable": false,
+          "default": null,
+          "description": "The .tex or .tikz file, relative to the project."
+        },
+        {
+          "name": "picture",
+          "schema": {
+            "type": "integer"
+          },
+          "optional": true,
+          "nullable": true,
+          "default": null,
+          "description": "Which picture of the file, from 0 in the order they stand. Needed only when the file has several."
+        }
+      ]
+    },
+    {
+      "name": "acadus_tikz_import_image",
+      "toolset": "AcadusTikzToolset",
+      "description": "Copies a PNG, JPG, PDF or SVG image into the project's figures folder for use in a TikZ picture, and returns the path \\includegraphics needs and the natural size. An SVG is converted to PDF for TeX. An identical file is used again and no file is overwritten. Copying a file from outside the project asks the user first unless MCP brave mode is on. Then place it with the addImage operation of acadus_tikz_edit.",
+      "parameters": [
+        {
+          "name": "image",
+          "schema": {
+            "type": "string"
+          },
+          "optional": false,
+          "nullable": false,
+          "default": null,
+          "description": "The image file: absolute, or relative to the project."
+        },
+        {
+          "name": "file",
+          "schema": {
+            "type": "string"
+          },
+          "optional": false,
+          "nullable": false,
+          "default": null,
+          "description": "The .tex or .tikz file that will show it."
+        },
+        {
+          "name": "name",
+          "schema": {
+            "type": "string"
+          },
+          "optional": true,
+          "nullable": true,
+          "default": null,
+          "description": "File name to store it under, without folders."
+        }
+      ]
+    }
+  ],
+  "types": {}
+}

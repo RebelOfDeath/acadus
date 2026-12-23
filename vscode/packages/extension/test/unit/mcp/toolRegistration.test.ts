@@ -23,12 +23,18 @@ interface CatalogTool {
   description: string;
   parameters: Param[];
 }
-const catalog = JSON.parse(
-  readFileSync(
-    join(__dirname, '..', '..', '..', '..', '..', 'tools', 'parity', 'mcp-tools.json'),
-    'utf8',
-  ),
-) as { tools: CatalogTool[]; types: Record<string, { fields: (Param & { optional: boolean })[] }> };
+interface Catalog {
+  tools: CatalogTool[];
+  types: Record<string, { fields: (Param & { optional: boolean })[] }>;
+}
+const read = (name: string): Catalog =>
+  JSON.parse(
+    readFileSync(join(__dirname, '..', '..', '..', '..', '..', 'tools', 'parity', name), 'utf8'),
+  ) as Catalog;
+const plugin = read('mcp-tools.json');
+/** The tools the JetBrains plugin does not have. */
+const vscodeOnly = read('mcp-tools-vscode.json');
+const catalog: Catalog = { tools: [...plugin.tools, ...vscodeOnly.tools], types: plugin.types };
 
 /** The catalog's schema with `$ref` replaced by the type's fields (the form the server sends). */
 function resolve(schema: Schema): Schema {
@@ -60,8 +66,8 @@ afterEach(async () => {
   f = undefined;
 });
 
-describe('AcadusMcpToolRegistrationTest: tools/list against tools/parity/mcp-tools.json', () => {
-  it('lists exactly the 76 tools of the catalog with the same names, descriptions and input schemas', async () => {
+describe('AcadusMcpToolRegistrationTest: tools/list against the catalogues of tools/parity', () => {
+  it('lists exactly the 81 tools of the catalogues with the same names, descriptions and input schemas', async () => {
     f = await startHostFixture({});
     const { tools } = await (await f.client()).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(catalog.tools.map((t) => t.name).sort());

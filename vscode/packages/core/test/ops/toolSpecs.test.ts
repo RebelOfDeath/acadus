@@ -1,14 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildToolSpecs } from '../../scripts/buildToolSpecs.mjs';
+import { buildToolSpecs, mergeCatalogs } from '../../scripts/buildToolSpecs.mjs';
 import { TOOL_HANDLERS, TOOL_SPECS } from '../../src';
 
 const CATALOG = join(__dirname, '..', '..', '..', '..', 'tools', 'parity', 'mcp-tools.json');
-const catalog = JSON.parse(readFileSync(CATALOG, 'utf8')) as {
+const VSCODE_ONLY = join(CATALOG, '..', 'mcp-tools-vscode.json');
+interface Catalog {
   tools: { name: string; description: string }[];
   types: Record<string, unknown>;
-};
+}
+const read = (file: string): Catalog => JSON.parse(readFileSync(file, 'utf8')) as Catalog;
+const plugin = read(CATALOG);
+const vscodeOnly = read(VSCODE_ONLY);
+const catalog = mergeCatalogs(plugin, vscodeOnly) as Catalog;
 
 describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
   it('is current with tools/parity/mcp-tools.json (run generate-tool-specs.mjs when it fails)', () => {
@@ -17,7 +22,15 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
 
   it('testToolNamesAreUnique and every name starts with acadus_', () => {
     const names = TOOL_SPECS.map((s) => s.name);
-    expect(names).toHaveLength(76);
+    expect(plugin.tools).toHaveLength(76);
+    expect(vscodeOnly.tools.map((t) => t.name)).toEqual([
+      'acadus_tikz_list',
+      'acadus_tikz_inspect',
+      'acadus_tikz_edit',
+      'acadus_tikz_render',
+      'acadus_tikz_import_image',
+    ]);
+    expect(names).toHaveLength(81);
     expect(new Set(names).size).toBe(names.length);
     for (const name of names) expect(name.startsWith('acadus_')).toBe(true);
   });
@@ -44,7 +57,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
     }
   });
 
-  it('has exactly one handler for every one of the 76 tools (declared names equal handled names)', () => {
+  it('has exactly one handler for every one of the 81 tools (declared names equal handled names)', () => {
     const declared = TOOL_SPECS.map((s) => s.name).sort();
     expect(Object.keys(TOOL_HANDLERS).sort()).toEqual(declared);
   });
@@ -68,6 +81,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       Agents: 2,
       Implementation: 7,
       Trajectory: 2,
+      Tikz: 5,
     });
   });
 });
