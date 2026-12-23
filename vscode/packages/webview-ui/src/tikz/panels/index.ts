@@ -1,12 +1,5 @@
-import type { Editor } from '../editor';
+import './panels.css';
 
-/** Placeholders until the panels are written. */
-export function Inspector(_props: { editor: Editor }): null {
-  return null;
-}
-export function Layers(_props: { editor: Editor }): null {
-  return null;
-}
-export function Palette(_props: { editor: Editor }): null {
-  return null;
-}
+export { Inspector } from './Inspector';
+export { Layers } from './Layers';
+export { Palette } from './Palette';

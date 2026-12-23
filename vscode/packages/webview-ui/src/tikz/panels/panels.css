@@ -1,0 +1,303 @@
+.tikz-inspector,
+.tikz-palette {
+  height: 100%;
+  overflow: auto;
+  padding: 4px 8px 12px;
+}
+
+.tikz-heading {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.tikz-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.tikz-section {
+  border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-widget-border));
+  padding: 4px 0 6px;
+}
+
+.tikz-section > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 2px 0;
+}
+
+.tikz-row {
+  display: grid;
+  grid-template-columns: minmax(64px, 38%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+  margin: 3px 0;
+}
+
+.tikz-row__label {
+  color: var(--vscode-descriptionForeground);
+  user-select: none;
+}
+
+.tikz-row__label--scrub {
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.tikz-row__note {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.tikz-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+}
+
+.tikz-pair .tikz-row {
+  grid-template-columns: minmax(16px, auto) minmax(0, 1fr);
+}
+
+.tikz-input {
+  width: 100%;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+  border-radius: 2px;
+  padding: 2px 4px;
+}
+
+.tikz-input:disabled {
+  opacity: 0.6;
+}
+
+.tikz-text {
+  resize: vertical;
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.tikz-button,
+.tikz-scope button {
+  font: inherit;
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, transparent);
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+  border-radius: 2px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.tikz-scope button[aria-pressed='true'],
+.tikz-color__choice[aria-pressed='true'] {
+  outline: 1px solid var(--vscode-focusBorder);
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
+.tikz-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+
+.tikz-paint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 0;
+}
+
+.tikz-fact {
+  margin: 3px 0;
+  color: var(--vscode-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+
+.tikz-warning {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.tikz-list {
+  list-style: none;
+  margin: 3px 0;
+  padding: 0;
+}
+
+.tikz-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  margin-right: 4px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-foreground));
+  border-radius: 2px;
+}
+
+.tikz-swatch--none {
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--vscode-errorForeground) 50%,
+    transparent calc(50% + 1px)
+  );
+}
+
+.tikz-color__button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tikz-color__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tikz-color__panel {
+  grid-column: 1 / -1;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+  background: var(--vscode-editorWidget-background);
+  padding: 6px;
+  margin-top: 4px;
+}
+
+.tikz-color__heading {
+  margin: 6px 0 2px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.tikz-color__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.tikz-color__choice {
+  background: none;
+  border: 0;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.tikz-color__choice .tikz-swatch {
+  margin: 0;
+}
+
+.tikz-color__mix,
+.tikz-color__footer,
+.tikz-color__footer label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tikz-color__footer {
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.tikz-layers {
+  height: 100%;
+  overflow: auto;
+}
+
+.tikz-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.tikz-layer:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.tikz-layer[aria-selected='true'] {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+  outline: 1px solid var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+}
+
+.tikz-layer--drop-before {
+  box-shadow: inset 0 2px var(--vscode-focusBorder);
+}
+
+.tikz-layer--drop-after {
+  box-shadow: inset 0 -2px var(--vscode-focusBorder);
+}
+
+.tikz-layer__fold {
+  flex: none;
+  width: 16px;
+}
+
+.tikz-layer__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tikz-layer__detail {
+  opacity: 0.6;
+}
+
+.tikz-palette__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+
+.tikz-block {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font: inherit;
+  color: var(--vscode-foreground);
+  background: none;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+  border-radius: 3px;
+  padding: 3px;
+  cursor: grab;
+}
+
+.tikz-block:hover {
+  border-color: var(--vscode-focusBorder);
+}
+
+/* The figures are drawn for paper, so their pictures stay on white in every theme. */
+.tikz-block__picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  background: #ffffff;
+  border-radius: 2px;
+}
+
+.tikz-block__picture img {
+  max-width: 100%;
+  max-height: 100%;
+  padding: 3px;
+}
