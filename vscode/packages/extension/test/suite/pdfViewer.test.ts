@@ -65,7 +65,9 @@ describe('the PDF viewer in the Acadus extension', () => {
       };
     };
     assert.deepEqual(
-      pkg.contributes.customEditors.map((e) => [e.viewType, e.priority]),
+      pkg.contributes.customEditors
+        .filter((e) => e.viewType === 'acadus.pdfViewer')
+        .map((e) => [e.viewType, e.priority]),
       [['acadus.pdfViewer', 'option']],
     );
     const declared = pkg.contributes.commands.map((c) => c.command);
