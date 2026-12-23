@@ -29,7 +29,17 @@ Drag to move, use the handles to resize or rotate, and double-click a node to ed
 
 The **Layers** tab lists the elements in drawing order, where you can reorder and group them.
 
-## Style
+## Color and style
+
+The side panel is open when you open a diagram. The button at the right end of the top bar closes it and brings it back.
+
+To color one element:
+
+1. Click it and open the **Design** tab.
+2. Under **Fill**, click the box next to **Fill color**. **Stroke color** and **Text color** work the same way.
+3. Pick a color, choose any other with **Custom**, or type TikZ notation such as `blue!20`. The strength slider makes a named color lighter or darker.
+
+To color every element that shares a style, set **Edit** to **Shared styles** first. To recolor the whole figure, click an empty part of the canvas and choose a **Palette** in the **Design** tab. A palette changes the styles that blocks brought in, so the choice appears once the picture has a block.
 
 With nothing selected, the **Design** tab is about the whole picture: its size against the column or text width of your paper, the scale, the named styles and the color palette. With something selected, it shows that element. You can change **This element**, or a named style so that every element using it changes together. Styles defined in the preamble of the paper are shown read only.
 

@@ -890,6 +890,30 @@ const tests = {
     await h.settle();
     assert.equal(await h.source(), FIGURE);
   },
+
+  async 'the side panel is open from the start, also in a narrow column'() {
+    await session.browser.close();
+    session = await openEditor({ theme: 'light', width: 620, height: 800 });
+    page = session.page;
+    await h.open(FIGURE);
+    const panel = page.getByRole('complementary', { name: 'Side panel' });
+    assert.equal(await panel.isVisible(), true);
+    const [side, stage] = [
+      await panel.boundingBox(),
+      await page.locator('.tz-stage').boundingBox(),
+    ];
+    assert.ok(stage.x + stage.width <= side.x + 1, 'the panel covers the canvas');
+    const toggle = await page.getByRole('button', { name: 'Side panel' }).boundingBox();
+    assert.ok(toggle.x + toggle.width <= 620, 'the panel button is cut off');
+    await page.getByRole('tab', { name: 'Blocks' }).click();
+    await page.getByRole('searchbox', { name: 'Search blocks' }).waitFor();
+    await h.shot('narrow');
+    // Closing it holds while the editor stays open.
+    await page.getByRole('button', { name: 'Side panel' }).click();
+    assert.equal(await panel.count(), 0);
+    await h.open(FIGURE);
+    assert.equal(await panel.count(), 0);
+  },
 };
 
 let failed = 0;

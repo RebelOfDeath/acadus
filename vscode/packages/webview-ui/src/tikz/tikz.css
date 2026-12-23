@@ -587,7 +587,8 @@ body.vscode-high-contrast-light {
   background: var(--tz-border);
 }
 
-@media (max-width: 759px) {
+/* Only a very narrow editor has no room for a canvas beside the panel. */
+@media (max-width: 479px) {
   .tz-panel {
     position: absolute;
     top: 0;
@@ -596,6 +597,8 @@ body.vscode-high-contrast-light {
     z-index: 3;
     box-shadow: -4px 0 12px rgba(0, 0, 0, 0.2);
   }
+}
+@media (max-width: 759px) {
   .tz-header__name,
   .tz-status__note {
     display: none;

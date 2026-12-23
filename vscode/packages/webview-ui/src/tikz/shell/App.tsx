@@ -56,7 +56,8 @@ export function App(props: { store: Store; page: PageStateStore }) {
   const [canvas, setCanvas] = useState<CanvasController>();
   const [scale, setScale] = useState(1);
   const [view, setView] = usePersisted<ViewMode>(page, 'view', 'canvas');
-  const [panel, setPanel] = usePersisted(page, 'panel', window.innerWidth >= 760);
+  // Not persisted: the blocks and colors live here, so each opened diagram starts with the panel shown.
+  const [panel, setPanel] = useState(true);
   const [tab, setTab] = usePersisted<Tab>(page, 'tab', 'design');
   const [paper, setPaper] = usePersisted(page, 'paper', '');
   const [menu, setMenu] = useState<{ x: number; y: number }>();

@@ -4,7 +4,7 @@
 
 ### Added
 
-- **TikZ diagram editor.** A gutter icon at each `tikzpicture` and the actions **Edit TikZ Diagram** and **New TikZ Diagram** open the figure on a canvas next to the source. Draw, connect, move and style elements, insert blocks and starter figures, add images, compare with a preview compiled by TeX, and export PDF, SVG, PNG or standalone TeX. Every change is written into the TikZ source and can be undone with the IDE's Undo. The editor needs an IDE with JCEF. The engine comes from [TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik Peters (MIT). The plugin has no MCP tools for diagrams.
+- **TikZ diagram editor.** A gutter icon at each `tikzpicture` and the actions **Edit TikZ Diagram** and **New TikZ Diagram** open the figure on a canvas next to the source. Draw, connect, move and style elements, insert blocks and starter figures from a side panel that is open from the start, add images, compare with a preview compiled by TeX, and export PDF, SVG, PNG or standalone TeX. Every change is written into the TikZ source and can be undone with the IDE's Undo. The editor needs an IDE with JCEF. The engine comes from [TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik Peters (MIT). The plugin has no MCP tools for diagrams.
 
 ## [3.1.0] - 2026-12-22
 
