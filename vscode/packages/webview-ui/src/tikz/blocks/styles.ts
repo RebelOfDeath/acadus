@@ -29,8 +29,8 @@ export const STYLES = {
   face: 'draw=blue!55!black, fill=blue!12, line width=0.4pt, line join=round',
   faceside: 'draw=blue!55!black, fill=blue!28, line width=0.4pt, line join=round',
   kernel: 'draw=orange!60!black, fill=orange!60, line width=0.5pt',
-  frame: 'draw=black!45, rounded corners=4pt, line width=0.5pt, dashed, inner sep=3mm',
-  plate: 'draw=black!65, rounded corners=3pt, line width=0.5pt, inner sep=4mm',
+  frame: 'draw=black!45, rounded corners=4pt, line width=0.5pt, dashed',
+  plate: 'draw=black!65, rounded corners=3pt, line width=0.5pt',
   randomvar:
     'circle, draw=black!75, line width=0.6pt, minimum size=8mm, inner sep=0pt, font=\\small',
   observed:

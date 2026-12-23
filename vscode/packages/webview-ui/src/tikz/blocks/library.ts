@@ -120,7 +120,7 @@ export const BLOCKS: readonly Block[] = [
     'Transformer block',
     'Modules',
     'attention,feed-forward,residual,add and norm,encoder layer',
-    ['arrows.meta', 'positioning', 'calc', 'fit'],
+    ['arrows.meta', 'positioning', 'calc'],
     ['attention', 'mlp', 'norm', 'frame', 'note', 'flow', 'skip'],
     String.raw`
 \node[attention] (mha) at (0,0) {Multi-head attention};
@@ -139,9 +139,8 @@ export const BLOCKS: readonly Block[] = [
 \coordinate (tap2) at ($(norm1.north)!0.5!(ffn.south)$);
 \draw[skip] (tap1) -- ++(-1.65,0) |- (norm1.west);
 \draw[skip] (tap2) -- ++(-1.65,0) |- (norm2.west);
-\coordinate (margin) at ($(tap1)+(-1.65,0)$);
-\node[frame, fit=(margin) (tap1) (mha) (norm2)] (repeat) {};
-\node[note, anchor=west] at ($(repeat.east)+(0.1,0)$) {$\times N$};
+\draw[frame] ($(mha.south)+(-1.95,-0.6)$) rectangle ($(norm2.north)+(1.6,0.25)$);
+\node[note, anchor=west] at ($(ffn.east)+(0.45,-0.6)$) {$\times N$};
 `,
   ),
   block(
@@ -305,7 +304,7 @@ export const BLOCKS: readonly Block[] = [
     'Plate notation',
     'Diagrams',
     'graphical model,bayesian,random variable,observed,latent',
-    ['arrows.meta', 'positioning', 'fit'],
+    ['arrows.meta', 'positioning', 'calc'],
     ['randomvar', 'observed', 'plate', 'note', 'flow'],
     String.raw`
 \node[randomvar] (theta) at (0,0) {$\theta$};
@@ -313,8 +312,8 @@ export const BLOCKS: readonly Block[] = [
 \node[observed] (x) [right=9mm of z] {$x_n$};
 \draw[flow] (theta) -- (z);
 \draw[flow] (z) -- (x);
-\node[plate, fit=(z) (x)] (nplate) {};
-\node[note, anchor=south east] at (nplate.south east) {$N$};
+\draw[plate] ($(z.north west)+(-0.35,0.35)$) rectangle ($(x.south east)+(0.35,-0.5)$);
+\node[note] at ($(x.south east)+(0.12,-0.3)$) {$N$};
 `,
   ),
   block(
@@ -322,14 +321,14 @@ export const BLOCKS: readonly Block[] = [
     'Group frame',
     'Annotation',
     'container,box around,title,stage,fit',
-    ['arrows.meta', 'positioning', 'fit'],
+    ['arrows.meta', 'positioning', 'calc'],
     ['module', 'frame', 'title', 'flow'],
     String.raw`
 \node[module] (first) at (0,0) {Module A};
 \node[module] (second) [right=7mm of first] {Module B};
 \draw[flow] (first) -- (second);
-\node[frame, fit=(first) (second)] (group) {};
-\node[title, anchor=south west] at (group.north west) {Stage title};
+\draw[frame] ($(first.south west)+(-0.3,-0.3)$) rectangle ($(second.north east)+(0.3,0.3)$);
+\node[title, anchor=south west] at ($(first.north west)+(-0.35,0.35)$) {Stage title};
 `,
   ),
   block(
@@ -337,7 +336,7 @@ export const BLOCKS: readonly Block[] = [
     'Legend',
     'Annotation',
     'key,colors,explanation',
-    ['positioning', 'fit'],
+    ['positioning', 'calc'],
     ['mlp', 'attention', 'norm', 'note', 'swatch'],
     String.raw`
 \node[mlp, swatch] (key1) at (0,0) {};
@@ -346,7 +345,7 @@ export const BLOCKS: readonly Block[] = [
 \node[note] (label1) [right=1.5mm of key1] {Feed-forward};
 \node[note] (label2) [right=1.5mm of key2] {Attention};
 \node[note] (label3) [right=1.5mm of key3] {Normalization};
-\node[draw=black!35, line width=0.4pt, inner sep=2mm, fit=(key1) (key3) (label1) (label3)] (legend) {};
+\draw[draw=black!35, line width=0.4pt] ($(key1.north west)+(-0.2,0.2)$) rectangle ($(key3.south east)+(2.45,-0.2)$);
 `,
   ),
   block(
@@ -388,7 +387,7 @@ export const BLOCKS: readonly Block[] = [
     'Transformer pipeline figure',
     'Figures',
     'starter,language model,llm,template',
-    ['arrows.meta', 'positioning', 'calc', 'fit'],
+    ['arrows.meta', 'positioning', 'calc'],
     ['module', 'token', 'attention', 'mlp', 'norm', 'op', 'frame', 'note', 'flow', 'skip'],
     String.raw`
 \node[module] (tokens) at (0,0) {Input tokens};
@@ -414,9 +413,8 @@ export const BLOCKS: readonly Block[] = [
 \coordinate (tap2) at ($(norm1.north)!0.5!(ffn.south)$);
 \draw[skip] (tap1) -- ++(-1.65,0) |- (norm1.west);
 \draw[skip] (tap2) -- ++(-1.65,0) |- (norm2.west);
-\coordinate (margin) at ($(tap1)+(-1.65,0)$);
-\node[frame, fit=(margin) (tap1) (mha) (norm2)] (repeat) {};
-\node[note, anchor=west] at ($(repeat.east)+(0.1,0)$) {$\times N$};
+\draw[frame] ($(mha.south)+(-1.95,-0.6)$) rectangle ($(norm2.north)+(1.6,0.25)$);
+\node[note, anchor=west] at ($(ffn.east)+(0.45,-0.6)$) {$\times N$};
 `,
   ),
   block(
@@ -424,7 +422,7 @@ export const BLOCKS: readonly Block[] = [
     'Method overview figure',
     'Figures',
     'starter,pipeline,two column,full width,system,template',
-    ['arrows.meta', 'positioning', 'shapes.geometric', 'fit', 'calc', 'decorations.pathreplacing'],
+    ['arrows.meta', 'shapes.geometric', 'decorations.pathreplacing'],
     [
       'module',
       'encoder',
@@ -458,20 +456,14 @@ export const BLOCKS: readonly Block[] = [
 \draw[flow] (dec.east) -- ++(0.6,0) |- (objective);
 \draw[flow] (dec.east) -- ++(0.6,0) |- (metrics);
 % frames of equal height
-\coordinate (datatop) at (0,1.6);
-\coordinate (databottom) at (0,-1.6);
-\coordinate (modeltop) at (6.5,1.6);
-\coordinate (modelbottom) at (6.5,-1.6);
-\coordinate (evaltop) at (12.9,1.6);
-\coordinate (evalbottom) at (12.9,-1.6);
-\node[frame, fit=(datatop) (databottom) (corpus) (prepare)] (dataframe) {};
-\node[frame, fit=(modeltop) (modelbottom) (enc) (dec)] (modelframe) {};
-\node[frame, fit=(evaltop) (evalbottom) (objective) (metrics)] (evalframe) {};
-\node[title, anchor=south] at (dataframe.north) {Data};
-\node[title, anchor=south] at (modelframe.north) {Model};
-\node[title, anchor=south] at (evalframe.north) {Evaluation};
-\draw[brace] ($(modelframe.south west)+(0,-0.1)$) -- ($(modelframe.south east)+(0,-0.1)$);
-\node[note, anchor=north] at ($(modelframe.south)+(0,-0.32)$) {Trained end to end};
+\draw[frame] (-1.3,-1.8) rectangle (1.3,1.7);
+\draw[frame] (2.3,-1.8) rectangle (10.7,1.7);
+\draw[frame] (11.7,-1.8) rectangle (14.1,1.7);
+\node[title, anchor=south] at (0,1.7) {Data};
+\node[title, anchor=south] at (6.5,1.7) {Model};
+\node[title, anchor=south] at (12.9,1.7) {Evaluation};
+\draw[brace] (2.3,-1.9) -- (10.7,-1.9);
+\node[note, anchor=north] at (6.5,-2.12) {Trained end to end};
 `,
   ),
 ];
