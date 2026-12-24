@@ -76,7 +76,7 @@ describe('AGT-24 the tools that confirm match the per-tool flag table', () => {
     expect(others).toEqual([]);
   });
 
-  it('sees all 87 tools or the 85 with handlers in the files scanned', () => {
+  it('sees all 88 tools or the 86 with handlers in the files scanned', () => {
     expect(calls.size).toBeGreaterThanOrEqual(70);
   });
 });

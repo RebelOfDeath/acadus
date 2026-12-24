@@ -54,6 +54,12 @@ The report has `status` (`success` or `issues`), a `summary` (`total`, `verified
 With a knowledge base attached, `kb.in_kb` says whether the paper is in it and `kb.paper_id` gives its id.
 Mention papers that are cited but missing from the knowledge base, since the person may want to add them.
 
+## Before submitting
+
+For a whole check against a venue's rules (page limit, anonymity, required sections, leftovers and these
+references), use the MCP tool `acadus_submission_check` of this plugin. It needs an acadus-kb with
+`submit-check`. A `could_not_verify` finding was not tested, so do not report it as an error.
+
 ## Rules
 
 - Never delete a bibliography entry or a `\cite` on your own. A reference you cannot verify stays in the file

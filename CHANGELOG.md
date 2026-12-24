@@ -21,6 +21,7 @@ tags stay in the history.
 
 - The first screen of both IDEs, `acadus setup` in the terminal and `/acadus:setup` in Claude Code and Codex ask the same
   question and show the same list of features, from one shared file. Each feature can be used without the others.
+- A check of a manuscript against a venue's rules before submitting: `acadus-kb submit-check`, **Check Before Submission** in both IDEs, `acadus submit-check` and the MCP tools `acadus_submission_check` and `submit_check`.
 - The skill `figure-options` in the `acadus` plugin for Claude Code and Codex. It reads the implementation, draws several TikZ
   figures of it and shows them on one page at printed size, so that you can choose one.
 - The skills `plain-writing` and `style-counts` in the `acadus` plugin for Claude Code and Codex. `plain-writing` reads a

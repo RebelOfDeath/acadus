@@ -69,6 +69,40 @@ acadus-kb submit-check paper/main.tex --venues
 
 Exit code 0 means no findings, 1 means findings of any label, and 2 a usage error (no such file, an unknown venue). The read-only MCP tool `submit_check` of [acadus-kb](../kb/mcp.md) runs the same check with `tex`, `venue`, `pdf` and `offline`.
 
+## In the editors
+
+**Check Before Submission** runs the same check from PyCharm (**Tools > Acadus**, or the manuscript folder's **Acadus** submenu) and VS Code (**Acadus: Check Before Submission**, or the manuscript folder's **Acadus** context menu).
+
+1. Choose a venue. The one whose style the manuscript loads is marked and offered first.
+2. When the PDF of the root document is missing or out of date, Acadus compiles it with the configured engine. A failed compile is named in the report, and the check still runs on what is there.
+3. acadus-kb checks the files on disk, so open documents are saved first.
+4. The report opens with a link for every place and every rule.
+
+| | PyCharm | VS Code |
+|---|---|---|
+| Report | A window that stays open beside the editor | A panel beside the editor |
+| In the editor | The lines of `.tex` files are marked until they are edited (needs TeXiFy, like the other Acadus inspections) | Every finding with a file and a line is in the Problems panel, `.bib` entries too |
+
+The editors use the acadus-kb of this machine, found through **acadus-kb executable** (PyCharm) or `acadus.knowledgeBase.executablePath` (VS Code). An acadus-kb without the command gives `acadus-kb <version> has no submit-check command; Check Before Submission needs a newer acadus-kb. Upgrade with `uv tool upgrade acadus-kb`.`
+
+### Results findings
+
+acadus-kb does not know the project's graph, so the editors add these findings from the manifest. A folder without a manifest gets a note that the results were not checked.
+
+| Finding | Label |
+|---|---|
+| The text shows a value that differs from the current result | `wrong` |
+| A [text rule](text-rules.md) is broken | `wrong` |
+| A result the paper shows is stale because an input or an output file changed | `looks_wrong` |
+| A result the paper shows has no recorded run, a missing output file or a record with another fingerprint version | `could_not_verify` |
+| A text rule cannot be tested or read, or waits for review | `could_not_verify` |
+
+Stale results give one finding for each reason, which names the artifacts. A number typed into the text without a binding is not compared with any result, and the report lists this under `not_checked`.
+
+### Agents and the CLI
+
+The MCP tool [`acadus_submission_check`](../ide/mcp-tools.md#acadus_submission_check) returns the same report. `acadus submit-check [main.tex] [--venue ID] [--offline] [--no-compile] [--json]` of the [headless CLI](../integrations/headless-cli.md) prints it, and exits with 1 when there are findings or the check could not run.
+
 ## Report
 
 ```json

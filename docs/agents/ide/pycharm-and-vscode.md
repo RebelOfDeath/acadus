@@ -114,6 +114,7 @@ Every PyCharm action id maps to a VS Code command id (the title is the same unle
 | Bind as Figure | `Acadus.BindFigure` | `acadus.bindFigure` |
 | Toggle Bold, Italic, Underline, Link | `Acadus.ToggleBold`, `Acadus.ToggleItalic`, `Acadus.ToggleUnderline`, `Acadus.ToggleLink` | `acadus.toggleBold`, `acadus.toggleItalic`, `acadus.toggleUnderline`, `acadus.toggleLink` |
 | Check Citations | `Acadus.CheckCitations` | `acadus.checkCitations` |
+| Check Before Submission | `Acadus.CheckSubmission` | `acadus.checkBeforeSubmission` |
 | Zotero Library... | `Acadus.SearchZoteroLibrary` | `acadus.searchZoteroLibrary` |
 | Open Knowledge Base | `Acadus.KnowledgeBase.Open` | `acadus.knowledgeBase.open` |
 | Set Up Literature Knowledge Base... | `Acadus.KnowledgeBase.SetUp` | `acadus.knowledgeBase.setUp` |
@@ -201,6 +202,7 @@ Both IDEs show the same page with the same engine, blocks and protocol (see [Dia
 | Images dragged from the IDE | Not supported: a file dragged from the Project view opens in a tab. Use the image button | Files of the folders of the window, with Shift held while dropping from the Explorer |
 | Theme | Follows the IDE theme | Follows the VS Code theme |
 | Agent tools | None | The six `acadus_tikz_*` tools |
+| Submission check report | A window beside the editor; marks on `.tex` lines need TeXiFy | A panel beside the editor; findings in the Problems panel, `.bib` lines too |
 
 ## Using both IDEs on one project
 

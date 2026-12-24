@@ -5,9 +5,9 @@ description: The acadus_* MCP tools that the JetBrains plugin and the VS Code ex
 section: IDE plugins
 ---
 
-The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 81 in both, and 6 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 82 in both, and 6 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 70 of these tools without an IDE, and 76 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 71 of these tools without an IDE, and 77 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-81 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 75 of the 86 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+82 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 77 of the 88 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -491,6 +491,27 @@ Behavior: no confirmation; changes the project, settings or an external system.
 Errors:
 - No LaTeX root document found (a .tex file with \documentclass, or a '% !TEX root=' comment).
 - A compile is already running; call acadus_compile_manuscript again once it finishes.
+
+#### `acadus_submission_check`
+
+Checks the manuscript against a venue's rules before submitting, as **Check Before Submission** does: `acadus-kb submit-check` plus the `results` findings of the project ([Submission check](../manuscript/submission-check.md)). It saves open documents and, unless `compile` is false, compiles when the PDF of the root document is missing or out of date.
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `venue` | string | no | none | Venue id, such as `neurips-2026`. Default: guessed from the style file the manuscript loads. |
+| `texFile` | string | no | none | Project-relative path of the main `.tex` file. Default: the root document. |
+| `offline` | boolean | no | false | Look up the references in the cache only. |
+| `compile` | boolean | no | true | Compile first when the PDF is missing or out of date. |
+
+Result: `SubmissionCheckResult` with `status`, `venue`, `project`, `tex`, `pdf`, `warnings`, `findings`, `notes`, `not_checked`, `summary`, in the shape of the [report](../manuscript/submission-check.md#report). Findings are a normal result.
+
+Behavior: no confirmation; writes build output when it compiles; starts no model; calls Crossref, OpenAlex and arXiv unless `offline` is true.
+
+Errors:
+- acadus-kb is not installed, does not run, or has no `submit-check` command.
+- No LaTeX root document found (a .tex file with \documentclass, or a '% !TEX root=' comment).
+- No such file: `<path>`
+- Check Before Submission failed: `<reason>` (for example an unknown venue, or no venue and no venue style to guess from)
 
 #### `acadus_bind_figure`
 

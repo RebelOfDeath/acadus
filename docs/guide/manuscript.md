@@ -83,6 +83,12 @@ Both only propose edits, and leave your numbers, citations and claims as they ar
 
 After new numbers arrive, Acadus can compile the PDF for you. The **PDF sync** setting picks the behavior: ask, always compile, or never. Both editors show the PDF next to the source. Moving the cursor scrolls the PDF to the matching place, and you can jump from the PDF back to the source.
 
+## Check before submitting
+
+**Check Before Submission** checks the paper against the rules of NeurIPS, ICML, ICLR or ACL. Pick the venue, and Acadus compiles the PDF if it is out of date. One report lists what it found: the page limit and margins, anonymity, required sections, references, leftover TODOs, and values that differ from their results. Each finding links to the line and to the venue's rule.
+
+Read the labels. `wrong` was measured exactly, `looks wrong` needs your judgment, and `could not be verified` was not tested. A report without findings does not mean that the paper meets every rule. It needs a newer [acadus-kb](../agents/kb/getting-started.md) than 3.2.0.
+
 ## Next
 
 - [Experiments](experiments.md)
