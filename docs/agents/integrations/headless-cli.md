@@ -1,7 +1,7 @@
 ---
 title: Headless CLI
 order: 520
-description: The acadus command line from the @acadus-io/cli npm package, covering init, status, regenerate, mcp, settings and exit codes.
+description: The acadus command line from the @acadus-io/cli npm package, covering setup, init, status, regenerate, mcp, settings and exit codes.
 section: Integrations
 ---
 
@@ -39,6 +39,7 @@ reports the state in `diagramEditing`. The VS Code extension has the engine insi
 
 | Command | What it does |
 |---|---|
+| `acadus setup [NAME] [--url LINK] [--json]` | Lists every part of Acadus with its state, or sets up one part. |
 | `acadus init [--template NAME] [options]` | Sets up an Acadus project in the current folder. |
 | `acadus status [--json] [--check] [--reindex]` | Shows stale results with the reason, unbound results, [text rules](../manuscript/text-rules.md) that do not hold and problems. |
 | `acadus regenerate [ARTIFACT_ID ...] [--all-stale] [options]` | Reruns the producers of the named results, or every stale producer, and updates the manuscript values. |
@@ -46,6 +47,8 @@ reports the state in `diagramEditing`. The VS Code extension has the engine insi
 | `acadus mcp` | Serves the Acadus tools over MCP on stdin and stdout. |
 
 Options of every command: `-C DIR` or `--project DIR` names the project folder; `-h`, `--help`; `-v`, `--version`. Without `-C`, the folder is `ACADUS_PROJECT_DIR`, then `CLAUDE_PROJECT_DIR`, then the nearest folder at or above the current one that has `.acadus/`. `init` uses the current folder.
+
+`setup` without a name prints the question, the six jobs (`numbers`, `references`, `figures`, `papers`, `experiments`, `overleaf`) and the other features, each with `ready`, `in use` or what it needs, and the command that starts it. `setup NAME` sets up that job only, prints what it did and what comes next, and exits with 1 when something is missing. It installs no program. `setup overleaf` takes the project's git link in `--url` and the token from the environment variable `ACADUS_OVERLEAF_TOKEN`, so that the token is not on the command line. `--json` prints `{project, question, features}` for the list and `{feature, ok, done, next}` for one job. A folder above the current one counts as the project only when it has `.acadus/manifest.yaml`.
 
 `init` options: `-t`, `--template NAME` (venue template, `plain` by default), `--list-templates`, `--manuscript-root DIR` (default `paper`), `--example-producer` (adds `scripts/example_producer.py`), `--git` (runs `git init` when the folder is not a repository), `--no-requirements` (does not add `acadus-exp` to `requirements.txt`), `--gitignore-artifacts` (adds `results/` and `figures/` to `.gitignore`), `--dry-run` (lists what would be created).
 

@@ -47,7 +47,7 @@ code --install-extension acadus.acadus
 
 In VSCodium, Cursor and other editors that use Open VSX, search the Extensions view for **Acadus** and install it from [Open VSX](https://open-vsx.org/extension/acadus/acadus).
 
-An Acadus icon appears in the Activity Bar. Run **Acadus: Get Started** to open the walkthrough.
+An Acadus icon appears in the Activity Bar. Click it. The first view asks what you want to do.
 
 ## JetBrains IDEs
 
@@ -57,7 +57,7 @@ Open **Settings > Plugins > Marketplace**, search for **Acadus** and click **Ins
 
 To install a specific version without the Marketplace, download `Acadus-<version>.zip` from the [releases page](https://github.com/RebelOfDeath/acadus/releases), open **Settings > Plugins**, click the gear icon, choose **Install Plugin from Disk** and pick the ZIP.
 
-The first time you open a project that uses Acadus, a **Welcome to Acadus** wizard sets up the AI backend and the LaTeX engine.
+Open the **Acadus** tool window on the right. Its first tab asks what you want to do.
 
 ## Command line
 
@@ -69,6 +69,21 @@ acadus init
 `acadus status` lists stale results, `acadus regenerate` reruns them, and `acadus mcp` starts a server that AI agents can use.
 
 AI agents can also edit TikZ figures when the diagram engine is installed next to the CLI, with `npm install -g @acadus-io/cli @acadus-io/tikz`. The VS Code extension has it built in.
+
+`acadus setup` lists what Acadus can do and what each part needs.
+
+## Use one part or all of them
+
+You do not need all of Acadus. The first screen has six jobs, and each one sets up only itself:
+
+- Keep the numbers in my paper current
+- Check my references
+- Draw a figure
+- Ask my papers
+- Run experiments
+- Sync with Overleaf
+
+The list below them shows what else there is, and what each part still needs. In Claude Code, `/acadus:setup` asks the same question.
 
 ## The Python tools
 

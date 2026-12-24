@@ -38,9 +38,7 @@ To build it yourself, run `./gradlew buildPlugin` in `jetbrains/` and install `b
 
 The Python plugin is optional. Without it (IntelliJ IDEA Community or Ultimate without the Python plugin, CLion, RustRover) everything works except what reads Python code: the **Declare as artifact** intention in Python files, detection of outputs in Python scripts (Register Producer and `acadus_detect_artifacts`) and the module-level Python SDK. Register Producer reads scripts in R (`.R`), Julia (`.jl`), MATLAB or Octave (`.m`) and Stata (`.do`) from their text, in every IDE, and writes the matching `run:` block. The project setting `acadus.languages.mPreference` (**Settings > Tools > Acadus > Languages**, `matlab` by default or `octave`) decides which kind a `.m` file gets. The built-in runner runs Python only, so these producers run through acadus-exp.
 
-The first time a project with an Acadus manifest opens after installation, the **Welcome to Acadus** wizard (once per IDE installation, a **Skip Setup** button cancels it; a project without a manifest never shows it) sets the defaults every new project starts from: the AI rewrite backend (Claude Code CLI, HTTP endpoint or none, with the Claude CLI path and model, or the endpoint, model and API key), the LaTeX engine with **Check** and **Get LaTeX...**, and an optional account-level Overleaf git token. Each default can be overridden per project later in **Settings > Tools > Acadus** (see [Settings](settings.md)).
-
-The **Acadus** tool window sits on the right of the IDE.
+The plugin opens no window at the first start. The **Acadus** tool window sits on the right of the IDE, and its **Overview** tab asks what you want to do (see [First screen](#first-screen)).
 
 ### VS Code
 
@@ -49,9 +47,9 @@ The **Acadus** tool window sits on the right of the IDE.
 
 To build it yourself, run `npm install` and `npm run package` in `vscode/`; the package ends up in `artifacts/acadus-<version>.vsix`. The extension id is `acadus.acadus`.
 
-There is no setup wizard. The **Acadus** icon in the Activity Bar is always present. In a folder without an Acadus project, its **Provenance** view offers **Initialize Research Project**, **Import Settings from PyCharm** (see [PyCharm and VS Code](pycharm-and-vscode.md#importing-settings-from-pycharm)), the **Get Started** walkthrough and a link to the documentation.
+The **Acadus** icon in the Activity Bar is always present. Its **Overview** view asks what you want to do (see [First screen](#first-screen)). Below the list are links to **Import Settings from PyCharm** (see [PyCharm and VS Code](pycharm-and-vscode.md#importing-settings-from-pycharm)) and to the documentation. The **Provenance** view appears once a folder has `.acadus/manifest.yaml`.
 
-**Acadus: Get Started** opens the walkthrough. It has ten steps: initialize the project, review settings, choose the AI backend and its key, check the LaTeX toolchain, register a producer, bind a value, regenerate and review, compile the PDF, connect Overleaf (optional) and start a literature knowledge base (optional). The Overleaf and knowledge base steps are marked done when the connection or the knowledge base exists.
+**Acadus: Get Started** opens the Overview. The Get Started walkthrough on the Welcome page of VS Code has two steps with the same content: the six jobs and the other features.
 
 Other first-run commands in VS Code:
 
@@ -62,6 +60,29 @@ Other first-run commands in VS Code:
 | `Acadus: Test AI Rewrite Connection` | Sends one token to the configured endpoint |
 | `Acadus: Validate LaTeX Toolchain` | Runs `<engine> --version`. When the engine is missing the notification offers **Install LaTeX...**, which opens the download page for the system (MacTeX, MiKTeX or TeX Live) |
 
+### First screen
+
+In a folder without an Acadus project, the Overview asks **What do you want to do?** and offers six jobs:
+
+| Job | Starts | Needs |
+|---|---|---|
+| Keep the numbers in my paper current | **Initialize Research Project...** | nothing |
+| Check my references | **Check Citations** | a `.bib` file and acadus-kb |
+| Draw a figure | **New TikZ Diagram** | nothing |
+| Ask my papers | **Set Up Literature Knowledge Base** | acadus-kb, which the setup offers to install |
+| Run experiments | **Set Up Experiments** | acadus-exp, which the setup offers to install |
+| Sync with Overleaf | **Connect to Overleaf** | nothing |
+
+Each job sets up only itself. Drawing, checking references, the knowledge base and Overleaf work in a folder that is not an Acadus project. **Set Up Experiments** writes the manifest without a manuscript. Keys and tokens are asked for by the job that uses them: the Overleaf token when you connect, the AI key in the settings.
+
+**Also available** lists the other features with their state: compile and preview the PDF, Zotero, reworded sentences, text rules, venue templates, ideas and plans, and coding agents. In an Acadus project the Overview shows the features in use first, and the list has everything else. The state of a feature is one of:
+
+- **Ready**: its link starts it.
+- **Needs** and one thing, for example **Needs a .bib file**. The link gets that thing where Acadus can.
+- **In use**.
+
+Acadus works the state out from the files and settings of the project and from the programs on the machine. It stores nothing and sends nothing. The Claude Code and Codex plugins have the same list in `/acadus:setup` and the terminal in `acadus setup` ([Headless CLI](../integrations/headless-cli.md)).
+
 ### Checking SyncTeX
 
 In a terminal run `synctex help`. If it prints its usage, forward and inverse SyncTeX work. Acadus compiles with `-synctex=1`.
@@ -70,15 +91,15 @@ In a terminal run `synctex help`. If it prints its usage, forward and inverse Sy
 
 | | PyCharm | VS Code |
 |---|---|---|
-| Start | **Tools > Acadus > Initialize Research Project...** (new projects can also start from the **New Project** wizard) | **Acadus: Initialize Research Project...** in the Command Palette, or the button in the empty Provenance view. With several folders open it asks which one |
+| Start | **Tools > Acadus > Initialize Research Project...** (new projects can also start from the **New Project** wizard) | **Acadus: Initialize Research Project...** in the Command Palette, or **Keep the numbers in my paper current** in the Overview. With several folders open it asks which one |
 | Dialog | A dialog titled **Acadus: Initialize Research Project** | A webview form |
 
-The dialog has these fields:
+The dialog asks one question, **Start from**. When the project has a root document (a `.tex` file with `\documentclass`), the first answer is to use it, and Acadus leaves that file as it is. The other answers are the bundled venue templates. Everything else is under **More options**, and the defaults fit most projects:
 
 | Field | Default | Effect |
 |---|---|---|
-| Manuscript root | `paper` | Folder of the manuscript, stored as the manuscript root setting |
-| Paper template | Plain | One of the bundled venue templates, see [LaTeX and templates](../manuscript/latex-and-templates.md#bundled-templates) |
+| Start from | the manuscript that is there, else Plain | A manuscript of the project, or one of the [bundled templates](../manuscript/latex-and-templates.md#bundled-templates) |
+| Manuscript folder | the folder of that manuscript, else `paper` | Stored as the manuscript root setting. `.` is the project folder itself |
 | Create example producer script | off | Writes `scripts/example_producer.py` |
 | Initialize git if absent | off | Runs `git init` |
 | Add acadus-exp to requirements.txt | on | Appends an `acadus-exp` requirement to `requirements.txt`, unless a line already names it |

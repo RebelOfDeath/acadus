@@ -50,7 +50,7 @@ Secrets are never settings. They are never written to a settings file, a project
 |---|---|---|---|
 | API key of the HTTP endpoint | `acadus.ai.apiKey` | PyCharm: **API Key** field (shown for the HTTP backend). VS Code: **Acadus: Set AI Rewrite API Key...**. MCP: `acadus_set_secret` name `ai_api_key` | Read in this order: environment `ACADUS_API_KEY`, environment `OPENAI_API_KEY`, `acadus.ai.http.api-key` in `~/.acadus/acadus.conf`, the secret store. Never read from the project `acadus.conf`. PyCharm also reads it to remove it from the error text of a failed agent job record, and only then |
 | Overleaf git token for one remote | `acadus.overleaf.token:<remote URL>` | PyCharm: **Git token** field or the Connect to Overleaf dialog. VS Code: **Acadus: Connect to Overleaf...** (leave empty to reuse the stored token). MCP: `overleaf_token` | A pasted URL that carries the token (`https://git:<token>@git.overleaf.com/<id>`) works in VS Code; the token is kept and removed from the URL |
-| Account-level Overleaf token | `acadus.overleaf.token:default` | PyCharm: the Welcome wizard. MCP: `overleaf_account_token` | Offered when connecting a remote that has no token of its own |
+| Account-level Overleaf token | `acadus.overleaf.token:default` | PyCharm: **Use this token for my other Overleaf projects too** in the Connect to Overleaf dialog. MCP: `overleaf_account_token` | Offered when connecting a remote that has no token of its own |
 | acadus-kb server access token | `acadus.kb.pat:<server address>` | PyCharm: **Access token** field. VS Code: **Acadus: Sign In to Knowledge Base Server...**. | One token per server address (`https://kb.example.org` and `https://kb.example.org/` share one) |
 
 The two IDEs keep their own secrets. The PyCharm password safe cannot be read from VS Code, and **Acadus: Import Settings from PyCharm...** never imports a secret. Enter each one again in VS Code.
@@ -370,7 +370,7 @@ In PyCharm the equivalent of brave mode is the MCP Server plugin's own brave mod
 | Last synced Overleaf commit | `.idea/acadus.xml` | workspace state `acadus.overleaf.lastSyncedCommit` |
 | Last target per producer | `.idea/workspace.xml` | workspace state `acadus.lastTargets` |
 | Project and acadus-kb version agents were last connected for | `.idea/acadus.xml` | workspace state `acadus.kb.agentsConnected` |
-| First-run wizard shown | application state `setupWizardShown` | not applicable (no wizard) |
+| Setup wizard of earlier versions shown | application state `setupWizardShown`, no longer read | not applicable |
 | One-time offer to import PyCharm settings | not applicable | workspace state `acadus.settingsImportOffered` |
 
 ## Settings through MCP

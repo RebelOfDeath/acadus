@@ -21,8 +21,8 @@ Peters, used under the MIT license.
 
 ## Getting started
 
-- Open the Acadus view in the Activity Bar, or run **Acadus: Get Started**.
-- In a new folder, run **Acadus: Initialize Research Project**.
+- Open the Acadus view in the Activity Bar, or run **Acadus: Get Started**. It asks what you want to do and
+  sets up only that. The other parts are listed below with what they need.
 - Used the Acadus plugin for PyCharm? Run **Acadus: Import Settings from PyCharm** to carry over the project
   settings. Tokens and keys are not imported, so enter them again.
 

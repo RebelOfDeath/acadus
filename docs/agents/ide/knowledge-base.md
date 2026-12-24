@@ -31,7 +31,7 @@ Acadus adds these actions around the tab:
 | Reload, open in browser | Tab toolbar | `acadus.knowledgeBase.reload`, `acadus.knowledgeBase.openInBrowser` |
 | Sign in, sign out, subscriptions, test | Settings page buttons | `acadus.knowledgeBase.signIn`, `signOut`, `manageSubscriptions`, `testConnection`, `refreshList` |
 
-In VS Code every command is prefixed `Acadus:` in the Command Palette. The VS Code Overview has a **Knowledge base** block with a **Set up...** link, and the Get Started walkthrough has an optional step for it. PyCharm has the **Knowledge base** line of the Overview and a step in its Get Started checklist.
+In VS Code every command is prefixed `Acadus:` in the Command Palette. The Overview in both IDEs lists **Ask my papers**, which starts the setup, and shows a **Knowledge base** line once the project has one.
 
 ## Requirements
 

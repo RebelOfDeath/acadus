@@ -43,7 +43,7 @@ there.
 4. Change the script, run **Acadus: Regenerate All Stale Artifacts**, approve the rewrite, and run
    **Acadus: Compile Manuscript**.
 
-**Acadus: Get Started** opens a walkthrough with the same steps. The
+The Overview shows what else Acadus can do. Each part works without the others. The
 [quick start guide](https://acadus.io/docs/quickstart.html) goes through them one by one.
 
 ## Features

@@ -7,6 +7,8 @@ section: Start
 
 # Quickstart
 
+This page follows one job of the first screen, **Keep the numbers in my paper current**. The others need no project, see [Install](install.md#use-one-part-or-all-of-them).
+
 In about ten minutes you will change a script, watch a number in a paper go stale, and let Acadus fix it. You use the iris example, a small paper about classifying flowers.
 
 You need Acadus installed in your editor ([Install](install.md)) and `numpy` and `matplotlib` in your Python environment.

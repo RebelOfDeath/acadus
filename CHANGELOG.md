@@ -19,6 +19,8 @@ tags stay in the history.
 
 ### Added
 
+- The first screen of both IDEs, `acadus setup` in the terminal and `/acadus:setup` in Claude Code and Codex ask the same
+  question and show the same list of features, from one shared file. Each feature can be used without the others.
 - The skill `figure-options` in the `acadus` plugin for Claude Code and Codex. It reads the implementation, draws several TikZ
   figures of it and shows them on one page at printed size, so that you can choose one.
 - The skills `plain-writing` and `style-counts` in the `acadus` plugin for Claude Code and Codex. `plain-writing` reads a

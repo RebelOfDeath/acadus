@@ -8,6 +8,9 @@ All notable changes to the extension are listed here. The format follows
 
 ### Added
 
+- **One first question.** The Overview of a folder without a project asks **What do you want to do?** with six jobs: keep numbers current, check references, draw a figure, ask your papers, run experiments, and sync with Overleaf. Each job sets up only itself. **Also available** lists every other feature with what it still needs. In a project the list shows the features you do not use yet.
+- **Acadus: Set Up Experiments** offers to install acadus-exp and writes a manifest without a manuscript.
+- Initialize finds a manuscript that is already in the folder and keeps its root document. It also adds the Acadus section to `AGENTS.md`.
 - An **Icons** tab in the diagram editor. It searches open icon sets, with more than 75,000 icons and logos, and inserts an
   icon as TikZ paths with a comment that names its license. Online search is off until you turn it on, and offline packs for
   a field can be downloaded.
@@ -17,6 +20,12 @@ All notable changes to the extension are listed here. The format follows
 - Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
   grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
   charts are schematic and have no scale.
+
+### Changed
+
+- Compile, Check Citations, Zotero and Overleaf work in a folder that is not an Acadus project.
+- **Acadus: Get Started** opens the Overview, and the walkthrough has two steps. The Provenance view appears once a folder has a manifest. The Initialize form asks one question, with the rest under **More options**.
+- Approving a rewrite and compiling are optional steps of the checklist.
 
 ### Fixed
 

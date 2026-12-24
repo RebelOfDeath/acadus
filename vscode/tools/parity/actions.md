@@ -105,7 +105,7 @@ Reference table that `packages/extension/test/unit/packageJson.test.ts` checks t
 | ACT-99 | Implementation record banner | `editorNotificationProvider` `ImplementationRecordNotificati | (see block) | none | E6 |
 | ACT-100 | Rewrite approval: Approve and Reject | code-built | (see block) | none | E5 |
 | ACT-101 | Partial-accept review: Apply Selected Changes and Discard | code-built | (see block) | none | E5 |
-| ACT-102 | First-run setup wizard | code-built | (see block) | none | E4 |
+| ACT-102 | First screen: What do you want to do? | code-built | acadus.getStarted | none | E4 |
 | ACT-103 | Skill registry panel actions | code-built | (see block) | none | E5 |
 | ACT-104 | Target picker: Check target | code-built | (see block) | none | E5 |
 | ACT-105 | New Project wizard entry | `directoryProjectGenerator` `AcadusProjectGenerator` | (none) | none | E5 |
@@ -117,3 +117,5 @@ Reference table that `packages/extension/test/unit/packageJson.test.ts` checks t
 | ACT-111 | LaTeX engine: Validate and Download / Install | code-built | acadus.latex.validateToolchain | none | E1 |
 | ACT-112 | Runner: Detect and Install acadus-exp | code-built | acadus.detectAcadusExp | none | E1 |
 | ACT-113 | One-time hint tooltips (GotIt) | code-built | (none) | none | E4 |
+| ACT-114 | Set Up Experiments | `Acadus.SetUpExperiments` | acadus.setup.experiments, from `contributions/setup.json` | none | E4 |
+| ACT-115 | Compile Manuscript | `Acadus.CompileManuscript` | acadus.compile | none | E3 |

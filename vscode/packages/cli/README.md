@@ -32,6 +32,7 @@ have the same version, and `acadus tool check_environment` says whether the engi
 
 | Command                              | What it does                                                        |
 | ------------------------------------ | ------------------------------------------------------------------- |
+| `acadus setup [name] [--json]`       | List every part of Acadus with its state, or set up one part.       |
 | `acadus init [--template <name>]`    | Set up an Acadus project in the current folder.                     |
 | `acadus status [--json] [--check]`   | Show stale results with the reason, unbound results and problems.   |
 | `acadus regenerate [artifact-id...]` | Rerun the producers of the named results and update the manuscript. |
@@ -40,7 +41,7 @@ have the same version, and `acadus tool check_environment` says whether the engi
 
 Every command takes `-C <dir>` to name the project folder. Without it, the folder is `ACADUS_PROJECT_DIR`,
 then `CLAUDE_PROJECT_DIR`, then the nearest folder at or above the current one that has `.acadus/`
-(`init` uses the current folder). `acadus <command> --help` and `acadus --help` list the options.
+(`init` uses the current folder). `setup overleaf` reads the git token from `ACADUS_OVERLEAF_TOKEN`. `acadus <command> --help` and `acadus --help` list the options.
 
 `regenerate` uses acadus-exp when it is installed and the built-in local runner otherwise. Set
 `ACADUS_RUNNER_DEFAULT=built-in` or `acadus-exp` to choose. When a changed value sits in a sentence, the

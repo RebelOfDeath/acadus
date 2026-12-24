@@ -48,7 +48,7 @@ The import follows these rules:
 - It never writes `.idea` and never imports a secret. The confirmation and the result say so.
 - It marks the one-time offer as shown (`acadus.settingsImportOffered`).
 
-When a folder has either file, the folder sets no project-level Acadus setting yet and the offer was not shown or declined before, a notification offers the import once, with the actions **Review and Import**, **Not now** (nothing stored, the offer returns at the next start) and **Don't Ask Again**. The empty Provenance view and the walkthrough link to the command as well.
+When a folder has either file, the folder sets no project-level Acadus setting yet and the offer was not shown or declined before, a notification offers the import once, with the actions **Review and Import**, **Not now** (nothing stored, the offer returns at the next start) and **Don't Ask Again**. The Overview of a folder without a project links to the command as well.
 
 For Overleaf the import is not needed for the first sync. With no stored last synced commit, Acadus uses the HEAD of `.acadus/overleaf-shadow/` as the base, which the plugin leaves at the last synced commit.
 
@@ -64,7 +64,7 @@ Both IDEs compute the same environment identity as acadus-exp for producers of k
 |---|---|
 | **Tools > Acadus** menu | The Command Palette (`Acadus: ...`) and the **Acadus** submenu in the Overview view's `...` menu |
 | Acadus tool window with tabs (Overview, Provenance, Issues, Runs, Experiments, Zotero) | The Acadus view container in the Activity Bar with the same six views. Runs, Experiments and Zotero start folded in a new workspace. The knowledge base and the idea trajectory are editor tabs |
-| Overview tab: the checklist titled **Get started**, then one line per feature with its state (`Not connected`, `6 papers`), the longer text as its tooltip and behind a `?` icon, and its links with **Learn more** below. Before initialization only **Initialize Research Project...** | The Overview view: the same checklist and one row per feature with its links on the same row, and **Learn more** is the `?` button of the row |
+| Overview tab: without a project, one question with six jobs and the list **Also available**. In a project, the checklist titled **Get started** while numbers are tracked, one line per feature in use with its state (`6 papers`), and the list of the others. The longer text is the tooltip | The Overview view: the same question, jobs, checklist and list, from the same shared file |
 | Issues tab: a tree that folds the stale artifacts of a producer that share a reason into one expandable row when there are two or more | The Issues view folds the stale artifacts of a producer into one row when it has two or more |
 | Dialogs for Initialize, Register Producer, Declare Artifact, Explain Freshness, Skill Registry | Webview forms |
 | Partial-accept diff dialog with an editable current side and transfer arrows | The review editor, a webview with per-change Accept and Reject. It does not let you type into the current text. Edit the file afterwards. Closing the tab counts as Discard |
@@ -74,8 +74,8 @@ Both IDEs compute the same environment identity as acadus-exp for producers of k
 | The IDE's PDF preview split (source and PDF side by side in one editor) | Acadus's own PDF viewer in a side panel that you open, with SyncTeX |
 | The IDE's built-in MCP server (the bundled MCP Server plugin) | The extension's own MCP server on `127.0.0.1` with a bearer token, one per window. **Acadus: Connect Agents** registers it for Claude Code |
 | F1 opens the page for the current tab | F1 is the Command Palette. Each Acadus view has a help button in its title bar |
-| Compile from the banner and notifications only | **Acadus: Compile Manuscript** is also a command, and LaTeX errors with a line go to the Problems panel |
-| The Welcome wizard in the first project with an Acadus manifest, the **New Project** wizard | The **Get Started** walkthrough (**Acadus: Get Started**) and welcome content in the Acadus view when a folder has no project. Initialize runs in the open folder |
+| **Compile Manuscript** opens the root document with its preview and compiles | **Acadus: Compile Manuscript** compiles, and LaTeX errors with a line go to the Problems panel |
+| The **New Project** wizard | **Initialize Research Project...** runs in the open folder. The Get Started walkthrough on the Welcome page shows the same jobs and features as the Overview |
 | Settings page **Settings > Tools > Acadus** with Apply: Manuscript, Runner, Execution, Languages, LaTeX, AI Rewrite, Agents, then the folded Implementation, Overleaf, Zotero and knowledge base groups. Choices show as words (**Claude Code CLI**, **latexmk**, **Say it is out of date**) | The Settings editor, saved at once. Buttons such as Test connection, Check and Install LaTeX are commands. Runner, Execution and LaTeX come before Implementation |
 | Notifications: one acadus-exp missing notification at a time (buttons **Install**, **Use built-in runner**, **Settings**), no second PDF out-of-date notification while one is open, and no **LaTeX compiled successfully** balloon while a `.tex` file or the PDF is open, since the preview shows the result | The same, and a regeneration leaves out the summary next to a failure when nothing changed |
 | **Open PDF Preview** needs a `.tex` editor | With no `.tex` editor active it opens the folder's root document (a file with `\documentclass`, `main.tex` first) and its preview |
@@ -151,7 +151,9 @@ Commands that exist only in VS Code (PyCharm offers the function in a dialog, a 
 
 Present in PyCharm only:
 
-- The **New Project** wizard entry and the **Welcome to Acadus** wizard.
+- The **New Project** wizard entry.
+- **Use this token for my other Overleaf projects too** in the Overleaf dialog, which stores the account-level token.
+- **Let coding agents use Acadus** in the Overview opens the skill registry, because the IDE's own MCP server is set up in the IDE settings. In VS Code it runs **Acadus: Connect Agents**.
 - TeXiFy IDEA integration (optional there, since VS Code has the features built in).
 - The **Sync now** button next to the Overleaf auto-pull interval (use **Acadus: Pull from Overleaf** in VS Code).
 - An editable current side in the partial-accept diff, for rewrites, template migration, Overleaf conflicts and `.bib` conflicts.

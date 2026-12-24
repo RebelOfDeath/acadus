@@ -8,6 +8,8 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
 
 ### Added
 
+- `acadus setup` lists every part of Acadus with its state, and `acadus setup <name>` sets up one of them. `--json` is for scripts and agents.
+- `acadus init` keeps the root document of a manuscript that is already there and adds the Acadus section to `AGENTS.md`.
 - `acadus_tikz_search_icons` finds icons and logos in open icon sets, and the operation `addIcon` of `acadus_tikz_edit` draws
   one as TikZ paths. The search words are sent to api.iconify.design.
 - `acadus status` tests the text rules of the manuscript (`% acadus:holds a < b` above a sentence) and lists those that do not hold, `--check` fails for them, and `acadus regenerate` ends with the ones the new values break. `acadus mcp` serves `acadus_check_rules` and `acadus_accept_rules`, and `acadus_check_text` and `acadus_apply_rules`, which have the configured model propose rules: 69 tools, and 75 with `@acadus-io/tikz`.
