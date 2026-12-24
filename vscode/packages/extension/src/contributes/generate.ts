@@ -16,6 +16,7 @@ const CONFIGURATION_SECTIONS: readonly { title: string; prefix: string; order: n
   { title: 'Execution', prefix: 'acadus.autoRegen.', order: 3 },
   { title: 'LaTeX', prefix: 'acadus.latex.', order: 4 },
   { title: 'AI Rewrite', prefix: 'acadus.ai.', order: 5 },
+  { title: 'Text Rules', prefix: 'acadus.rules.', order: 5 },
   { title: 'Agents', prefix: 'acadus.agents.', order: 6 },
   { title: 'Implementation', prefix: 'acadus.implementation.', order: 7 },
   { title: 'Languages', prefix: 'acadus.languages.', order: 8 },

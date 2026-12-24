@@ -81,6 +81,23 @@ Accepted rules are kept in `.acadus/rules.json`, which is committed:
 
 `rule` is the rule with one space between tokens and `sentence` the SHA-256 of the sentence without comments and with single spaces. The file is sorted and holds one entry per line, so git merges it by line. Moving a sentence to another place or file keeps its entry. Accepting a rule drops the entries of the same rule whose sentence no longer exists. A file that cannot be read (a merge conflict, another schema) counts as no accepted rules, is reported, and is never overwritten.
 
+## Check text
+
+**Check Text** has a model find the claims in text that has no rules yet. Run it from the button above a `.tex` file (that file), from the Acadus menu or the command palette (`acadus.checkText` in VS Code, `Acadus.CheckText` in PyCharm; the whole manuscript), or with the tool `acadus_check_text`.
+
+1. Acadus collects the paragraphs that use `\acadusvalue` with a known value, splits them into numbered sentences, and sends about 15 paragraphs (at most 30,000 characters) in a call, up to 3 calls at a time. A call also holds the ids and current values of the project, up to 300, and the rules a sentence already has.
+2. The model answers with a rule and a short description for each claim it finds, as JSON that is checked against a schema. It decides nothing about truth: Acadus reads and tests every rule. A rule that cannot be read or names an unknown value is dropped and counted.
+3. You see each proposed rule with its sentence, first those that do not hold now. Tick the rules that say what their sentences claim. Acadus writes them as comments above the sentences and records them as accepted. The rules you leave unticked are not proposed again for the same sentence. Closing the list decides nothing.
+4. A claim that the model calls false and that no rule can state is listed in a warning. This is the model's opinion only (`unverified`).
+
+When a sentence starts in the middle of a line, the line is broken before it, since a rule needs a line of its own. The typeset text stays the same.
+
+A paragraph is read once. It is read again when its text or a value it uses changed; comments, line breaks and added rules do not count. What was read and found is kept in `.acadus/text-check.json`, which is git-ignored and safe to delete.
+
+The jobs have the role `text-check` ([Agents](../ide/agents.md)). Without an engine or model of its own the role follows the AI rewrite backend and its Claude CLI model. With the backend `none`, which is the default of `acadus mcp`, nothing is sent and the check fails with a message; an agent in Claude Code or Codex reads the text itself and writes the rules, as the `acadus` skill describes.
+
+The setting **Find claims in the text** (`acadus.rules.findClaims`) is `on-request` by default. With `automatic` Acadus also checks a `.tex` file 3 seconds after you save it and tells you about new findings in one notification. Nothing is written without your approval.
+
 ## Where results show
 
 - **Editors.** Warnings and hints on the comments in open `.tex` files. After a run that succeeded, one notification lists up to five broken claims, with **Show** to open the first.
@@ -89,4 +106,4 @@ Accepted rules are kept in `.acadus/rules.json`, which is committed:
 
 ## Implementation
 
-The core is in `vscode/packages/core/src/rules/` and `jetbrains/src/main/kotlin/io/acadus/engine/rules/`. Both run the cases of `vscode/packages/test-fixtures/fixtures/text-rules/cases.json`, so a change of the language changes that file and both implementations together.
+The core is in `vscode/packages/core/src/rules/` and `jetbrains/src/main/kotlin/io/acadus/engine/rules/`. Both run the cases of `vscode/packages/test-fixtures/fixtures/text-rules/cases.json` and `check-cases.json`, so a change of the language changes that file and both implementations together.

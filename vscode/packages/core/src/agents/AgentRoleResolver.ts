@@ -12,6 +12,11 @@ export const OPENAI_COMPATIBLE = 'openai-compatible';
 /** The AI rewrite backend: the choice made before roles existed. Kotlin: `AiBackend`. */
 export type AiBackend = 'claude-cli' | 'http' | 'none';
 
+/** The roles that work on the manuscript's prose, which the AI rewrite backend covers. */
+function isProseRole(role: string): boolean {
+  return role === AgentRole.REWRITE || role === AgentRole.TEXT_CHECK;
+}
+
 function nonBlank(value: string | undefined | null): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
@@ -24,13 +29,13 @@ function nonBlank(value: string | undefined | null): string | null {
  * Engine, first match wins:
  * 1. `acadus.agents.roles.<role>.engine` in a `.acadus/acadus.conf` file
  * 2. the role's row in the `acadus.agents.roles` setting
- * 3. for `rewrite` only, the AI rewrite backend chosen before roles existed (`claude-cli` maps to
+ * 3. for `rewrite` and `text-check`, the AI rewrite backend chosen before roles existed (`claude-cli` maps to
  *    `claude-cli`, `http` to `openai-compatible`)
  * 4. `acadus.agents.default-engine` in a `.acadus/acadus.conf` file
  * 5. the `acadus.agents.defaultEngine` setting (blank reads as `claude-cli`)
  *
- * Model, first match wins: the same file key (`...model`), the role's row, and for `rewrite` on
- * `claude-cli` the Claude CLI model that the AI settings already hold.
+ * Model, first match wins: the same file key (`...model`), the role's row, and for `rewrite` and
+ * `text-check` on `claude-cli` the Claude CLI model that the AI settings already hold.
  */
 export class AgentRoleResolver {
   constructor(private readonly workspace: AcadusWorkspace) {}
@@ -55,7 +60,7 @@ export class AgentRoleResolver {
       (await this.defaultEngine());
 
     let model = (await config.agentRoleOverride(role, 'model')) ?? nonBlank(row?.model);
-    if (model === null && role === AgentRole.REWRITE && engine === 'claude-cli') {
+    if (model === null && isProseRole(role) && engine === 'claude-cli') {
       model = nonBlank(
         await config.resolveClaudeCliModel(this.settings.get('acadus.ai.claudeCli.model')),
       );
@@ -92,7 +97,7 @@ export class AgentRoleResolver {
   }
 
   private async legacyEngine(role: string): Promise<string | null> {
-    if (role !== AgentRole.REWRITE) return null;
+    if (!isProseRole(role)) return null;
     switch (await this.rewriteBackend()) {
       case 'claude-cli':
         return 'claude-cli';

@@ -17,6 +17,7 @@ All keys are under the `acadus.` prefix. Scope abbreviations: A application, M m
 | `acadus.ai.http.baseUrl` | string | empty | A | no | SET-05 |
 | `acadus.ai.http.model` | string | empty | A | no | SET-05 |
 | `acadus.ai.claudeCli.model` | string | `claude-sonnet-5` | A | no | SET-05 |
+| `acadus.rules.findClaims` | enum `on-request`, `automatic` | `on-request` | A | no | text rules |
 | `acadus.agents.defaultEngine` | enum `claude-cli`, `codex-cli`, `openai-compatible` | `claude-cli` | A | no | SET-06 |
 | `acadus.agents.roles` | object | `{}` | A | no | SET-06 |
 | `acadus.agents.claudeCli.executablePath` | string | `claude` | M | yes | SET-06 |
@@ -62,6 +63,7 @@ A `properties` object for `contributes.configuration` (descriptions shortened; t
   "acadus.ai.http.baseUrl": { "type": "string", "default": "", "scope": "application", "markdownDescription": "Base URL of an OpenAI-compatible endpoint, for example `https://openrouter.ai/api/v1`." },
   "acadus.ai.http.model": { "type": "string", "default": "", "scope": "application", "markdownDescription": "Model id for the HTTP backend, for example `openai/gpt-4o-mini`." },
   "acadus.ai.claudeCli.model": { "type": "string", "default": "claude-sonnet-5", "scope": "application", "markdownDescription": "Model alias or id passed to `claude --model`." },
+  "acadus.rules.findClaims": { "type": "string", "enum": ["on-request", "automatic"], "enumDescriptions": ["A model reads the text only when you run Check Text.", "A model also reads the paragraphs of a `.tex` file that changed each time you save it."], "default": "on-request", "scope": "application", "markdownDescription": "When a model looks for claims in the text that a rule can keep true. You approve each proposed rule either way." },
   "acadus.agents.defaultEngine": { "type": "string", "enum": ["claude-cli", "codex-cli", "openai-compatible"], "default": "claude-cli", "scope": "application", "markdownDescription": "The engine of every role that names none. Nothing switches engine automatically." },
   "acadus.agents.roles": { "type": "object", "default": {}, "scope": "application", "properties": {
       "rewrite": { "$ref": "#/definitions/acadusRole" }, "template-migration": { "$ref": "#/definitions/acadusRole" },

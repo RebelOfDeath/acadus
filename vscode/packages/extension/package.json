@@ -224,6 +224,27 @@
         }
       },
       {
+        "id": "acadus.text-rules",
+        "title": "Text Rules",
+        "order": 5,
+        "properties": {
+          "acadus.rules.findClaims": {
+            "type": "string",
+            "default": "on-request",
+            "enum": [
+              "on-request",
+              "automatic"
+            ],
+            "enumDescriptions": [
+              "A model reads the text only when you run Check Text.",
+              "A model also reads the paragraphs of a `.tex` file that changed each time you save it."
+            ],
+            "scope": "application",
+            "markdownDescription": "When a model looks for claims in the text that a rule can keep true. You approve each proposed rule either way."
+          }
+        }
+      },
+      {
         "id": "acadus.agents",
         "title": "Agents",
         "order": 6,
@@ -281,6 +302,18 @@
                 "additionalProperties": false
               },
               "implement": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "text-check": {
                 "type": "object",
                 "properties": {
                   "engine": {
@@ -672,6 +705,12 @@
         "command": "acadus.bindFigure",
         "title": "Bind as Figure",
         "category": "Acadus"
+      },
+      {
+        "command": "acadus.checkText",
+        "title": "Check Text",
+        "category": "Acadus",
+        "icon": "$(checklist)"
       },
       {
         "command": "acadus.reviewRules",
@@ -1325,6 +1364,10 @@
           "when": "editorLangId == latex && acadus.caretOnIncludegraphics"
         },
         {
+          "command": "acadus.checkText",
+          "when": "acadus.hasManifest"
+        },
+        {
           "command": "acadus.reviewRules",
           "when": "acadus.hasManifest"
         },
@@ -1827,6 +1870,11 @@
           "group": "navigation@2"
         },
         {
+          "command": "acadus.checkText",
+          "when": "editorLangId == latex && acadus.hasManifest",
+          "group": "navigation@3"
+        },
+        {
           "command": "acadus.knowledgeBase.reload",
           "when": "activeWebviewPanelId == acadus.knowledgeBase",
           "group": "navigation@1"
@@ -1967,9 +2015,14 @@
           "group": "3_manuscript@3"
         },
         {
-          "command": "acadus.reviewRules",
+          "command": "acadus.checkText",
           "when": "acadus.hasManifest",
           "group": "3_manuscript@4"
+        },
+        {
+          "command": "acadus.reviewRules",
+          "when": "acadus.hasManifest",
+          "group": "3_manuscript@5"
         },
         {
           "command": "acadus.searchZoteroLibrary",

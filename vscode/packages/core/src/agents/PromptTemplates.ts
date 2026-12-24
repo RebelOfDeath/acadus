@@ -54,6 +54,7 @@ export const REWRITE_SYSTEM = 'rewrite.system';
 export const TEMPLATE_MIGRATION_RECONCILE = 'template-migration.reconcile';
 export const PLAN_TEMPLATE = 'plan';
 export const IMPLEMENT_TEMPLATE = 'implement';
+export const TEXT_CHECK_SYSTEM = 'text-check.system';
 
 /** Loads {@link PromptTemplate}s from `prompts/` in the bundled resources. Kotlin: `PromptTemplates`. */
 export class PromptTemplates {

@@ -122,6 +122,7 @@ describe('generated parts of package.json', () => {
       'Execution',
       'LaTeX',
       'AI Rewrite',
+      'Text Rules',
       'Agents',
       'Implementation',
       'Languages',

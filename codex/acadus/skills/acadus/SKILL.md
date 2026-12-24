@@ -41,6 +41,8 @@ have its own `acadus` skill in `.claude/skills/`; it covers the manifest syntax,
    the sentence and keep `\acadusvalue{id}` in it. Text that quoted a number literally comes back in
    `proposedRewrites`: apply with `acadus_apply_rewrite` (pass `replacementText` for your own wording) or
    discard with `acadus_discard_rewrite`. Proposals live in the server's memory and are lost when it restarts.
+   `ruleProblems` lists the text rules the new values break (see below). Start with those: each names a sentence
+   that is now false.
 6. **Verify.** `acadus_verify_values` should list no mismatches. `acadus_compile_manuscript` returns LaTeX
    errors with file and line.
 7. **Report.** Each changed value as old and new, the sentences you rewrote and why, and anything left for the
@@ -63,11 +65,46 @@ decision. Show the old sentence, the new value and your proposed text, and wait.
 5. `acadus_regenerate` the producer, then compile. `acadus_list_bindings` shows results nothing uses and
    bindings with an unknown id.
 
+## Rules that keep a claim true
+
+A sentence that relates values ("A had the lowest error", "most papers propose a tool") can become false when a
+value changes, and the number alone does not show it. State the relation as a rule, in a comment above the
+sentence:
+
+```latex
+% acadus:holds err_a < min(err_b, err_c)
+System A had the lowest error (\acadusvalue{err_a}).
+```
+
+Acadus tests the rules after every regeneration, without a model.
+
+**Add the rule when you write the sentence.** Whenever you write or change a sentence that compares bound
+values, or a bound value with a number or a word such as "most", "half", "similar" or "increased", put a rule
+above it. A sentence that only reports a number needs none.
+
+- Names are artifact ids. The rule reads the value in the result file, before the display format, so write a
+  percentage as the file holds it (0.42 or 42).
+- Comparisons `< <= > >= == !=`, one per pair (`a < b and b < c`); `a ~ b within 0.02` for "about the same";
+  `+ - * /`, parentheses, `min(...)`, `max(...)`, `and`, `or`, `not`.
+- Say what the sentence says, no more and no less, over the whole group it speaks about. "Most papers" is
+  `papers_tool > papers_all / 2`. Several rules may stand above one sentence.
+- Never bend a rule, or weaken it, to make it hold. A broken rule means that the sentence needs the person's
+  attention.
+
+`acadus_check_rules` tests them all. `broken` means the values contradict the text, `cannot_check` that a value is
+missing, `needs_review` that the rule is new or its sentence changed. Show the person each new rule with its
+sentence, and call `acadus_accept_rules` for those they agree with. Do not edit `.acadus/rules.json`.
+
+To add rules to text that exists, read the paragraphs that use `\acadusvalue` yourself and propose rules to the
+person. `acadus_check_text` has the configured model do that, about 15 paragraphs in a call, when the project has
+an AI backend; `acadus_apply_rules` then writes the ones the person picked.
+
 ## When to ask the person first
 
 - Before a run that is slow, uses a GPU, spends API credits or runs on a remote target (`acadus_targets` lists
   the targets when the project uses acadus-exp).
 - Before a rewrite that changes what a sentence claims.
+- Before accepting a text rule: the person says whether it matches its sentence.
 - Before registering a script whose outputs are unclear.
 - Before pushing to Overleaf (`acadus_overleaf_push`, or the `overleaf` skill).
 - Before changing a setting that chooses which program Acadus runs. The server refuses these without the
@@ -84,6 +121,7 @@ Ask once, with the concrete choice, and carry on with the rest of the work meanw
 | What produces what, and where is it used? | `acadus_list_producers`, `acadus_list_artifacts`, `acadus_list_bindings` |
 | Rerun | `acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs` |
 | Proposed rewrites | `acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite` |
+| Does the text still say what the values say? | `acadus_check_rules`, `acadus_accept_rules`, `acadus_check_text`, `acadus_apply_rules` |
 | Add a result | `acadus_detect_artifacts`, `acadus_register_producer`, `acadus_declare_artifact`, `acadus_bind_figure` |
 | Build the PDF | `acadus_compile_manuscript` |
 | Past runs | `acadus_list_runs`, `acadus_read_run_log` |

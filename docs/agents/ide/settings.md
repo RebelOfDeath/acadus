@@ -115,7 +115,7 @@ acadus {
 | `acadus.agents.roles.<role>.model` | not set | A file value wins over the IDE role table | Model of that role |
 | `acadus.knowledge-base.path` | `"literature"` | Full layered view. A blank value reads as `literature` | Project-relative folder of the knowledge base, which is on when `acadus-kb.toml` exists there. An absolute path set in the IDE (external knowledge base) overrides it for you only |
 
-`<role>` is one of `rewrite`, `template-migration`, `plan`, `implement`, `health-check`. **Change Paper Template...** ignores the `acadus.ai` keys. Its engine and model come from the `template-migration` role.
+`<role>` is one of `rewrite`, `template-migration`, `plan`, `implement`, `text-check`, `health-check`. **Change Paper Template...** ignores the `acadus.ai` keys. Its engine and model come from the `template-migration` role.
 
 A project file that selects the Claude Code CLI, and a user file that switches to an HTTP endpoint:
 
@@ -165,6 +165,7 @@ There is no built-in endpoint. With neither the IDE **Endpoint** setting nor `ac
 | Execution timeout | **Execution timeout (seconds)** (group **Execution**) | `acadus.execution.timeoutSeconds` | `300` (1 to 3600) | IDE / user | Longest a producer run, smoke run or LaTeX compile may take. For acadus-exp it applies to runs on a target that runs on this machine |
 | Regenerate on save | **Regenerate on save** | `acadus.autoRegen.onSave` | off | IDE / user | Regenerate fast producers when their inputs are saved |
 | Auto-regen limit | **Longest last run (seconds)** | `acadus.autoRegen.maxSeconds` | `30` (1 to 300) | IDE / user | Only producers whose last run took at most this long are regenerated on save |
+| Find claims | **Find claims in the text** | `acadus.rules.findClaims` | `on-request` (or `automatic`) | IDE / user | When a model reads the text for claims that a [text rule](../manuscript/text-rules.md) can keep true: only when you run **Check Text**, or also after each save of a `.tex` file |
 
 ## Runner
 
@@ -242,6 +243,7 @@ Roles:
 | `template-migration` | **Change Paper Template...**, which edits a copy of the manuscript. Needs an agentic engine (`claude-cli` or `codex-cli`) |
 | `plan` | Drafting an implementation plan from an idea ([Implementation plans](implementation-plans.md)) |
 | `implement` | Implementing an approved plan in a git worktree (needs an agentic engine) |
+| `text-check` | **Check Text**, which reads the manuscript and proposes [text rules](../manuscript/text-rules.md). Like `rewrite`, it follows the AI rewrite backend and its Claude CLI model when it names none |
 | `health-check` | Reserved. No feature uses it |
 
 A job that an engine cannot satisfy (an agentic job on `openai-compatible`) fails before it starts, with a message that names the engine and what it lacks. If the configured engine is not installed or cannot start, the job fails with a message that names the engine and points to these settings, and the feature reports it (rewrites fall back to plain substitution).
@@ -389,6 +391,7 @@ Scope `ide` means the setting of the IDE (PyCharm application level, VS Code use
 | `executionTimeoutSeconds` | ide | yes | Execution timeout (1 to 3600) |
 | `autoRegenOnSave` | ide | yes | Regenerate on save |
 | `autoRegenMaxSeconds` | ide | yes | Auto-regen limit (1 to 300) |
+| `rulesFindClaims` | ide | yes | Find claims: `ON_REQUEST` or `AUTOMATIC` |
 | `agentDefaultEngine` * | ide | yes | Default engine (blank resets to `claude-cli`) |
 | `agentEngine.<role>` * | ide | yes | Engine of a role |
 | `agentModel.<role>` | ide | yes | Model of a role |

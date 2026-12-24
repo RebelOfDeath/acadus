@@ -231,6 +231,23 @@ export const SETTINGS = defineSettings({
       mcpWritable: true,
     },
   }),
+  'acadus.rules.findClaims': oneOf({
+    values: ['on-request', 'automatic'],
+    default: 'on-request',
+    enumDescriptions: [
+      'A model reads the text only when you run Check Text.',
+      'A model also reads the paragraphs of a `.tex` file that changed each time you save it.',
+    ],
+    scope: 'application',
+    description:
+      'When a model looks for claims in the text that a rule can keep true. You approve each proposed rule either way.',
+    origin: {
+      kotlin: 'AcadusSettings.rulesFindClaims',
+      mcpKey: 'rulesFindClaims',
+      mcpScope: 'ide',
+      mcpWritable: true,
+    },
+  }),
   'acadus.agents.defaultEngine': oneOf({
     values: ['claude-cli', 'codex-cli', 'openai-compatible'],
     default: 'claude-cli',

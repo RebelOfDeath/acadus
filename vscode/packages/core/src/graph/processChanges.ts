@@ -20,6 +20,7 @@ export function isIgnoredChange(relative: string): boolean {
   return (
     relative === '.acadus/graph.json' ||
     relative === '.acadus/latex-state.json' ||
+    relative === '.acadus/text-check.json' ||
     relative.startsWith('.acadus/runs/') ||
     relative.startsWith('.acadus/exports/') ||
     relative.startsWith('.acadus/agent-jobs/')

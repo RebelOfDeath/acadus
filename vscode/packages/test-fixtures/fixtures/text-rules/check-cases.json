@@ -1,0 +1,420 @@
+{
+  "values": {
+    "a": {
+      "raw": "0.42",
+      "shown": "0.42"
+    },
+    "b": {
+      "raw": "0.5312",
+      "shown": "0.53"
+    },
+    "n_all": {
+      "raw": "321",
+      "shown": "321"
+    },
+    "n_two": {
+      "raw": "207",
+      "shown": "207"
+    },
+    "name": {
+      "raw": "Mistral",
+      "shown": "Mistral"
+    },
+    "gone": "missing",
+    "fig": "figure"
+  },
+  "paragraphs": [
+    {
+      "text": [
+        "\\section{Results}",
+        "We read many papers.",
+        "",
+        "Model A had the lowest error (\\acadusvalue{a}",
+        "against \\acadusvalue{b}). It was also the smallest.",
+        "",
+        "No values here.",
+        "   ",
+        "% \\acadusvalue{b} in a comment does not count",
+        "Only words.",
+        "",
+        "% acadus:holds n_two > n_all / 2",
+        "% acadus:holds n_two >",
+        "Most sentences (\\acadusvalue{n_two} of \\acadusvalue{n_all}) use two values. See \\acadusvalue{gone} and \\acadusvalue{nobody}."
+      ],
+      "paragraphs": [
+        {
+          "start": 40,
+          "end": 137,
+          "ids": ["a", "b"],
+          "key": "sha256:cba5eccc11374cdeafe27b1e86110b76d5b68ed2512c7c81505a92f371d2bc3c",
+          "sentences": [
+            {
+              "text": "Model A had the lowest error (\\acadusvalue{a} against \\acadusvalue{b}).",
+              "rules": []
+            },
+            {
+              "text": "It was also the smallest.",
+              "rules": []
+            }
+          ]
+        },
+        {
+          "start": 218,
+          "end": 398,
+          "ids": ["n_two", "n_all"],
+          "key": "sha256:437d6fef08cb99a6b83359156e0d5372266e1913ef91af5caa8863fb8c4e6439",
+          "sentences": [
+            {
+              "text": "Most sentences (\\acadusvalue{n_two} of \\acadusvalue{n_all}) use two values.",
+              "rules": ["n_two > n_all / 2"]
+            },
+            {
+              "text": "See \\acadusvalue{gone} and \\acadusvalue{nobody}.",
+              "rules": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": [
+        "First \\acadusvalue{a}.\r",
+        "\r",
+        "Second \\acadusvalue{b}.\r",
+        "% acadus:holds   a<b\r",
+        "Third \\acadusvalue{a}.\r"
+      ],
+      "paragraphs": [
+        {
+          "start": 0,
+          "end": 23,
+          "ids": ["a"],
+          "key": "sha256:bdb99a6ed3e41ad50bf9c1b36faea8d81239e5e1ff12faa7143258516dd057c4",
+          "sentences": [
+            {
+              "text": "First \\acadusvalue{a}.",
+              "rules": []
+            }
+          ]
+        },
+        {
+          "start": 26,
+          "end": 96,
+          "ids": ["b", "a"],
+          "key": "sha256:d20aee695cc406ee41118685bfc702a1df44b77a255e70e20fcaac541f0c1a56",
+          "sentences": [
+            {
+              "text": "Second \\acadusvalue{b}.",
+              "rules": []
+            },
+            {
+              "text": "Third \\acadusvalue{a}.",
+              "rules": ["a < b"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": ["\\begin{verbatim}", "\\acadusvalue{a}", "\\end{verbatim}"],
+      "paragraphs": []
+    }
+  ],
+  "message": {
+    "ids": ["a", "b", "n_all", "n_two", "name", "gone", "fig"],
+    "lines": [
+      "Values:",
+      "a = 0.42",
+      "b = 0.5312 (printed 0.53)",
+      "n_two = 207",
+      "n_all = 321",
+      "name = Mistral",
+      "",
+      "Paragraph 1",
+      "[1.1] Model A had the lowest error (\\acadusvalue{a} against \\acadusvalue{b}).",
+      "[1.2] It was also the smallest.",
+      "",
+      "Paragraph 2",
+      "[2.1] Most sentences (\\acadusvalue{n_two} of \\acadusvalue{n_all}) use two values.",
+      "rule: n_two > n_all / 2",
+      "[2.2] See \\acadusvalue{gone} and \\acadusvalue{nobody}."
+    ]
+  },
+  "reply": {
+    "findings": [
+      {
+        "sentence": "1.2",
+        "rule": "a<b",
+        "claim": "A had  the lowest error "
+      },
+      {
+        "sentence": "[1.2]",
+        "rule": "a < b",
+        "claim": "again"
+      },
+      {
+        "sentence": "1.3",
+        "rule": "",
+        "claim": "A is not the smallest"
+      },
+      {
+        "sentence": "1.3",
+        "rule": " ",
+        "claim": ""
+      },
+      {
+        "sentence": "2.1",
+        "rule": "n_two > n_all / 2",
+        "claim": "known"
+      },
+      {
+        "sentence": "2.1",
+        "rule": "n_two > n_all",
+        "claim": "false"
+      },
+      {
+        "sentence": "2.2",
+        "rule": "gone > 1",
+        "claim": "x"
+      },
+      {
+        "sentence": "9.1",
+        "rule": "a < b",
+        "claim": "x"
+      },
+      {
+        "sentence": "0.1",
+        "rule": "a < b",
+        "claim": "x"
+      },
+      {
+        "sentence": "1.2",
+        "rule": "a <",
+        "claim": "x"
+      },
+      {
+        "sentence": "two",
+        "rule": "a < b",
+        "claim": "x"
+      },
+      {
+        "sentence": "1.2",
+        "rule": "name > 1",
+        "claim": "x"
+      }
+    ],
+    "expected": [
+      [
+        {
+          "sentence": "It was also the smallest.",
+          "rule": "a < b",
+          "claim": "A had the lowest error"
+        }
+      ],
+      [
+        {
+          "sentence": "Most sentences (\\acadusvalue{n_two} of \\acadusvalue{n_all}) use two values.",
+          "rule": "n_two > n_all",
+          "claim": "false"
+        }
+      ]
+    ],
+    "unusable": 8
+  },
+  "batches": [
+    {
+      "count": 15,
+      "characters": 10,
+      "batches": [15]
+    },
+    {
+      "count": 16,
+      "characters": 10,
+      "batches": [15, 1]
+    },
+    {
+      "count": 3,
+      "characters": 14000,
+      "batches": [2, 1]
+    },
+    {
+      "count": 1,
+      "characters": 40000,
+      "batches": [1]
+    },
+    {
+      "count": 2,
+      "characters": 40000,
+      "batches": [1, 1]
+    }
+  ],
+  "insert": [
+    {
+      "name": "on a line of its own",
+      "text": ["Intro.", "A beats the rest.", "More."],
+      "items": [
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["Intro.", "% acadus:holds a < b", "A beats the rest.", "More."]
+    },
+    {
+      "name": "keeps the indentation",
+      "text": ["\\begin{itemize}", "  \\item A beats the rest.", "  A is best.", "\\end{itemize}"],
+      "items": [
+        {
+          "sentence": "\\item A beats the rest.",
+          "rule": "a < b"
+        },
+        {
+          "sentence": "A is best.",
+          "rule": "a < 1"
+        }
+      ],
+      "placed": [true, true],
+      "result": [
+        "\\begin{itemize}",
+        "  % acadus:holds a < b",
+        "  \\item A beats the rest.",
+        "  % acadus:holds a < 1",
+        "  A is best.",
+        "\\end{itemize}"
+      ]
+    },
+    {
+      "name": "breaks a line before a sentence in the middle of it",
+      "text": ["  Intro. A beats the rest. More."],
+      "items": [
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["  Intro.", "  % acadus:holds a < b", "  A beats the rest. More."]
+    },
+    {
+      "name": "two rules for one sentence, one of them twice",
+      "text": ["A beats the rest."],
+      "items": [
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        },
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < 1"
+        },
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true, true, true],
+      "result": ["% acadus:holds a < b", "% acadus:holds a < 1", "A beats the rest."]
+    },
+    {
+      "name": "a sentence over several lines",
+      "text": ["Intro. A", "beats the rest. More."],
+      "items": [
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["Intro.", "% acadus:holds a < b", "A", "beats the rest. More."]
+    },
+    {
+      "name": "below a rule that the sentence has",
+      "text": ["% acadus:holds a < 1", "A beats the rest."],
+      "items": [
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["% acadus:holds a < 1", "% acadus:holds a < b", "A beats the rest."]
+    },
+    {
+      "name": "a sentence that is gone, and one that is there",
+      "text": ["A beats the rest."],
+      "items": [
+        {
+          "sentence": "The rest wins.",
+          "rule": "b < a"
+        },
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [false, true],
+      "result": ["% acadus:holds a < b", "A beats the rest."]
+    },
+    {
+      "name": "without a space before the sentence",
+      "text": ["\\emph{Intro.}\\footnote{A beats the rest.} More."],
+      "items": [
+        {
+          "sentence": "More.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["\\emph{Intro.}\\footnote{A beats the rest.}", "% acadus:holds a < b", "More."]
+    },
+    {
+      "name": "the first of two equal sentences",
+      "text": ["A beats the rest.", "", "A beats the rest."],
+      "items": [
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["% acadus:holds a < b", "A beats the rest.", "", "A beats the rest."]
+    },
+    {
+      "name": "line ends of Windows",
+      "text": ["Intro. A beats the rest.\r", "More.\r"],
+      "items": [
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["Intro.\r", "% acadus:holds a < b\r", "A beats the rest.\r", "More.\r"]
+    },
+    {
+      "name": "inside the argument of a command",
+      "text": ["\\caption{Errors. A beats the rest.}"],
+      "items": [
+        {
+          "sentence": "A beats the rest.}",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["\\caption{Errors.", "% acadus:holds a < b", "A beats the rest.}"]
+    },
+    {
+      "name": "a sentence after a comment sign on its line",
+      "text": ["Intro. % note. A beats the rest.", "A beats the rest."],
+      "items": [
+        {
+          "sentence": "A beats the rest.",
+          "rule": "a < b"
+        }
+      ],
+      "placed": [true],
+      "result": ["Intro. % note. A beats the rest.", "% acadus:holds a < b", "A beats the rest."]
+    }
+  ]
+}

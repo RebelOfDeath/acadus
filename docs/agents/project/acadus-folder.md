@@ -18,6 +18,7 @@ The files below are shared by the IDEs, the CLI, acadus-exp and acadus-kb unless
 | `rules.json` | `acadus-rules/1`: the text rules a person accepted, each with a hash of its sentence ([Text rules](../manuscript/text-rules.md#accepting-a-rule)) | The IDEs, the CLI | Yes |
 | `settings.json` | Flat JSON of full setting keys, read by the headless CLI only ([Headless CLI](../integrations/headless-cli.md#settings)) | You | Yes |
 | `graph.json` | JSON, camelCase: `producers`, `bindings`, `fingerprints`. Only fingerprints are read back. An unreadable file is copied to `graph.json.corrupt` and rebuilt. Written through `graph.json.tmp` | IDEs, CLI | No |
+| `text-check.json` | JSON, `acadus-text-check/1`: which paragraphs **Check Text** has read, what it found, and what you turned down ([Text rules](../manuscript/text-rules.md#check-text)). Safe to delete | IDEs, CLI | No |
 | `latex-state.json` | JSON, snake_case: `compile_inputs_hash`, `compiled_at_iso`, `pdf_path`. Decides whether the PDF is out of date | IDEs, CLI | No |
 | `runs/<run id>.json` | Run record, version 2 ([Run format](../exp/run-format.md)). The run id is `<producer id>-<UTC yyyy-MM-ddTHH-mm-ss-SSS>`, with `-2`, `-3` on collision | acadus-exp, the built-in runner | Usually not |
 | `runs/<run id>.out`, `.err` | Raw logs | The runner | No |
@@ -35,7 +36,7 @@ The files below are shared by the IDEs, the CLI, acadus-exp and acadus-kb unless
 | `overleaf-shadow/` | A git clone used as the base of the Overleaf sync ([Overleaf git sync](../manuscript/overleaf-git-sync.md)) | The IDEs | No |
 | `migration-shadow/manuscript/` | Transient copy during a template migration | The IDEs | No |
 
-The `.gitignore` entries that Initialize adds are `.acadus/runs/`, `.acadus/exports/`, `.acadus/agent-jobs/`, `.acadus/graph.json`, `.acadus/latex-state.json` and `.acadus/migration-shadow/` ([Getting started](../ide/getting-started.md)). `.acadus/compute.local.yaml` is meant to be git-ignored; add it yourself.
+The `.gitignore` entries that Initialize adds are `.acadus/runs/`, `.acadus/exports/`, `.acadus/agent-jobs/`, `.acadus/graph.json`, `.acadus/latex-state.json`, `.acadus/text-check.json` and `.acadus/migration-shadow/` ([Getting started](../ide/getting-started.md)). `.acadus/compute.local.yaml` is meant to be git-ignored; add it yourself.
 
 ## Next to .acadus
 

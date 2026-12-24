@@ -1,12 +1,12 @@
 {
   "source": "the PyCharm plugin at d4e8d2c, src/main/resources (git ls-files) and engine/ProjectScaffolder.kt",
   "texts": {
-    "skill": "dfbefdcaec6c390f6b74c09bd995963bee56f7d7c6e6a02eb85e730c27780120",
+    "skill": "fc06154c8ff157ba580db99cec809f43133f2485240dc0e5b828557e1abd61af",
     "snippet": "e73f7bbf4598c0660c826fb0416270f838f29310cd06b23ddef1559449018fe8",
     "manifest": "694347e3a9dd92295e785a2613f352c461c671c8b3423aef55b6a5176961c361",
     "conf": "e34866e2b9a32d146f9586dbd263df6d8475cf4658b15ac0d127e4742e8f46f1",
     "example": "4c338d765caa72f951c0105396bad22b23abdca5eb9d2f0c62a53534cbdb3a5f",
-    "gitignore": "10214d60202c9578d3bedf564ee43e1d8e3e8486e8bd452217a18df0620545a3"
+    "gitignore": "2bf12c4785cb1890610fe1b5c0528eb15a43e658a9d12326a41cb5839b1fede2"
   },
   "files": {
     "skills/latex-advice/NOTICE.md": "146e530db7c73c48f7d0400b52a49d93ccb1c258fe3d3a7723f344b58448cff2",

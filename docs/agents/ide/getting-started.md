@@ -93,7 +93,7 @@ Initialize creates, where missing:
 - The folders `data/`, `scripts/`, `results/`, `figures/` (each with a `.gitkeep`) and the manuscript folder.
 - The manuscript: a plain `main.tex` (`article` class with `\usepackage{acadus}`) or the files of the chosen venue template, plus `acadus.sty` in the manuscript folder.
 - `.claude/skills/acadus/SKILL.md` and a section in `CLAUDE.md` that teach agents the binding conventions and the `acadus_*` tools. A venue template adds `.claude/skills/style-<id>/SKILL.md` and its own `CLAUDE.md` section.
-- `.gitignore` entries for `.acadus/runs/`, `.acadus/exports/`, `.acadus/agent-jobs/`, `.acadus/graph.json`, `.acadus/latex-state.json` and `.acadus/migration-shadow/`.
+- `.gitignore` entries for `.acadus/runs/`, `.acadus/exports/`, `.acadus/agent-jobs/`, `.acadus/graph.json`, `.acadus/latex-state.json`, `.acadus/text-check.json` and `.acadus/migration-shadow/`.
 - Optionally the example producer, the `requirements.txt` line and `git init`.
 
 When it finishes, VS Code reports how many items were created ("Initialized the Acadus project: N items created."), opens `main.tex`, opens the PDF preview beside it and starts a compile. PyCharm opens the manuscript and starts a compile as well, and shows the notification **Acadus is set up in this project** with "Created N files and folders." (and "left M existing files unchanged" when some were kept, or "Nothing needed to be created."). The dialog's button is **Initialize**. The Connect to Overleaf option opens the Overleaf connection dialog or step at the end.

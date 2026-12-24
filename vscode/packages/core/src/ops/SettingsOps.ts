@@ -363,6 +363,13 @@ export class SettingsOps {
         300,
         'acadus.autoRegen.maxSeconds',
       ),
+      this.enumeration(
+        'rulesFindClaims',
+        'ide',
+        'When a model reads the manuscript for claims that a rule can keep true: on request (Check Text), or automatically after a .tex file is saved.',
+        ['ON_REQUEST', 'AUTOMATIC'],
+        'acadus.rules.findClaims',
+      ),
       this.string(
         'agentDefaultEngine',
         'ide',

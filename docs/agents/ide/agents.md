@@ -19,6 +19,7 @@ A role names the feature that submits a job. The role selects the engine and mod
 | `template-migration` | **Change Paper Template** and `acadus_prepare_template_migration` ([LaTeX and templates](../manuscript/latex-and-templates.md)) | agentic | edit workspace | a shadow copy of the manuscript | 300 seconds |
 | `plan` | **Plan from Idea** and `acadus_plan_idea` ([Implementation plans](implementation-plans.md)) | completion, JSON Schema reply | read only | none | 10 minutes |
 | `implement` | **Implement Plan** and `acadus_implement_plan` | agentic | edit and run | a git worktree on branch `acadus/<plan id>` | time limit and cost cap from the implementation settings |
+| `text-check` | **Check Text** and `acadus_check_text` ([Text rules](../manuscript/text-rules.md#check-text)) | completion | read only | none | 300 seconds per call |
 | `health-check` | reserved, no feature submits it | | | | |
 
 A job has a `kind`. A `completion` job gets one answer and no tools. An `agentic` job runs a tool loop in a workspace folder.
@@ -151,6 +152,7 @@ Prompts that ship with the IDEs are versioned templates. A template `<id>` lives
 |---|---|
 | `rewrite.system` | `rewrite` jobs |
 | `template-migration.reconcile` | `template-migration` jobs |
+| `text-check.system` | `text-check` jobs |
 | `plan` | `plan` jobs (user prompt) |
 | `implement` | `implement` jobs (system prompt, see [Implementation plans](implementation-plans.md#what-the-agent-is-told)) |
 

@@ -70,6 +70,7 @@ Whenever Acadus calls a model itself, it runs a job with a role:
 | `plan` | Drafts a plan from an idea |
 | `implement` | Writes code on a branch |
 | `template-migration` | Moves your paper to another journal template |
+| `text-check` | Finds claims in your text and proposes rules that keep them true |
 
 Each role uses an engine: the Claude Code CLI (default), the Codex CLI, or any OpenAI-compatible endpoint, which can plan and rewrite but cannot write code. Acadus never switches engines by itself. Every job is saved in `.acadus/agent-jobs/` with its cost.
 

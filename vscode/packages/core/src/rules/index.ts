@@ -5,3 +5,6 @@ export * from './sentences';
 export * from './checkRules';
 export * from './RuleStore';
 export * from './TextRuleService';
+export * from './textCheck';
+export * from './TextCheckStore';
+export * from './TextCheckService';

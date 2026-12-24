@@ -34,7 +34,9 @@ export type NotificationActionId =
   | 'show-log'
   | 'pull-overleaf'
   | 'open-settings-page'
-  | 'show-rule';
+  | 'show-rule'
+  | 'dismiss-claims'
+  | 'review-rules';
 
 export type Notice = NotifyOptions<NotificationActionId>;
 
@@ -338,6 +340,37 @@ export function claimsBroken(
     message: `${count(rules.length, 'claim')} in the text no longer ${rules.length === 1 ? 'holds' : 'hold'}`,
     detail: listed.join('\n'),
     actions: [action('show-rule', 'Show')],
+  };
+}
+
+function listed(claims: readonly { file: string; line: number; claim: string }[]): string {
+  const lines = claims
+    .slice(0, MAX_LISTED_RULES)
+    .map((claim) => `${claim.file}:${claim.line}  ${claim.claim}`);
+  const more = claims.length - lines.length;
+  if (more > 0) lines.push(`and ${more} more`);
+  return lines.join('\n');
+}
+
+export function claimsDoubted(
+  claims: readonly { file: string; line: number; claim: string }[],
+): Notice {
+  return {
+    level: 'warning',
+    message: `The model calls ${count(claims.length, 'claim')} in the text false, and no rule can test ${claims.length === 1 ? 'it' : 'them'}`,
+    detail: listed(claims),
+    actions: [action('show-rule', 'Show'), action('dismiss-claims', 'Dismiss')],
+  };
+}
+
+export function rulesProposed(
+  findings: readonly { file: string; line: number; claim: string }[],
+): Notice {
+  return {
+    level: 'info',
+    message: `Check Text found ${count(findings.length, 'claim')} to review`,
+    detail: listed(findings),
+    actions: [action('review-rules', 'Review')],
   };
 }
 

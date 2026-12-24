@@ -60,7 +60,7 @@ The Claude Code plugin in this repository does this for you and adds skills and 
 
 ### Tools served by `acadus mcp`
 
-`acadus mcp` serves 67 tools, and 73 with `@acadus-io/tikz`. They are the 84 tools of the VS Code extension's MCP server under the same names,
+`acadus mcp` serves 69 tools, and 75 with `@acadus-io/tikz`. They are the 86 tools of the VS Code extension's MCP server under the same names,
 with the same arguments and the same results, including, with that package, 6 `acadus_tikz_*` tools for TikZ figures that the
 JetBrains plugin does not have, and except these 11, which need an editor or belong to the IDE's own agent runner:
 

@@ -21,7 +21,7 @@ Acadus watches the project files and processes changes after a debounce of 300 m
 | `.acadus/manifest.yaml` or `.acadus/acadus.conf` | The graph is rebuilt |
 | A `.tex` or `.sty` file | PDF sync is told the inputs changed |
 | A file that is an `inputs` entry, a `script`, or matches a glob input of some producer | Staleness is recomputed for those producers only |
-| `.acadus/graph.json`, `.acadus/latex-state.json`, `.acadus/runs/*`, `.acadus/exports/*`, `.acadus/agent-jobs/*` | Ignored |
+| `.acadus/graph.json`, `.acadus/latex-state.json`, `.acadus/text-check.json`, `.acadus/runs/*`, `.acadus/exports/*`, `.acadus/agent-jobs/*` | Ignored |
 
 Nothing is tracked until the project has a manifest. An `args` entry that names a file is part of the inputs hash, so a change to that file makes the producer stale on the next check, but it does not trigger an immediate recompute through the dependents lookup.
 

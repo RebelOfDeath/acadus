@@ -9,11 +9,12 @@ export const AgentRole = {
   TEMPLATE_MIGRATION: 'template-migration',
   PLAN: 'plan',
   IMPLEMENT: 'implement',
+  TEXT_CHECK: 'text-check',
   HEALTH_CHECK: 'health-check',
-  ALL: ['rewrite', 'template-migration', 'plan', 'implement', 'health-check'],
+  ALL: ['rewrite', 'template-migration', 'plan', 'implement', 'text-check', 'health-check'],
 } as const;
 
-/** One of the five built-in roles. A job's `role` is a plain string in Kotlin; this is the known set. */
+/** One of the six built-in roles. A job's `role` is a plain string in Kotlin; this is the known set. */
 export type AgentRoleName = (typeof AgentRole.ALL)[number];
 
 /**

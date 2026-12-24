@@ -84,7 +84,7 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 
 ## MCP defaults
 
-`acadus mcp` serves 67 tools, and 73 when [`@acadus-io/tikz`](#diagram-editing) is installed. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including, with that package, the 6 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 84 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
+`acadus mcp` serves 69 tools, and 75 when [`@acadus-io/tikz`](#diagram-editing) is installed. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including, with that package, the 6 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 86 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
 
 | Left out | Reason |
 |---|---|

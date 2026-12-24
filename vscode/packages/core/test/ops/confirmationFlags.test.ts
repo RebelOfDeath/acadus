@@ -42,6 +42,7 @@ const ALWAYS_CONFIRM = [
   'acadus_regenerate_all_stale',
   'acadus_check_target',
   'acadus_accept_rules',
+  'acadus_apply_rules',
 ];
 const CONDITIONAL = [
   'acadus_implementation_feedback',
@@ -75,7 +76,7 @@ describe('AGT-24 the tools that confirm match the per-tool flag table', () => {
     expect(others).toEqual([]);
   });
 
-  it('sees all 84 tools or the 82 with handlers in the files scanned', () => {
+  it('sees all 86 tools or the 84 with handlers in the files scanned', () => {
     expect(calls.size).toBeGreaterThanOrEqual(70);
   });
 });

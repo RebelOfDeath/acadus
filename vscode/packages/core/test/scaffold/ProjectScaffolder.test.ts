@@ -309,7 +309,7 @@ describe('ProjectScaffolder', () => {
       const text = await read(p.dir, '.gitignore');
       expect(text).toBe(GITIGNORE_BLOCK);
       expect(text).toBe(
-        '# Acadus plugin caches\n.acadus/runs/\n.acadus/exports/\n.acadus/agent-jobs/\n.acadus/graph.json\n.acadus/latex-state.json\n.acadus/migration-shadow/',
+        '# Acadus plugin caches\n.acadus/runs/\n.acadus/exports/\n.acadus/agent-jobs/\n.acadus/graph.json\n.acadus/latex-state.json\n.acadus/text-check.json\n.acadus/migration-shadow/',
       );
     });
 

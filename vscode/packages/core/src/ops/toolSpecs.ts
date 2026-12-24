@@ -2718,6 +2718,80 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     ],
   },
   {
+    name: 'acadus_check_text',
+    toolset: 'TextRules',
+    description:
+      'Has a model read the manuscript for claims about tracked values ("A had the lowest error", "most papers") and propose a rule for each. It reads about 15 paragraphs in one call, and only paragraphs whose text or values changed since they were last read. Returns every open finding: state holds or broken is what the current values say about the proposed rule, so broken is a claim that is already false; unverified is a claim the model calls false without a rule. Nothing is written to the manuscript. Show the person the findings, then pass the ones they agree with to acadus_apply_rules.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          description: 'One .tex file, relative to the project; blank reads the whole manuscript.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: [],
+    },
+    params: [
+      {
+        name: 'file',
+        optional: true,
+        nullable: false,
+        default: '',
+      },
+    ],
+  },
+  {
+    name: 'acadus_apply_rules',
+    toolset: 'TextRules',
+    description:
+      'Writes proposed rules as comments above their sentences and records them as accepted, for findings of acadus_check_text that the person agreed with. Asks the person to confirm.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: {
+          type: 'array',
+          items: {
+            type: 'string',
+          },
+          description: 'Ids of the findings whose rules to write.',
+        },
+        dismissIds: {
+          type: 'array',
+          items: {
+            type: 'string',
+          },
+          description: 'Ids of the findings the person turned down; they are not proposed again.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: ['ids'],
+    },
+    params: [
+      {
+        name: 'ids',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'dismissIds',
+        optional: true,
+        nullable: false,
+        default: [],
+      },
+    ],
+  },
+  {
     name: 'acadus_idea_trajectory',
     toolset: 'Trajectory',
     description:

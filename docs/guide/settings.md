@@ -34,6 +34,8 @@ VS Code key: `acadus.ai.backend`.
 
 **Regenerate on save.** Reruns quick scripts when their inputs are saved. Off by default. VS Code key: `acadus.autoRegen.onSave`.
 
+**Find claims in the text.** When a model reads your text for claims that a rule can keep true. By default only when you click **Check Text**. Automatic also reads the changed paragraphs after each save, which calls a model. VS Code key: `acadus.rules.findClaims`.
+
 **Knowledge base budget.** The most that one sync or add may spend on models. The default is 5 US dollars. VS Code key: `acadus.knowledgeBase.budgetUsd`.
 
 ## Project file

@@ -65,7 +65,11 @@ A sentence can claim more than a number, for example that one model beats anothe
 Our model beats the baseline.
 ```
 
-Acadus tests these rules after every run, without a model. When new results break one, the editor marks it and `acadus status` lists it. A new rule, or one whose sentence you changed, asks for your review: use the quick fix **Accept Rule**, or **Review Text Rules** for all of them. The [text rules reference](../agents/manuscript/text-rules.md) has the whole language.
+Acadus tests these rules after every run, without a model. When new results break one, the editor marks it and `acadus status` lists it. A new rule, or one whose sentence you changed, asks for your review: use the quick fix **Accept Rule**, or **Review Text Rules** for all of them. Your agent adds rules when it writes a sentence that compares values, if you use the Acadus skill for Claude Code or Codex.
+
+For text that has no rules yet, click **Check Text** above the editor. A model reads the paragraphs that use your numbers and proposes rules, with the claims that are already false first. Tick the ones that say what their sentences claim, and Acadus writes them above the sentences. A second check reads only what changed.
+
+The [text rules reference](../agents/manuscript/text-rules.md) has the whole language.
 
 ## Compile
 

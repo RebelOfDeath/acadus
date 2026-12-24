@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import type { AcadusShell } from '../shell/AcadusShell';
+import { AutoCheckText } from './autoCheckText';
 import { AutoRegenOnSave } from './autoRegen';
 import { trackCaretContext } from './caretContext';
 import { BindingCodeLenses } from './codeLens';
@@ -38,6 +39,7 @@ export function activateEditor(shell: AcadusShell): vscode.Disposable {
     new BindingDiagnostics(env),
     new ManifestDiagnostics(env),
     new AutoRegenOnSave(shell),
+    new AutoCheckText(shell),
     vscode.languages.registerHoverProvider(TEX_SELECTOR, new BindingHoverProvider(env)),
     vscode.languages.registerInlayHintsProvider(TEX_SELECTOR, hints),
     vscode.languages.registerCodeLensProvider(TEX_SELECTOR, lenses),

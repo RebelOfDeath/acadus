@@ -12,6 +12,8 @@ Report briefly, in this order, and skip the parts that are empty:
 - Stale results, grouped by producer: how many, and the reason in plain words (the script changed, an input
   changed, never produced, output missing). For `input_changed`, `acadus_explain_freshness` names the file.
 - Values in the text that no longer match their result (`acadus_verify_values`).
+- Claims in the text that the values contradict, when `textRules` counts any that do not hold
+  (`acadus_check_rules` lists them).
 - Manifest or binding problems, and whether the PDF matches the manuscript.
 
 When nothing is stale and nothing mismatches, say so in one line. End with one suggested next step, usually

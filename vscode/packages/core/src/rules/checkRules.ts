@@ -22,6 +22,8 @@ export interface AcceptedRule {
 export interface RuleContext {
   readonly lookup: (id: string) => RuleValue;
   readonly accepted: readonly AcceptedRule[];
+  /** The declared ids in manifest order, for a caller that lists them. */
+  readonly ids?: readonly string[];
 }
 
 export interface CheckedRule {

@@ -63,7 +63,12 @@ export class TextRuleService {
       }
     }
     const { accepted, problem } = await this.store.read();
-    return { lookup: (id) => values.get(id) ?? { kind: 'unknown' }, accepted, problem };
+    return {
+      lookup: (id) => values.get(id) ?? { kind: 'unknown' },
+      accepted,
+      ids: [...values.keys()],
+      problem,
+    };
   }
 
   /** Test every rule of the manuscript as the editor shows it, unsaved text included. */

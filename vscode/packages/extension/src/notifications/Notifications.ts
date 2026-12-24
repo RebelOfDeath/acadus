@@ -124,6 +124,28 @@ export class Notifications {
     });
   }
 
+  /** Check Text: claims that the model calls false and that no rule can state. `Show` opens the first. */
+  async claimsDoubted(
+    projectRoot: string,
+    claims: readonly { file: string; line: number; claim: string }[],
+    dismiss: () => Promise<void>,
+  ): Promise<void> {
+    const first = claims[0];
+    if (!first) return;
+    await this.show(texts.claimsDoubted(claims), {
+      'show-rule': () => this.deps.openFile(path.resolve(projectRoot, first.file), first.line),
+      'dismiss-claims': dismiss,
+    });
+  }
+
+  /** Check text on save found something new. */
+  async rulesProposed(
+    findings: readonly { file: string; line: number; claim: string }[],
+    review: () => Promise<void>,
+  ): Promise<void> {
+    await this.show(texts.rulesProposed(findings), { 'review-rules': review });
+  }
+
   /** XC-07: a run was exported. */
   async runExported(relativePath: string): Promise<void> {
     await this.show(texts.runExported(relativePath));

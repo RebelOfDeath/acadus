@@ -67,8 +67,8 @@ describe('the settings registry against tools/parity/settings.md', () => {
   const rows = parseDraftTable();
   const properties = parseDraftJson();
 
-  it('reads the 40 rows of the draft table', () => {
-    expect(rows).toHaveLength(40);
+  it('reads the 41 rows of the draft table', () => {
+    expect(rows).toHaveLength(41);
   });
 
   it('has exactly the keys of the draft, in its order', () => {
@@ -172,6 +172,7 @@ describe('the registry itself', () => {
       executionTimeoutSeconds: 'acadus.execution.timeoutSeconds',
       autoRegenOnSave: 'acadus.autoRegen.onSave',
       autoRegenMaxSeconds: 'acadus.autoRegen.maxSeconds',
+      rulesFindClaims: 'acadus.rules.findClaims',
       agentDefaultEngine: 'acadus.agents.defaultEngine',
       acadusKbExecutablePath: 'acadus.knowledgeBase.executablePath',
       manuscriptRoot: 'acadus.manuscript.root',

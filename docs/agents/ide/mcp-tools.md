@@ -5,9 +5,9 @@ description: The acadus_* MCP tools that the JetBrains plugin and the VS Code ex
 section: IDE plugins
 ---
 
-The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 78 in both, and 5 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 80 in both, and 6 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 67 of these tools without an IDE, and 72 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 69 of these tools without an IDE, and 75 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-78 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 73 of the 84 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+80 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 75 of the 86 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -390,6 +390,41 @@ Behavior: asks the person, with every rule and its sentence in the prompt; write
 Errors:
 - Pass at least one rule.
 - No rule that can be accepted at `<file>`:`<line>`. acadus_check_rules lists the rules.
+
+#### `acadus_check_text`
+
+Has the model of the `text-check` role read the paragraphs that use tracked values and propose a rule for each claim it finds, about 15 paragraphs in a call. Only paragraphs whose text or values changed since they were last read are sent. See [Check text](../manuscript/text-rules.md#check-text).
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | no | empty | One `.tex` file, relative to the project. Blank reads the whole manuscript. |
+
+Result: `TextCheckInfo` with `findings` (every open finding: `id`, `file`, `line`, `sentence`, `rule`, `claim`, `state`, `values`), `paragraphs`, `read`, `calls`, `unusable` and `failures`. The state is `holds`, `broken` or `cannot_check` for a proposed rule, tested by Acadus, and `unverified` for a claim that the model calls false and that no rule can state.
+
+Behavior: no confirmation; writes only its cache, `.acadus/text-check.json`; calls a model; needs an initialized project.
+
+Errors:
+- The AI backend is set to none, so no text is sent to a model. This is the default of `acadus mcp`, where the agent reads the text itself.
+- `<file>` is not a .tex file of this project.
+
+#### `acadus_apply_rules`
+
+Writes proposed rules above their sentences and records them as accepted.
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `ids` | array of strings | yes |  | Ids of the findings whose rules to write. |
+| `dismissIds` | array of strings | no | `[]` | Ids of the findings the person turned down. They are not proposed again. |
+
+Result: `AppliedRulesInfo` with `applied`, `skipped` (`id`, `reason`) and `dismissed`.
+
+Behavior: asks the person, with every rule and its sentence in the prompt; writes `.tex` files and `.acadus/rules.json`; needs an initialized project.
+
+Errors:
+- Pass at least one id.
+- No open finding '`<id>`'. acadus_check_text lists them.
+- '`<id>`' has no rule to write. Fix its sentence, or pass it in dismissIds.
+- '`<id>`' is in both lists.
 
 ### Runner and targets
 
@@ -1513,6 +1548,7 @@ Errors:
 | `executionTimeoutSeconds` | ide | integer 1 to 3600 | `acadus.execution.timeoutSeconds` | yes |
 | `autoRegenOnSave` | ide | boolean | `acadus.autoRegen.onSave` | yes |
 | `autoRegenMaxSeconds` | ide | integer 1 to 300 | `acadus.autoRegen.maxSeconds` | yes |
+| `rulesFindClaims` | ide | enum `ON_REQUEST`, `AUTOMATIC` | `acadus.rules.findClaims` | yes |
 | `agentDefaultEngine` | ide | string | `acadus.agents.defaultEngine` | yes, asks first |
 | `agentEngine.<role>` | ide | string | the `engine` of `acadus.agents.roles.<role>` | yes, asks first |
 | `agentModel.<role>` | ide | string | the `model` of `acadus.agents.roles.<role>` | yes |
@@ -1533,7 +1569,7 @@ Errors:
 | `knowledgeBaseConnection` | project | `folder`, `command` or `server` | `acadus.knowledgeBase.connection` | no, only the user changes it |
 | `knowledgeBaseServerUrl` | project | string | `acadus.knowledgeBase.serverUrl` | no, only the user changes it |
 
-`<role>` is one of `rewrite`, `template-migration`, `plan`, `implement`, `health-check`. A blank engine means the default engine and a blank model means the engine's own model. `agentDefaultEngine` falls back to `claude-cli` when set blank.
+`<role>` is one of `rewrite`, `template-migration`, `plan`, `implement`, `text-check`, `health-check`. A blank engine means the default engine and a blank model means the engine's own model. `agentDefaultEngine` falls back to `claude-cli` when set blank.
 
 The description text of `acadus_update_setting` in the Kotlin source lists the program-choosing keys as the Claude CLI and Codex paths. The code also treats `agentDefaultEngine`, `agentEngine.<role>` and `acadusKbExecutablePath` as program-choosing, and the VS Code description says so for the acadus-kb program. The prompt appears for all five kinds in both IDEs.
 

@@ -217,7 +217,7 @@ describe('AcadusMcpOpsTest (settings)', () => {
     const report = await t.ops.report();
     const keys = report.settings.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toHaveLength(37);
+    expect(keys).toHaveLength(40);
     const scope = (key: string) => report.settings.find((s) => s.key === key)?.scope;
     expect(scope('latexEngine')).toBe('ide');
     expect(scope('manuscriptRoot')).toBe('project');

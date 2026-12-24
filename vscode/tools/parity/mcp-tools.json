@@ -1,7 +1,7 @@
 {
   "generatedBy": "tools/parity/extract-mcp-tools.mjs",
   "source": "jetbrains/src/main/kotlin/io/acadus/mcp/*Toolset.kt",
-  "toolCount": 78,
+  "toolCount": 80,
   "toolsetCount": 16,
   "serverAddedParameters": [
     {
@@ -8214,6 +8214,216 @@
       "notes": "Writes .acadus/rules.json. The confirmation shows each rule with its sentence."
     },
     {
+      "name": "acadus_check_text",
+      "toolset": "AcadusTextRulesToolset",
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "kotlinFunction": "checkText",
+      "description": "Has a model read the manuscript for claims about tracked values (\"A had the lowest error\", \"most papers\") and propose a rule for each. It reads about 15 paragraphs in one call, and only paragraphs whose text or values changed since they were last read. Returns every open finding: state holds or broken is what the current values say about the proposed rule, so broken is a claim that is already false; unverified is a claim the model calls false without a rule. Nothing is written to the manuscript. Show the person the findings, then pass the ones they agree with to acadus_apply_rules.",
+      "parameters": [
+        {
+          "name": "file",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": true,
+          "default": "",
+          "description": "One .tex file, relative to the project; blank reads the whole manuscript."
+        }
+      ],
+      "resultType": "TextCheckInfo",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "#/types/TextCheckInfo"
+      },
+      "resultFields": [
+        {
+          "name": "findings",
+          "kotlinType": "List<TextFindingInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/TextFindingInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "paragraphs",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null,
+          "description": "Paragraphs that use a tracked value."
+        },
+        {
+          "name": "read",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null,
+          "description": "Paragraphs a model read in this call."
+        },
+        {
+          "name": "calls",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "unusable",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null,
+          "description": "Proposals that were dropped, because their rule cannot be read or tested."
+        },
+        {
+          "name": "failures",
+          "kotlinType": "List<String>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ],
+      "requiresConfirmation": false,
+      "confirmation": null,
+      "respectsBraveMode": false,
+      "proposeApply": null,
+      "mutatesProject": false,
+      "callsModel": false,
+      "notes": "Calls the model of the text-check role. Writes only its cache, .acadus/text-check.json."
+    },
+    {
+      "name": "acadus_apply_rules",
+      "toolset": "AcadusTextRulesToolset",
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "kotlinFunction": "applyRules",
+      "description": "Writes proposed rules as comments above their sentences and records them as accepted, for findings of acadus_check_text that the person agreed with. Asks the person to confirm.",
+      "parameters": [
+        {
+          "name": "ids",
+          "kotlinType": "List<String>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null,
+          "description": "Ids of the findings whose rules to write."
+        },
+        {
+          "name": "dismissIds",
+          "kotlinType": "List<String>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nullable": false,
+          "optional": true,
+          "default": [],
+          "description": "Ids of the findings the person turned down; they are not proposed again."
+        }
+      ],
+      "resultType": "AppliedRulesInfo",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "#/types/AppliedRulesInfo"
+      },
+      "resultFields": [
+        {
+          "name": "applied",
+          "kotlinType": "List<TextFindingInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/TextFindingInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "skipped",
+          "kotlinType": "List<SkippedRule>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/SkippedRule"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "dismissed",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ],
+      "requiresConfirmation": true,
+      "confirmation": {
+        "mechanism": "confirmWithUser dialog (Allow/Deny)",
+        "calls": 1,
+        "when": "always",
+        "firstTitleKotlin": "Acadus: add text rules"
+      },
+      "respectsBraveMode": true,
+      "proposeApply": null,
+      "mutatesProject": true,
+      "callsModel": false,
+      "notes": "Writes comments into the .tex files, .acadus/rules.json and the cache. The confirmation shows each rule with its sentence."
+    },
+    {
       "name": "acadus_idea_trajectory",
       "toolset": "AcadusTrajectoryToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/TrajectoryToolset.kt",
@@ -9168,6 +9378,52 @@
           "jsonSchemaType": "boolean",
           "schema": {
             "type": "boolean"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
+    "AppliedRulesInfo": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": [
+        {
+          "name": "applied",
+          "kotlinType": "List<TextFindingInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/TextFindingInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "skipped",
+          "kotlinType": "List<SkippedRule>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/SkippedRule"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "dismissed",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
           },
           "nullable": false,
           "optional": false,
@@ -15070,6 +15326,33 @@
         }
       ]
     },
+    "SkippedRule": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": [
+        {
+          "name": "id",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "reason",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
     "SmokeInfo": {
       "sourceFile": "src/main/kotlin/io/acadus/mcp/ImplementationToolset.kt",
       "fields": [
@@ -15470,6 +15753,180 @@
               "type": "object",
               "$ref": "#/types/TemplateInfo"
             }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
+    "TextCheckInfo": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": [
+        {
+          "name": "findings",
+          "kotlinType": "List<TextFindingInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/TextFindingInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "paragraphs",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null,
+          "description": "Paragraphs that use a tracked value."
+        },
+        {
+          "name": "read",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null,
+          "description": "Paragraphs a model read in this call."
+        },
+        {
+          "name": "calls",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "unusable",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null,
+          "description": "Proposals that were dropped, because their rule cannot be read or tested."
+        },
+        {
+          "name": "failures",
+          "kotlinType": "List<String>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
+    "TextFindingInfo": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": [
+        {
+          "name": "id",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "file",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "line",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "sentence",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "rule",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "claim",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "state",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "values",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
           },
           "nullable": false,
           "optional": false,

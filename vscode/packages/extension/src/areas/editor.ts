@@ -22,5 +22,9 @@ export const area: Area = {
       ['acadus.reviewRules'],
       async () => (await import('../editor/ruleCommands')).ruleHandlers,
     ),
+    lazyHandlers<AcadusShell>(
+      ['acadus.checkText'],
+      async () => (await import('../editor/textCheckCommands')).textCheckHandlers,
+    ),
   ],
 };
