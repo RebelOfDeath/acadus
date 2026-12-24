@@ -1,0 +1,78 @@
+{
+  "id": "acl-arr-2026",
+  "aliases": [
+    "acl",
+    "arr"
+  ],
+  "name": "ACL Rolling Review, long paper",
+  "year": 2026,
+  "read": "2026-12-24",
+  "guide": "https://aclrollingreview.org/cfp",
+  "style": {
+    "family": "acl",
+    "package": "acl",
+    "sha256": "19dfeddc2c0e448f3926a0bef048a9db3f3611b46265b760caabd7ada4f361de",
+    "text": "Use the official ACL style files without changes.",
+    "url": "https://github.com/acl-org/acl-style-files"
+  },
+  "paper": {
+    "name": "A4",
+    "width": 595.28,
+    "height": 841.89,
+    "text": "All papers use A4 paper.",
+    "url": "https://acl-org.github.io/ACLPUB/formatting.html"
+  },
+  "text_block": {
+    "x0": 70.87,
+    "y0": 70.87,
+    "x1": 524.41,
+    "y1": 771.02,
+    "text": "2.5 cm margins on all four sides. All text except page numbers fits within them.",
+    "url": "https://acl-org.github.io/ACLPUB/formatting.html"
+  },
+  "font_size": {
+    "pt": 11,
+    "text": "The text is 11 point, single spaced.",
+    "url": "https://acl-org.github.io/ACLPUB/formatting.html"
+  },
+  "columns": 2,
+  "page_limit": {
+    "pages": 8,
+    "text": "Long papers have up to eight pages of content. Limitations, ethical considerations, references and appendices do not count.",
+    "url": "https://aclrollingreview.org/cfp"
+  },
+  "excluded_sections": [
+    "limitation",
+    "^ethic|ethicalconsideration|ethicsstatement|broaderimpact",
+    "^acknowledg"
+  ],
+  "required_sections": [
+    {
+      "name": "Limitations",
+      "pattern": "limitation",
+      "label": "wrong",
+      "text": "Every submission has a section titled Limitations before the references. Submissions without it are desk rejected.",
+      "url": "https://aclrollingreview.org/cfp"
+    }
+  ],
+  "anonymity": {
+    "double_blind": true,
+    "acknowledgements": "looks_wrong",
+    "text": "No author names or affiliations, no revealing self-references, no links to non-anonymous repositories. Acknowledgements hold only disclosures of generative AI use.",
+    "url": "https://aclrollingreview.org/authorchecklist"
+  },
+  "leftovers": {
+    "text": "The submission has no comments or leftover text from earlier revisions, and all of its text is visible to readers.",
+    "url": "https://aclrollingreview.org/authorchecklist"
+  },
+  "references": {
+    "severe": {
+      "text": "ACL Rolling Review counts a reference that does not exist, identifiers that point to another paper and wrong author lists as severe violations, which may lead to desk rejection.",
+      "url": "https://aclrollingreview.org/references"
+    },
+    "mild": {
+      "text": "ACL Rolling Review counts small typos and a wrong year with correct authors, title and identifier as mild violations.",
+      "url": "https://aclrollingreview.org/references"
+    }
+  }
+}

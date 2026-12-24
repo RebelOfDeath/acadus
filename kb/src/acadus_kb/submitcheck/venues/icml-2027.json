@@ -1,0 +1,71 @@
+{
+  "id": "icml-2027",
+  "aliases": [
+    "icml"
+  ],
+  "name": "ICML 2027, main track submission",
+  "year": 2027,
+  "read": "2026-12-24",
+  "guide": "https://icml.cc/Conferences/2027/AuthorInstructions",
+  "style": {
+    "family": "icml",
+    "package": "icml2027",
+    "sha256": "ae6767d55ac414ed7dcfa51d6c2cd14e4a29ca19f02e9d300e60549639905844",
+    "text": "Submissions follow the required format of the ICML 2027 LaTeX style files.",
+    "url": "https://media.icml.cc/Conferences/ICML2027/styles/icml2027.zip"
+  },
+  "paper": {
+    "name": "US letter",
+    "width": 612,
+    "height": 792,
+    "text": "The paper is in US letter size, not A4 or another size.",
+    "url": "https://icml.cc/Conferences/2027/AuthorInstructions"
+  },
+  "text_block": {
+    "x0": 55.4,
+    "y0": 67,
+    "x1": 541.4,
+    "y1": 717,
+    "text": "Two columns with an overall width of 6.75 in and a height of 9 in. Nothing is written in the margins.",
+    "url": "https://media.icml.cc/Conferences/ICML2027/styles/icml2027.zip"
+  },
+  "font_size": {
+    "pt": 10,
+    "text": "The body is set in 10 point type.",
+    "url": "https://media.icml.cc/Conferences/ICML2027/styles/icml2027.zip"
+  },
+  "columns": 2,
+  "page_limit": {
+    "pages": 8,
+    "text": "The main body is at most eight pages. References, appendices, the impact statement and the AI Disclosure Statement do not count. Longer submissions are rejected.",
+    "url": "https://icml.cc/Conferences/2027/AuthorInstructions"
+  },
+  "excluded_sections": [
+    "^acknowledg",
+    "impactstatement",
+    "aidisclosure"
+  ],
+  "required_sections": [
+    {
+      "name": "AI Disclosure Statement",
+      "pattern": "aidisclosure",
+      "label": "wrong",
+      "text": "Every submission includes an AI Disclosure Statement, an unnumbered section before the References.",
+      "url": "https://icml.cc/Conferences/2027/AuthorInstructions"
+    },
+    {
+      "name": "Impact Statement",
+      "pattern": "impactstatement|broaderimpact",
+      "label": "wrong",
+      "text": "Main track papers include an Impact Statement before the References. Position papers do not need one.",
+      "url": "https://media.icml.cc/Conferences/ICML2027/styles/icml2027.zip"
+    }
+  ],
+  "anonymity": {
+    "double_blind": true,
+    "acknowledgements": "wrong",
+    "text": "All submissions are anonymized: no author information, acknowledgements, grant numbers or links to non-anonymized repositories.",
+    "url": "https://icml.cc/Conferences/2027/AuthorInstructions"
+  },
+  "references": null
+}

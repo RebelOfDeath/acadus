@@ -683,6 +683,57 @@
    "output": null
   },
   {
+   "description": "Check a manuscript against a venue's rules before submitting: page limit, margins and style file measured in the compiled PDF, anonymity, leftovers, required sections and references. Each finding names the rule with its link and is wrong, looks_wrong or could_not_verify. It never compiles or changes the manuscript, so compile first.",
+   "input": {
+    "properties": {
+     "offline": {
+      "default": false,
+      "description": "Use only the cache of earlier lookups for the references; no network",
+      "title": "Offline",
+      "type": "boolean"
+     },
+     "pdf": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The compiled PDF, when it is not next to the .tex file",
+      "title": "Pdf"
+     },
+     "tex": {
+      "description": "Path to the manuscript's main .tex file",
+      "title": "Tex",
+      "type": "string"
+     },
+     "venue": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "neurips, icml, iclr, acl or acl-short, or a venue id such as icml-2027 (default: guessed from the style file)",
+      "title": "Venue"
+     }
+    },
+    "required": [
+     "tex"
+    ],
+    "title": "submit_checkArguments",
+    "type": "object"
+   },
+   "name": "submit_check",
+   "output": null
+  },
+  {
    "description": "Dated events for a concept or challenge: every paper edge into it and every approved proposal that changed it.",
    "input": {
     "properties": {

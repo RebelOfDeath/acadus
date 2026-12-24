@@ -8,7 +8,7 @@ from acadus_kb.agents import install, server_command
 from acadus_kb.kb import KB
 from acadus_kb.mcp_server import build_server
 
-CORE_READ = {"search", "get", "neighbors", "path", "challenges", "contradictions", "timeline", "queue", "sql", "cite_check"}
+CORE_READ = {"search", "get", "neighbors", "path", "challenges", "contradictions", "timeline", "queue", "sql", "cite_check", "submit_check"}
 CORE_ALL = CORE_READ | {"mark", "propose"}
 IDEATION_READ = {"ideas", "sessions", "results", "trajectory", "transcripts"}
 IDEATION_WRITE = {"idea_suggest", "idea_ground", "idea_edit", "session_new", "session_say", "session_recap",

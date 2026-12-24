@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Submission check
+
+- `acadus-kb submit-check PAPER.tex --venue ID` checks a manuscript against the rules of NeurIPS 2026, ICML 2027, ICLR 2027 or ACL Rolling Review (long and short papers) before it is submitted. It measures the page limit, margins, page size and font size in the compiled PDF, compares the style file with the official one, and looks for author names, links to repositories, leftover text, hidden text, missing sections and doubtful references. Each finding names the rule with its link and is `wrong`, `looks_wrong` or `could_not_verify`. `--venues` lists the venues.
+- The read-only MCP tool `submit_check` runs the same check for an agent.
+
 ## 3.2.0 (2026-12-23)
 
 No changes. Released with the other Acadus packages, which share one version.

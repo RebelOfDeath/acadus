@@ -23,6 +23,7 @@ import inspect
 import json
 import re
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Annotated, Any, Callable
 
 from pydantic import Field
@@ -358,6 +359,27 @@ def cite_check(kb, ctx, bib: Annotated[str, Field(description="Path to a .bib fi
             text, source = citecheck.read_bib(path), str(path)
         return citecheck.run(text, kb, source=source, offline=offline, timeout=timeout, only=only)
     except KBError as e:       # the caller can act on these (a wrong path, an unknown key), so they come back as the answer
+        return {"status": "failure", "reason": str(e)}
+
+
+@tool("Check a manuscript against a venue's rules before submitting: page limit, margins and style file measured in the "
+      "compiled PDF, anonymity, leftovers, required sections and references. Each finding names the rule with its link "
+      "and is wrong, looks_wrong or could_not_verify. It never compiles or changes the manuscript, so compile first.")
+def submit_check(kb, ctx, tex: Annotated[str, Field(description="Path to the manuscript's main .tex file")],
+                 venue: Annotated[str | None, Field(description="neurips, icml, iclr, acl or acl-short, or a venue id such "
+                                                                "as icml-2027 (default: guessed from the style file)")] = None,
+                 pdf: Annotated[str | None, Field(description="The compiled PDF, when it is not next to the .tex file")] = None,
+                 offline: Annotated[bool, Field(description="Use only the cache of earlier lookups for the references; "
+                                                            "no network")] = False) -> dict:
+    from . import submitcheck
+    try:
+        if ctx.role is not None:
+            raise KBError("this server does not read files of your machine; run `acadus-kb submit-check` there")
+        path = Path(tex).expanduser()
+        if not path.is_absolute() and not path.is_file():
+            path = kb.root.parent / path
+        return submitcheck.run(path, venue, pdf=pdf, offline=offline)
+    except KBError as e:       # a wrong path or venue: the caller can act on it
         return {"status": "failure", "reason": str(e)}
 
 

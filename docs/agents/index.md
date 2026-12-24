@@ -20,6 +20,7 @@ Machine-readable copies: `https://acadus.io/llms.txt` lists every page with its 
 - [Text rules](manuscript/text-rules.md): The acadus:holds comments that state what a sentence claims about its values, with the language, the states, the accepted rules file, where results show and the agent tools.
 - [LaTeX and templates](manuscript/latex-and-templates.md): The acadus.sty package, root documents, compiling, the PDF preview, SyncTeX, latex-state.json, the bundled venue templates and the template migration review.
 - [References and Zotero](manuscript/references-and-zotero.md): How Acadus reads a Zotero library through the local API, adds references to the .bib file, tracks them in zotero-references.json and handles conflicts.
+- [Submission check](manuscript/submission-check.md): Checking a manuscript against a venue's rules before submitting, with the venues, every check and its label, the report format and the command.
 - [Overleaf git sync](manuscript/overleaf-git-sync.md): Connecting an Overleaf project through its git bridge, the shadow copy, the three-way compare, conflict review, excluded files, tokens and the differences between the IDEs.
 - [Troubleshooting](manuscript/troubleshooting.md): Symptoms, causes and fixes for Acadus in PyCharm and VS Code, where the logs are, known limitations and short answers to common questions.
 

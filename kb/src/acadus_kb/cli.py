@@ -406,6 +406,39 @@ def cmd_cite_check(args) -> int:
     return citecheck.exit_code(report)
 
 
+def cmd_submit_check(args) -> int:
+    """Prints its own report and returns the exit code: 0 without findings, 1
+    with findings, 2 for a usage error."""
+    from . import submitcheck
+
+    def usage(message: str) -> int:
+        print(f"acadus-kb submit-check: {message}", file=sys.stderr)
+        return 2
+
+    try:
+        if args.venues:
+            guess = submitcheck.guess_venue(args.file) if args.file else None
+            res = {"status": "success", "venues": submitcheck.rules.listing(), "guess": guess and guess["id"]}
+            if args.json or QUIET:
+                print(json.dumps(res, ensure_ascii=False), flush=True)
+            else:
+                for v in res["venues"]:
+                    print(f"{v['id']:<20}{v['name']} (rules read {v['read']}){' may be old' if v['old'] else ''}"
+                          f"{' [matches the manuscript]' if v['id'] == res['guess'] else ''}")
+            return 0
+        if not args.file:
+            return usage("give the manuscript's main .tex file, or --venues")
+        report = submitcheck.run(args.file, args.venue, pdf=args.pdf, offline=args.offline, references=not args.no_references,
+                                 timeout=args.timeout)
+    except KBError as e:
+        return usage(str(e))
+    if args.json or QUIET:
+        print(json.dumps(report, ensure_ascii=False, default=str), flush=True)
+    else:
+        print("\n".join(submitcheck.render_human(report)), flush=True)
+    return submitcheck.exit_code(report)
+
+
 def cmd_validate(args) -> dict:
     from .kb import Store
     from .validate import Validator, reset_attempts
@@ -1196,6 +1229,21 @@ def build_parser(with_extensions: bool = True) -> argparse.ArgumentParser:
     s.add_argument("--timeout", type=float, default=20.0, metavar="S", help="seconds to wait for each request (default: 20)")
     s.add_argument("--only", nargs="+", metavar="KEY", help="check only the entries with these citation keys")
     s.set_defaults(func=cmd_cite_check)
+
+    s = sub.add_parser("submit-check", help="check a manuscript against a venue's rules before submitting",
+                       description="Checks the .tex files, the .bib files and the compiled PDF against a venue's rules: page limit, "
+                                   "margins, style file, anonymity, leftovers, required sections and references. It never compiles "
+                                   "and never changes the manuscript. Needs no knowledge base and no model. Exit code 0: no findings; "
+                                   "1: findings; 2: usage error.")
+    s.add_argument("file", nargs="?", help="the manuscript's main .tex file")
+    s.add_argument("--venue", metavar="ID", help="the venue, such as icml-2027 or icml (default: guessed from the style file)")
+    s.add_argument("--venues", action="store_true", help="list the venues, with the guess for FILE if one is given")
+    s.add_argument("--pdf", metavar="FILE", help="the compiled PDF (default: next to the .tex file or in build/ or out/)")
+    s.add_argument("--json", action="store_true", help="print the full report as one JSON line")
+    s.add_argument("--offline", action="store_true", help="look references up in the cache of earlier lookups only; no network")
+    s.add_argument("--no-references", action="store_true", help="do not look the references up")
+    s.add_argument("--timeout", type=float, default=20.0, metavar="S", help="seconds to wait for each request (default: 20)")
+    s.set_defaults(func=cmd_submit_check)
 
     sub.add_parser("validate", help="run the validation gate over every file").set_defaults(func=cmd_validate)
     sub.add_parser("reindex", help="rebuild .acadus-kb/index.sqlite from the files").set_defaults(func=cmd_reindex)

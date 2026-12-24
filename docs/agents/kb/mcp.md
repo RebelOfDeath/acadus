@@ -44,7 +44,7 @@ tells the client that the server is read-only.
 
 | Tools offered | Tools left out |
 |---|---|
-| `search`, `get`, `neighbors`, `path`, `challenges`, `contradictions`, `timeline`, `queue`, `sql`; with ideation enabled also `ideas`, `sessions`, `results`, `trajectory`, `transcripts`; any read tool an extension adds | `mark`, `propose`; with ideation enabled `idea_suggest`, `idea_ground`, `idea_edit`, `idea_contribute`, `session_new`, `session_say`, `session_recap`, `result_record`, `transcript_extract`; any extension tool that writes |
+| `search`, `get`, `neighbors`, `path`, `challenges`, `contradictions`, `timeline`, `queue`, `sql`, `cite_check`, `submit_check`; with ideation enabled also `ideas`, `sessions`, `results`, `trajectory`, `transcripts`; any read tool an extension adds | `mark`, `propose`; with ideation enabled `idea_suggest`, `idea_ground`, `idea_edit`, `idea_contribute`, `session_new`, `session_say`, `session_recap`, `result_record`, `transcript_extract`; any extension tool that writes |
 
 `session_say`, `session_recap`, and `transcript_extract` call a model, so they
 are also left out for a reason of their own: a reading agent should not spend
@@ -138,6 +138,7 @@ generic reply for every failure.
 | `timeline` | `slug`, `layer` | How a concept or challenge developed, paper by paper |
 | `queue` | `n`, `layer` | What to read next, with reasons (ranked for the server's user in a shared knowledge base) |
 | `sql` | `query`, `layer` | Read-only SQL against the index, capped at 200 rows ([queries.md](queries.md)) |
+| `submit_check` | `tex`, `venue`, `pdf`, `offline` | Checking a manuscript against a venue's rules before submitting ([Submission check](../manuscript/submission-check.md)). It reads files of the machine it runs on, so an org server refuses it |
 | `mark` | `paper_id`, `status`, `layer` | Setting a reading status. In a shared knowledge base it sets the status of the user the server was started for (`serve mcp --user EMAIL`) and fails without one |
 | `propose` | `kind`, `patch`, `rationale`, `evidence` | Filing a proposal for the user to review; nothing is applied |
 

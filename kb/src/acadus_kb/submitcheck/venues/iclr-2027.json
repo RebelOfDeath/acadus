@@ -1,0 +1,65 @@
+{
+  "id": "iclr-2027",
+  "aliases": [
+    "iclr"
+  ],
+  "name": "ICLR 2027, submission",
+  "year": 2027,
+  "read": "2026-12-24",
+  "guide": "https://iclr.cc/Conferences/2027/AuthorGuidelines",
+  "style": {
+    "family": "iclr",
+    "package": "iclr2027_conference",
+    "sha256": "797deef41724e93761426ac0cbcca46279a91cc650dd1f0ce76a4f08d2098ea6",
+    "text": "Use the ICLR 2027 LaTeX style files. Tweaking them may be grounds for rejection.",
+    "url": "https://media.iclr.cc/Conferences/ICLR2027/iclr-2027-style-files.zip"
+  },
+  "paper": {
+    "name": "US letter",
+    "width": 612,
+    "height": 792,
+    "text": "Prepare the PDF in the US Letter paper size.",
+    "url": "https://media.iclr.cc/Conferences/ICLR2027/iclr-2027-style-files.zip"
+  },
+  "text_block": {
+    "x0": 108,
+    "y0": 80,
+    "x1": 504,
+    "y1": 734,
+    "text": "The text is confined to a rectangle 5.5 in wide and 9 in long, with a 1.5 in left margin.",
+    "url": "https://media.iclr.cc/Conferences/ICLR2027/iclr-2027-style-files.zip"
+  },
+  "font_size": {
+    "pt": 10,
+    "text": "Use 10 point type. Font sizes are not changed, except perhaps in the references.",
+    "url": "https://media.iclr.cc/Conferences/ICLR2027/iclr-2027-style-files.zip"
+  },
+  "columns": 1,
+  "page_limit": {
+    "pages": 9,
+    "text": "The main text is nine pages or fewer. References, appendices, the AI use statement, ethics and reproducibility statements and acknowledgements do not count. Longer papers are desk rejected.",
+    "url": "https://iclr.cc/Conferences/2027/AuthorGuidelines"
+  },
+  "excluded_sections": [
+    "^acknowledg",
+    "aiuse|useofai|useofllm|llmusage|useofgenerativeai",
+    "ethicsstatement|^ethics",
+    "reproducibilitystatement"
+  ],
+  "required_sections": [
+    {
+      "name": "AI use statement",
+      "pattern": "aiuse|useofai|aiusage|useofllm|llmusage|useofgenerativeai|aitool",
+      "label": "wrong",
+      "text": "An AI use statement is required. It does not count toward the page limit.",
+      "url": "https://iclr.cc/Conferences/2027/AuthorGuidelines"
+    }
+  ],
+  "anonymity": {
+    "double_blind": true,
+    "acknowledgements": "looks_wrong",
+    "text": "Submissions are anonymous. A paper that reveals the authors in the text or supplementary material is desk rejected.",
+    "url": "https://iclr.cc/Conferences/2027/AuthorGuidelines"
+  },
+  "references": null
+}

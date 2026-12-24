@@ -67,7 +67,7 @@ def test_mcp_tools_in_process(populated):
     server = build_server(populated)
     tools = {t.name for t in asyncio.run(server.list_tools())}
     assert tools == {"search", "get", "neighbors", "path", "challenges", "contradictions", "timeline", "queue", "sql",
-                     "cite_check", "mark", "propose"}
+                     "cite_check", "submit_check", "mark", "propose"}
     # "What is still open in trust calibration, and who last moved it?"
     rows = call(server, "challenges", {"about": "trust-calibration"})["challenges"]
     assert rows[0]["slug"] == SLUG and rows[0]["status"] == "active"

@@ -11,7 +11,7 @@ from acadus_kb.kb import KBError
 from acadus_kb.mcp_server import build_server
 from acadus_kb.tools import REGISTRY, Ctx, ToolError
 
-NAMES = ["search", "get", "neighbors", "path", "challenges", "contradictions", "timeline", "queue", "sql", "cite_check", "mark", "propose"]
+NAMES = ["search", "get", "neighbors", "path", "challenges", "contradictions", "timeline", "queue", "sql", "cite_check", "submit_check", "mark", "propose"]
 
 
 def test_the_registry_holds_every_tool_with_its_flags():
@@ -20,7 +20,7 @@ def test_the_registry_holds_every_tool_with_its_flags():
     assert {t.name for t in REGISTRY.values() if t.writes} == {"mark", "propose"}
     assert REGISTRY["mark"].min_role == "reader" and REGISTRY["propose"].min_role == "contributor"
     # Ask answers from the knowledge base; the citation check goes to the network, so it is a tool for clients only.
-    assert tools.ASK_TOOLS == tuple(t.name for t in tools.select(writes=False) if t.name != "cite_check")
+    assert tools.ASK_TOOLS == tuple(t.name for t in tools.select(writes=False) if t.name not in ("cite_check", "submit_check"))
 
 
 def test_the_mcp_server_advertises_what_the_registry_holds(golden_kb):

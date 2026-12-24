@@ -1,0 +1,67 @@
+{
+  "id": "neurips-2026",
+  "aliases": [
+    "neurips"
+  ],
+  "name": "NeurIPS 2026, main track submission",
+  "year": 2026,
+  "read": "2026-12-24",
+  "guide": "https://neurips.cc/Conferences/2026/MainTrackHandbook",
+  "style": {
+    "family": "neurips",
+    "package": "neurips_2026",
+    "sha256": "c3fc2894e83d2517ca18b66741d6c595986d97957dc08ec08bb2125a7ec4555a",
+    "text": "Format the paper with the LaTeX style file of the year, without changes.",
+    "url": "https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip"
+  },
+  "paper": {
+    "name": "US letter",
+    "width": 612,
+    "height": 792,
+    "text": "Submission files use the US Letter paper size.",
+    "url": "https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip"
+  },
+  "text_block": {
+    "x0": 108,
+    "y0": 72,
+    "x1": 504,
+    "y1": 720,
+    "text": "The text is confined to a rectangle 5.5 in wide and 9 in long, with a 1.5 in left margin and a 1 in top margin. Changing the margins violates the style.",
+    "url": "https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip"
+  },
+  "font_size": {
+    "pt": 10,
+    "text": "The body is set in 10 point type. Font sizes are not changed.",
+    "url": "https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip"
+  },
+  "columns": 1,
+  "page_limit": {
+    "pages": 9,
+    "text": "The main text is limited to nine content pages, figures and tables included. References, the checklist and technical appendices do not count.",
+    "url": "https://neurips.cc/Conferences/2026/MainTrackHandbook"
+  },
+  "excluded_sections": [
+    "^acknowledg",
+    "^neuripspaperchecklist"
+  ],
+  "required_sections": [
+    {
+      "name": "NeurIPS Paper Checklist",
+      "pattern": "neuripspaperchecklist",
+      "label": "wrong",
+      "text": "Papers that do not include the paper checklist are desk rejected.",
+      "url": "https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip"
+    }
+  ],
+  "checklist": {
+    "text": "Answer every checklist question and delete the instruction block.",
+    "url": "https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip"
+  },
+  "anonymity": {
+    "double_blind": true,
+    "acknowledgements": "wrong",
+    "text": "All submissions are anonymized, including supplementary and linked material. No acknowledgments at submission time.",
+    "url": "https://neurips.cc/Conferences/2026/MainTrackHandbook"
+  },
+  "references": null
+}
