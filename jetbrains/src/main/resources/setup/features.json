@@ -373,6 +373,31 @@
       "agent": "Follow the rules part of the `acadus` skill."
     },
     {
+      "id": "comments",
+      "group": "more",
+      "title": "Comment on the paper",
+      "summary": "Comment on the text in the editor, reply to co-authors and agents, and commit the threads with the paper.",
+      "needs": [
+        "project"
+      ],
+      "inUse": [],
+      "topic": "binding-manuscript",
+      "vscode": {
+        "start": {
+          "label": "Show threads",
+          "command": "acadus.comments.show"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Show threads",
+          "action": "Acadus.ShowComments"
+        }
+      },
+      "cli": "acadus tool comments_list",
+      "agent": "Call `acadus_comments_list`, and answer with `acadus_comments_reply`."
+    },
+    {
       "id": "template",
       "group": "more",
       "title": "Move to another venue template",

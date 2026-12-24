@@ -120,3 +120,5 @@ Reference table that `packages/extension/test/unit/packageJson.test.ts` checks t
 | ACT-114 | Set Up Experiments | `Acadus.SetUpExperiments` | acadus.setup.experiments, from `contributions/setup.json` | none | E4 |
 | ACT-115 | Compile Manuscript | `Acadus.CompileManuscript` | acadus.compile | none | E3 |
 | ACT-116 | Check Before Submission | `Acadus.CheckSubmission` | acadus.checkBeforeSubmission | none | E1 |
+| ACT-117 | Comment on Selection | `Acadus.CommentOnSelection` | acadus.comments.add | none | E2 |
+| ACT-118 | Show Comment Threads | `Acadus.ShowComments` | acadus.comments.show | none | E2 |

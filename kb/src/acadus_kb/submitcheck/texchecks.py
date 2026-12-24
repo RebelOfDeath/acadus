@@ -230,7 +230,7 @@ def sharing_notes(ms: Manuscript, out: Findings) -> None:
     named = []
     comments = inside(ms.root, ms.root / ".acadus" / "comments")
     if comments and comments.is_dir() and any(comments.iterdir()):
-        named.append(".acadus/comments/ (comment threads carry their authors' names)")
+        named.append(".acadus/comments/ (comment threads carry their authors' names, and keep the text of deleted comments)")
     named += [n for n in ("CITATION.cff", "AUTHORS", "AUTHORS.md", ".mailmap") if (ms.root / n).is_file()]
     if named:
         out.notes.append("If you share this repository with the submission, remove or anonymise: " + ", ".join(named)
