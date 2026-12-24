@@ -107,6 +107,9 @@ Every PyCharm action id maps to a VS Code command id (the title is the same unle
 | Regenerate All Stale Artifacts | `Acadus.RegenerateAllStale` | `acadus.regenerateAllStale` |
 | Regenerate and Propagate | `Acadus.RegenerateElement` | `acadus.regenerateElement` |
 | Propagate from Current Outputs | `Acadus.PropagateFromOutputs` | `acadus.propagateFromOutputs` |
+| Check Text | `Acadus.CheckText` | `acadus.checkText` |
+| Review Text Rules | `Acadus.ReviewTextRules` | `acadus.reviewRules` |
+| Suggest Wording for Broken Claims | `Acadus.SuggestWording` | `acadus.suggestWording` |
 | Register as Producer | `Acadus.RegisterProducer` | `acadus.registerProducer` |
 | Bind as Figure | `Acadus.BindFigure` | `acadus.bindFigure` |
 | Toggle Bold, Italic, Underline, Link | `Acadus.ToggleBold`, `Acadus.ToggleItalic`, `Acadus.ToggleUnderline`, `Acadus.ToggleLink` | `acadus.toggleBold`, `acadus.toggleItalic`, `acadus.toggleUnderline`, `acadus.toggleLink` |
