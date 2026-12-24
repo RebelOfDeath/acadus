@@ -26,6 +26,8 @@ class TikzMessagesTest : TestCase() {
             call("addLibraries", """{"libraries":["fit}\\input{x"]}"""),
             call("exportPicture", """{"format":"exe"}"""),
             call("loadGraphics", """{"names":[1]}"""),
+            call("setOnlineIcons", """{"online":"yes"}"""),
+            call("changeIconPack", """{"id":"essentials"}"""),
             call("command", """{"id":"ExitApplication"}"""),
         ).forEach { assertTrue(it.toString(), it is TikzMessages.Request.Refused) }
         assertEquals(TikzMessages.Request.RenderPreview, call("renderPreview", "{}"))

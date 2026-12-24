@@ -51,11 +51,11 @@ The **Blocks** tab has groups, connectors, boxes, small charts and tables, machi
 
 ## Icons and logos
 
-In VS Code the **Icons** tab searches more than 75,000 open icons and logos. Click one to insert it as TikZ paths, so your paper needs no image file or package. You can move it as one piece, set its color and connect arrows to it. The source gets a comment with the set and its license.
+The **Icons** tab searches more than 75,000 open icons and logos. Click one to insert it as TikZ paths, so your paper needs no image file or package. You can move it as one piece, set its color and connect arrows to it. The source gets a comment with the set and its license.
 
 Nothing is searched online until you click **Turn on online search**, which sends your search words to api.iconify.design. An agent that uses the `acadus` command can search online without that setting, after its own app asks you. To work without a connection, download an offline pack for your field: essentials, software, computing, medicine, geography or academia.
 
-Take the icons of one figure from one set, so that they look alike. Logos can be trademarks of their owners. The JetBrains plugin does not have this tab yet.
+Take the icons of one figure from one set, so that they look alike. Logos can be trademarks of their owners.
 
 ## Images
 

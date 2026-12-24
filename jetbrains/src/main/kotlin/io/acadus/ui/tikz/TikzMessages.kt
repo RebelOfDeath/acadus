@@ -2,6 +2,8 @@ package io.acadus.ui.tikz
 
 import io.acadus.engine.tikz.TikzAsset
 import io.acadus.engine.tikz.TikzGraphicsService
+import io.acadus.engine.tikz.TikzIconSearch
+import io.acadus.engine.tikz.TikzIconStatus
 import io.acadus.engine.tikz.TikzTex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -11,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * The messages of `webview-ui/src/tikz/protocol.ts`, read and written. Everything that comes from the page is
@@ -23,6 +26,7 @@ object TikzMessages {
 
     private const val MAX_NAMES = 200
     private const val MAX_LABEL = 80
+    private const val MAX_QUERY = 200
     private val EXPORT_FORMATS = setOf("pdf", "svg", "png", "tex")
 
     data class Range(val from: Int, val to: Int)
@@ -38,6 +42,10 @@ object TikzMessages {
         data object RenderPreview : Request
         data class AddLibraries(val libraries: List<String>) : Request
         data class ExportPicture(val format: String) : Request
+        data object IconStatus : Request
+        data class SearchIcons(val query: String) : Request
+        data class SetOnlineIcons(val online: Boolean) : Request
+        data class ChangeIconPack(val id: String, val installed: Boolean) : Request
 
         /** A request with a method or parameters this host does not take. */
         data class Refused(val reason: String) : Request
@@ -124,6 +132,14 @@ object TikzMessages {
                 ?.takeIf { names -> names.all { TikzTex.LIBRARY_NAME.matches(it) } }
                 ?.let { Request.AddLibraries(it) } ?: bad
             "exportPicture" -> params["format"].string()?.takeIf { it in EXPORT_FORMATS }?.let { Request.ExportPicture(it) } ?: bad
+            "iconStatus" -> Request.IconStatus
+            "searchIcons" -> params["query"].string()?.let { Request.SearchIcons(it.take(MAX_QUERY)) } ?: bad
+            "setOnlineIcons" -> params["online"].bool()?.let { Request.SetOnlineIcons(it) } ?: bad
+            "changeIconPack" -> {
+                val pack = params["id"].string()
+                val installed = params["installed"].bool()
+                if (pack == null || installed == null) bad else Request.ChangeIconPack(pack, installed)
+            }
             else -> Request.Refused("This IDE does not offer $method.")
         }
     }
@@ -192,6 +208,39 @@ object TikzMessages {
                 put("reason", asset.reason)
             }
         }
+    }
+
+    fun iconStatus(status: TikzIconStatus): JsonObject = buildJsonObject {
+        put("online", status.online)
+        putJsonArray("packs") {
+            for ((pack, installed) in status.packs) add(buildJsonObject {
+                put("id", pack.id)
+                put("name", pack.name)
+                put("description", pack.description)
+                put("icons", pack.icons)
+                put("sizeMb", pack.sizeMb)
+                put("installed", installed)
+            })
+        }
+    }
+
+    fun iconSearch(result: TikzIconSearch): JsonObject = buildJsonObject {
+        putJsonArray("icons") {
+            for (icon in result.icons) add(buildJsonObject {
+                put("id", icon.id)
+                put("set", icon.set)
+                put("license", icon.license)
+                put("offline", icon.offline)
+                put("shape", buildJsonObject {
+                    put("body", icon.shape.body)
+                    put("width", icon.shape.width)
+                    put("height", icon.shape.height)
+                    put("left", icon.shape.left)
+                    put("top", icon.shape.top)
+                })
+            })
+        }
+        result.problem?.let { put("problem", it) }
     }
 
     val nothing: JsonElement = JsonNull

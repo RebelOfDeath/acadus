@@ -1,0 +1,167 @@
+{
+  "sets": [
+    {
+      "id": "lucide",
+      "name": "Lucide",
+      "license": "ISC"
+    },
+    {
+      "id": "tabler",
+      "name": "Tabler Icons",
+      "license": "MIT"
+    },
+    {
+      "id": "ph",
+      "name": "Phosphor",
+      "license": "MIT"
+    },
+    {
+      "id": "iconoir",
+      "name": "Iconoir",
+      "license": "MIT"
+    },
+    {
+      "id": "mdi",
+      "name": "Material Design Icons",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "material-symbols",
+      "name": "Material Symbols",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "fluent",
+      "name": "Fluent UI System Icons",
+      "license": "MIT"
+    },
+    {
+      "id": "carbon",
+      "name": "Carbon",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "octicon",
+      "name": "Octicons",
+      "license": "MIT"
+    },
+    {
+      "id": "simple-icons",
+      "name": "Simple Icons",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "logos",
+      "name": "SVG Logos",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "devicon",
+      "name": "Devicon",
+      "license": "MIT"
+    },
+    {
+      "id": "skill-icons",
+      "name": "Skill Icons",
+      "license": "MIT"
+    },
+    {
+      "id": "healthicons",
+      "name": "Health Icons",
+      "license": "MIT"
+    },
+    {
+      "id": "medical-icon",
+      "name": "Medical Icons",
+      "license": "MIT"
+    },
+    {
+      "id": "maki",
+      "name": "Maki",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "temaki",
+      "name": "Temaki",
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "wi",
+      "name": "Weather Icons",
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "academicons",
+      "name": "Academicons",
+      "license": "OFL-1.1"
+    }
+  ],
+  "packs": [
+    {
+      "id": "essentials",
+      "name": "Essentials",
+      "description": "Line icons for people, documents, data and devices",
+      "sets": [
+        "lucide",
+        "tabler"
+      ],
+      "icons": 9200,
+      "sizeMb": 3
+    },
+    {
+      "id": "software",
+      "name": "Software and AI logos",
+      "description": "Logos of languages, frameworks, models and services",
+      "sets": [
+        "simple-icons",
+        "devicon"
+      ],
+      "icons": 4700,
+      "sizeMb": 11
+    },
+    {
+      "id": "computing",
+      "name": "Computing and data",
+      "description": "Servers, networks, pipelines and version control",
+      "sets": [
+        "carbon",
+        "octicon"
+      ],
+      "icons": 3400,
+      "sizeMb": 2
+    },
+    {
+      "id": "medicine",
+      "name": "Medicine and health",
+      "description": "Organs, conditions, devices and care",
+      "sets": [
+        "healthicons",
+        "medical-icon"
+      ],
+      "icons": 2200,
+      "sizeMb": 3
+    },
+    {
+      "id": "geography",
+      "name": "Maps and weather",
+      "description": "Places, transport and weather",
+      "sets": [
+        "maki",
+        "temaki",
+        "wi"
+      ],
+      "icons": 900,
+      "sizeMb": 1
+    },
+    {
+      "id": "academia",
+      "name": "Academia",
+      "description": "Logos of publishers, archives and scholarly services",
+      "sets": [
+        "academicons"
+      ],
+      "icons": 150,
+      "sizeMb": 0.3
+    }
+  ]
+}

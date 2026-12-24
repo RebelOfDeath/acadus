@@ -202,6 +202,12 @@ class TikzSession(
                         is TikzMessages.Request.RenderPreview -> renderPreview()
                         is TikzMessages.Request.AddLibraries -> JsonPrimitive(addLibraries(request.libraries))
                         is TikzMessages.Request.ExportPicture -> JsonPrimitive(exportPicture(request.format))
+                        is TikzMessages.Request.IconStatus -> TikzMessages.iconStatus(services.icons.status())
+                        is TikzMessages.Request.SearchIcons -> TikzMessages.iconSearch(services.icons.search(request.query))
+                        is TikzMessages.Request.SetOnlineIcons -> TikzMessages.iconStatus(services.icons.setOnline(request.online))
+                        is TikzMessages.Request.ChangeIconPack -> TikzMessages.iconStatus(
+                            if (request.installed) services.icons.install(request.id) else services.icons.remove(request.id),
+                        )
                         is TikzMessages.Request.ApplyChange, is TikzMessages.Request.Refused -> error("handled above")
                     }
                 }
@@ -264,6 +270,7 @@ class TikzSession(
                 putJsonArray("paperWidths") {
                     context.paperWidths.forEach { width -> add(buildJsonObject { put("label", width.label); put("widthPt", width.widthPt) }) }
                 }
+                put("icons", true)
             })
         } catch (e: com.intellij.openapi.progress.ProcessCanceledException) {
             throw e

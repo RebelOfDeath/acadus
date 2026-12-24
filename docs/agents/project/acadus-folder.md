@@ -60,6 +60,7 @@ The `.gitignore` entries that Initialize adds are `.acadus/runs/`, `.acadus/expo
 | `~/.acadus/acadus.conf` | The user layer of `acadus.conf`. The only file that may hold `acadus.ai.http.api-key`. |
 | `~/.acadus/settings.json` | The user layer of the CLI settings. |
 | `~/.acadus/cli-state.json`, `~/.acadus/secrets.json` | CLI state and secrets (mode 0600). |
+| `~/.acadus/icons/` | The choice to search icons online and the downloaded icon packs ([Diagram editor](../diagrams/overview.md#icons)). |
 | `~/.config/acadus/compute.yaml` (`$XDG_CONFIG_HOME/acadus/compute.yaml` when set to an absolute path) | The user layer of the acadus-exp compute configuration ([Configuration](../exp/configuration.md)). |
 | `~/.cache/acadus-kb/` | acadus-kb caches, including the citation check ([Citation check](../kb/citation-check.md)). |
 

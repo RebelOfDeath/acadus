@@ -12,6 +12,12 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
   one as TikZ paths. The search words are sent to api.iconify.design.
 - `acadus status` tests the text rules of the manuscript (`% acadus:holds a < b` above a sentence) and lists those that do not hold, `--check` fails for them, and `acadus regenerate` ends with the ones the new values break. `acadus mcp` serves `acadus_check_rules` and `acadus_accept_rules`, and `acadus_check_text` and `acadus_apply_rules`, which have the configured model propose rules: 69 tools, and 75 with `@acadus-io/tikz`.
 
+### Fixed
+
+- The diagram tools: a node whose text or place uses a macro of the paper, such as `\acadusvalue`, is a node again and
+  can be edited. It was treated as a loop.
+- The diagram tools: a color such as `{rgb,255:red,51;green,136;blue,187}` inside `\tikzset` no longer loses the styles.
+
 ## [3.2.0] - 2026-12-23
 
 ### Added

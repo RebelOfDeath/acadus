@@ -234,6 +234,19 @@ const HEADS: ReadonlySet<string> = new Set(['latex', 'stealth', 'triangle', 'kit
 
 const IMAGE = /\\includegraphics\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/;
 
+/**
+ * Whether a `\foreach`, a pic or a macro made the element, so that its place follows a rule. A macro inside a
+ * statement, such as `\acadusvalue` in the text of a node, does not count: that statement can be edited itself.
+ */
+function madeByRule(element: SceneElement, source: string): boolean {
+  const { origin } = element;
+  if (!origin) return false;
+  if (origin.foreachStack.length > 0 || (origin.picStack?.length ?? 0) > 0) return true;
+  const { from, to } = element.sourceRef.sourceSpan;
+  const command = /^\\[A-Za-z@]+/.exec(source.slice(from, to))?.[0];
+  return !!origin.macroStack?.some((frame) => frame.macroName === command);
+}
+
 export function describePicture(snapshot: SessionSnapshot): PictureDescription {
   const statements = statementIndex(snapshot);
   const offset = snapshot.contextLength;
@@ -287,13 +300,14 @@ export function describePicture(snapshot: SessionSnapshot): PictureDescription {
     const filled = !!shape && !!shape.style.fill && shape.style.fill !== 'none';
     const sameStatement = anchors.filter((a) => a.nodeSourceId === elementId);
     // A `\foreach` names its nodes under the statement inside the loop, so those are found by their place.
-    const named = (element.origin ? anchors : sameStatement).find(
+    const generated = madeByRule(element, full);
+    const named = (generated ? anchors : sameStatement).find(
       (a) => Math.hypot(a.world.x - center.x, a.world.y - center.y) < 0.5,
     );
     const itemId = element.id.match(/(node:\d+:\d+)$/)?.[1];
     const name =
       named?.nodeName ??
-      (sameStatement.length === 1 && !element.origin ? sameStatement[0]?.nodeName : undefined);
+      (sameStatement.length === 1 && !generated ? sameStatement[0]?.nodeName : undefined);
     nodes.push({
       elementId,
       ...(name === undefined ? {} : { name }),
@@ -310,7 +324,7 @@ export function describePicture(snapshot: SessionSnapshot): PictureDescription {
       textHeightPt: textHeight,
       fontSizePt: element.style.fontSize * scale,
       onPath: !!element.pathAttachment || (!!itemId && elementId === itemId),
-      generated: !!element.origin || !!element.matrixCell || !!element.treeChild,
+      generated: generated || !!element.matrixCell || !!element.treeChild,
     });
   }
 
@@ -389,7 +403,9 @@ export function describePicture(snapshot: SessionSnapshot): PictureDescription {
     const engineBox = snapshot.bounds.get(id);
     if (engineBox && (own.length === 0 || drawnPaths.length > 0)) box = unionBox(box, engineBox);
     const loop =
-      id.startsWith('foreach:') || own.some((n) => n.generated) || list.some((e) => e.origin);
+      id.startsWith('foreach:') ||
+      own.some((n) => n.generated) ||
+      list.some((e) => madeByRule(e, full));
     const first = own[0];
     const path = drawnPaths[0];
     const main = list.find((e) => e.kind !== 'Text') ?? list[0]!;
@@ -430,8 +446,16 @@ export function describePicture(snapshot: SessionSnapshot): PictureDescription {
     }
     const image = first?.image ? first.text.match(IMAGE)?.[1] : undefined;
     const names = own.flatMap((n) => (n.name === undefined ? [] : [n.name]));
+    // As written: a value of the paper shows as `\acadusvalue{...}`, so setting the text can keep it.
+    const written = textElement?.origin?.macroStack && textElement.textSourceSpan;
     const text =
-      kind === 'image' ? image : kind === 'loop' ? undefined : own.map((n) => n.text).find(Boolean);
+      kind === 'image'
+        ? image
+        : kind === 'loop'
+          ? undefined
+          : written
+            ? full.slice(written.from, written.to)
+            : own.map((n) => n.text).find(Boolean);
     elements.push({
       id,
       kind,

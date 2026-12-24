@@ -881,6 +881,8 @@ StylePayloadPart {
   DecorateKw |
   Number |
   IdentifierLike |
+  // Acadus: a color such as {rgb,255:red,51;green,136;blue,187} in a style.
+  ";" |
   OptionPunct
 }
 

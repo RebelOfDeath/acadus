@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   type IconHttp,
@@ -132,6 +134,13 @@ describe('TikzIconService', () => {
       'Essentials could not be downloaded: there is no connection.',
     );
     expect((await service.search('database', { online: false })).icons).toEqual([]);
+  });
+
+  it('has the sets and packs the JetBrains plugin has', () => {
+    const shared = JSON.parse(
+      readFileSync(join(__dirname, '../../../test-fixtures/fixtures/tikz/icon-packs.json'), 'utf8'),
+    ) as unknown;
+    expect({ sets: ICON_SETS, packs: ICON_PACKS }).toEqual(shared);
   });
 
   it('has packs only of sets it knows', () => {

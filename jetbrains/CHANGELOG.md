@@ -6,9 +6,18 @@
 
 - **Check Text.** A model reads the paragraphs that use tracked values and proposes a text rule for each claim it finds. Each rule is tested on the current values, and you tick the ones to write above their sentences. It is in the Acadus menu (the whole manuscript) and in the editor's popup menu of a `.tex` file. A paragraph is read again only when its text or its values changed. The setting **Find claims in the text** can run it after a save. The MCP tools `acadus_check_text` and `acadus_apply_rules` cover the same for agents, the agent role `text-check` picks the engine and model, and `.acadus/text-check.json` is a local cache that git ignores.
 - **Text rules.** A comment above a sentence, such as `% acadus:holds mistral_alpha < qwen_alpha`, states a relation the sentence claims between bound values. The rules are tested on the values in the result files, with no model call. The editor marks broken and untestable rules and offers **Accept Rule** on new or changed ones, **Review Text Rules** lists those, and a notification after a run says which claims no longer hold. The MCP tools `acadus_check_rules` and `acadus_accept_rules`, the counts in `acadus_status` and the rule problems in a regeneration report cover the same for agents. Accepted rules are kept in `.acadus/rules.json`.
+- An **Icons** tab in the diagram editor. It searches open icon sets, with more than 75,000 icons and logos, and inserts an
+  icon as TikZ paths with a comment that names its license. Online search is off until you turn it on, and offline packs can
+  be downloaded for a field. The choice and the packs are shared with VS Code and the `acadus` command.
 - Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
   grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
   charts are schematic and have no scale.
+
+### Fixed
+
+- Diagram editor: a node whose text or place uses a macro of the paper, such as `\acadusvalue`, is a node again and can be
+  edited. It was treated as a loop.
+- Diagram editor: a color such as `{rgb,255:red,51;green,136;blue,187}` inside `\tikzset` no longer loses the styles.
 
 ## [3.2.0] - 2026-12-23
 

@@ -9,6 +9,9 @@ The folders `core`, `lezer-tex` and `lezer-tikz` are copies of `packages/core`, 
   cannot be avoided here, and offer it upstream. Changed so far:
   - `core/src/semantic/path/evaluate.ts`: a `.. controls ..` curve starts and ends at the border of a node named
     without an anchor.
+  - `lezer-tikz/src/grammar/tikz.grammar`: `;` is allowed inside the braces of `\tikzset`, for colors such as
+    `{rgb,255:red,51;green,136;blue,187}`. The parser is generated again with `@lezer/generator` 1.8.0, which gives
+    the same file as upstream's for upstream's grammar.
 - Notices and names, without a change in behavior: the files that follow PGF start with a notice (the list is in
   `../notices/pgf.txt`), and the AMS and RSFS outlines in `core/src/text/tex/fonts/data/outlines` have names of their
   own (`../notices/fonts-renamed.txt`). Do both again after copying a newer version.

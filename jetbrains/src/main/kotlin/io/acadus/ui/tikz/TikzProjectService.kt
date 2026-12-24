@@ -7,6 +7,7 @@ import com.intellij.openapi.project.Project
 import io.acadus.engine.tikz.IdeTikzWorkspace
 import io.acadus.engine.tikz.TikzContextService
 import io.acadus.engine.tikz.TikzGraphicsService
+import io.acadus.engine.tikz.TikzIconService
 import io.acadus.engine.tikz.TikzPreviewService
 import io.acadus.engine.tikz.TikzWorkspace
 import java.util.concurrent.ConcurrentHashMap
@@ -22,7 +23,7 @@ class TikzDocumentVersions {
 }
 
 /** The host services of one workspace, shared by its diagram editors. */
-class TikzServices(val workspace: TikzWorkspace) {
+class TikzServices(val workspace: TikzWorkspace, val icons: TikzIconService = TikzIconService()) {
     val contexts = TikzContextService(workspace)
     val graphics = TikzGraphicsService(workspace, contexts)
     val preview = TikzPreviewService(workspace, contexts, graphics)

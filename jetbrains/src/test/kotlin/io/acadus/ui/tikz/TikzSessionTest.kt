@@ -13,6 +13,7 @@ import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.acadus.engine.tikz.TestTikzWorkspace
+import io.acadus.engine.tikz.TikzIconService
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -72,7 +73,11 @@ class TikzSessionTest : BasePlatformTestCase() {
     override fun setUp() {
         super.setUp()
         workspace = TestTikzWorkspace()
-        services = TikzServices(workspace)
+        val icons = TikzIconService(workspace.root.resolve("icons")) { url, _ ->
+            if ("/search?" in url) """{"icons":["lucide:mail"]}"""
+            else """{"icons":{"mail":{"body":"<path d='M0 0h1'/>"}},"width":24,"height":24}"""
+        }
+        services = TikzServices(workspace, icons)
         myFixture.configureByText("figure.tex", source)
         session = TikzSession(
             project, myFixture.file.virtualFile, myFixture.editor.document, 0, services, ui,
@@ -114,6 +119,22 @@ class TikzSessionTest : BasePlatformTestCase() {
         assertEquals("", open["context"]!!.jsonPrimitive.content)
         assertTrue(open["editable"]!!.jsonPrimitive.boolean)
         assertTrue(open["paperWidths"]!!.jsonArray.isEmpty())
+    }
+
+    fun testIconsAreSearchedOnlineOnlyOnceThatIsOn() {
+        fun ask(method: String, params: String): JsonObject {
+            session.receive("""{"type":"request","id":7,"method":"$method","params":$params}""")
+            return sent.last { it["type"]?.jsonPrimitive?.content == "response" }["result"]!!.jsonObject
+        }
+        notify("ready")
+        assertTrue(last("open")["icons"]!!.jsonPrimitive.boolean)
+        assertFalse(ask("iconStatus", "{}")["online"]!!.jsonPrimitive.boolean)
+        assertTrue(ask("searchIcons", """{"query":"mail"}""")["icons"]!!.jsonArray.isEmpty())
+        assertTrue(ask("setOnlineIcons", """{"online":true}""")["online"]!!.jsonPrimitive.boolean)
+        val icon = ask("searchIcons", """{"query":"mail"}""")["icons"]!!.jsonArray.single().jsonObject
+        assertEquals("lucide:mail", icon["id"]!!.jsonPrimitive.content)
+        assertEquals("ISC", icon["license"]!!.jsonPrimitive.content)
+        assertEquals(24, icon["shape"]!!.jsonObject["width"]!!.jsonPrimitive.content.toDouble().toInt())
     }
 
     fun testApplyChangeIsOneUndoStep() {

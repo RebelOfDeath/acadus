@@ -35,6 +35,42 @@ describe('describePicture', () => {
     expect(loop!.group).toBeDefined();
   });
 
+  it('sees a node whose text or place uses a macro as a node, and what a macro makes as one thing', async () => {
+    const source = picture(String.raw`\node[box] (a) at (0,0) {Acc \acadusvalue{acc}};
+\node[box] (b) at (\x,0) {Beta};
+\made{6}`);
+    const context = String.raw`\newcommand{\acadusvalue}[1]{0.91}
+\newcommand{\x}{3}
+\newcommand{\made}[1]{\node[draw] (m) at (#1,0) {M};}
+`;
+    const found = describePicture(await new TikzSession().update({ source, context }));
+    expect(found.elements).toMatchObject([
+      { kind: 'node', name: 'a', text: String.raw`Acc \acadusvalue{acc}` },
+      { kind: 'node', name: 'b', text: 'Beta' },
+      { kind: 'loop', members: ['m'] },
+    ]);
+  });
+
+  it.each(['context', 'picture'])(
+    'reads a color with semicolons in \\tikzset in the %s',
+    async (where) => {
+      const styles = String.raw`\tikzset{one/.style={draw, fill={rgb,255:red,51;green,136;blue,187}}, two/.style={draw, fill=green}}
+`;
+      const nodes = String.raw`\node[one] (a) at (0,0) {A};
+\node[two] (b) at (3,0) {B};`;
+      const inside = where === 'picture';
+      const snapshot = await new TikzSession().update({
+        source: picture((inside ? styles : '') + nodes),
+        context: inside ? '' : styles,
+      });
+      expect(snapshot.diagnostics).toEqual([]);
+      expect(describePicture(snapshot).elements.map((e) => e.style.fill)).toEqual([
+        '#3388bb',
+        '#00ff00',
+      ]);
+    },
+  );
+
   it('keeps lines and offsets when the text has CRLF endings and non-ASCII letters', async () => {
     const source =
       '% Überschrift\r\n\\begin{tikzpicture}\r\n\\node[draw] (ä) at (0,0) {Ünïcode 図};\r\n\\end{tikzpicture}\r\n';

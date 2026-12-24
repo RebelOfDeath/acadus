@@ -22,6 +22,9 @@ All notable changes to the extension are listed here. The format follows
 
 - Copying or pasting a `scope` with a `shift` in the diagram editor lost the braces of the shift, and the paper no longer
   compiled.
+- Diagram editor and tools: a node whose text or place uses a macro of the paper, such as `\acadusvalue`, is a node again and
+  can be edited. It was treated as a loop.
+- Diagram editor and tools: a color such as `{rgb,255:red,51;green,136;blue,187}` inside `\tikzset` no longer loses the styles.
 
 ## [3.2.0] - 2026-12-23
 
