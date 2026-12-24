@@ -3,9 +3,12 @@ package io.acadus.ui.comments
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.testFramework.PlatformTestUtil
 import io.acadus.actions.CommentOnSelectionAction
+import io.acadus.engine.comments.CommentList
+import io.acadus.engine.comments.CommentProblem
 import io.acadus.engine.comments.CommentTestCase
 import java.io.File
 
@@ -74,6 +77,20 @@ class CommentUiTest : CommentTestCase() {
         CommentOnSelectionAction().comment(project, editor, "paper/main.tex") { null }
         assertEquals(1, comments.list().threads.size)
         FileEditorManager.getInstance(project).closeFile(LocalFileSystem.getInstance().findFileByIoFile(tex)!!)
+    }
+
+    fun testTheThreadWindowAndTheTabCanBeBuilt() {
+        val started = start()
+        val dialog = CommentThreadDialog(project, started.thread.id)
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+        dialog.close(0)
+
+        val parent = Disposer.newDisposable()
+        try {
+            CommentsPanel(project, parent).show(CommentList(comments.list().threads, listOf(CommentProblem("a.json", "is <broken>"))))
+        } finally {
+            Disposer.dispose(parent)
+        }
     }
 
     fun testALinkCannotLeaveTheProject() {
