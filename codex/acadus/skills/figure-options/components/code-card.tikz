@@ -1,0 +1,11 @@
+% name: Code card with diff
+% category: Software and examples
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[codeline] at (0,1.08) {def area(r):};
+\node[codeline, removed] at (0,0.72) {- \ \ return 3 * r * r};
+\node[codeline, added] at (0,0.36) {+ \ \ return pi * r * r};
+\node[codeline] at (0,0) {print(area(2))};
+\draw[codebox] (0,-0.28) rectangle (3.72,1.36);
+\end{tikzpicture}

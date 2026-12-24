@@ -1,0 +1,12 @@
+% name: Language model icon
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[ink, fill=white] (0,0) rectangle (0.8,0.6);
+\draw[ink] (0.4,0.6) -- (0.4,0.8);
+\fill[glyph] (0.4,0.85) circle (0.06);
+\fill[glyph] (0.24,0.36) circle (0.06);
+\fill[glyph] (0.56,0.36) circle (0.06);
+\draw[ink] (0.26,0.15) -- (0.54,0.15);
+\end{tikzpicture}

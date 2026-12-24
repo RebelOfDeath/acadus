@@ -1,0 +1,8 @@
+% name: Labelled brace
+% category: Groups
+% libraries: decorations.pathreplacing
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[brace] (0,0) -- (3,0);
+\node[note, anchor=north] at (1.5,-0.22) {$N$ tokens};
+\end{tikzpicture}

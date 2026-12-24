@@ -1,0 +1,17 @@
+% name: Confusion matrix
+% category: Data and results
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[heathigh] at (0,0.8) {};
+\node[heatlow] at (0.4,0.8) {};
+\node[heatlow] at (0.8,0.8) {};
+\node[heatlow] at (0,0.4) {};
+\node[heathigh] at (0.4,0.4) {};
+\node[heatmid] at (0.8,0.4) {};
+\node[heatlow] at (0,0) {};
+\node[heatmid] at (0.4,0) {};
+\node[heathigh] at (0.8,0) {};
+\node[note] at (0.4,-0.4) {Predicted};
+\node[note, rotate=90] at (-0.4,0.4) {True};
+\end{tikzpicture}

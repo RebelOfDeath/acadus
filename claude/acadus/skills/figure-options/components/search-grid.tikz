@@ -1,0 +1,18 @@
+% name: Search grid with the chosen cell
+% category: Data and results
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[heatlow] at (0,0.8) {};
+\node[heatmid] at (0.4,0.8) {};
+\node[heatlow] at (0.8,0.8) {};
+\node[heatmid] at (0,0.4) {};
+\node[heathigh] at (0.4,0.4) {};
+\node[heatmid] at (0.8,0.4) {};
+\node[heatlow] at (0,0) {};
+\node[heatmid] at (0.4,0) {};
+\node[heatlow] at (0.8,0) {};
+\draw[focus] (0.2,0.2) rectangle (0.6,0.6);
+\node[note] at (0.4,-0.45) {Learning rate};
+\node[note, rotate=90] at (-0.45,0.4) {Width};
+\end{tikzpicture}

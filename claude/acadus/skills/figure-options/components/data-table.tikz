@@ -1,0 +1,18 @@
+% name: Data table
+% category: Data and results
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[tablehead] at (0,1.2) {$x_1$};
+\node[tablehead] at (0.8,1.2) {$x_2$};
+\node[tablehead] at (1.6,1.2) {$y$};
+\node[tablecell] at (0,0.8) {};
+\node[tablecell] at (0.8,0.8) {};
+\node[tablecell] at (1.6,0.8) {};
+\node[tablecell] at (0,0.4) {};
+\node[tablecell] at (0.8,0.4) {};
+\node[tablecell] at (1.6,0.4) {};
+\node[tablecell] at (0,0) {};
+\node[tablecell] at (0.8,0) {};
+\node[tablecell] at (1.6,0) {};
+\end{tikzpicture}

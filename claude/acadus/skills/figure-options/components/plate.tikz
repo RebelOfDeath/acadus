@@ -1,0 +1,13 @@
+% name: Plate notation
+% category: Machine learning
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[randomvar] (theta) at (0,0) {$\theta$};
+\node[randomvar] (z) at (2,0) {$z_n$};
+\node[observed] (x) at (3.6,0) {$x_n$};
+\draw[flow] (theta) -- (z);
+\draw[flow] (z) -- (x);
+\draw[plate] (1.35,-0.85) rectangle (4.3,0.7);
+\node[note] at (4.05,-0.65) {$N$};
+\end{tikzpicture}

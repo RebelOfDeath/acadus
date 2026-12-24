@@ -5,35 +5,49 @@
  *
  *   node new-options.mjs --paper paper/main.tex --out .acadus/figure-options/overview figure-stages figure-loop
  *
- * Each name is a starter from ../starters, or `blank` for an empty picture. Prints one JSON line. Writes
- * <out>/options.tex and refuses to replace one. Standard library only.
+ * Each name is a starter from ../starters, or `blank` for an empty picture. `--palette` picks the colours from ../styles.
+ * Every style of the block library is defined in the document, so the statements of any file in ../components can be
+ * pasted into a picture. Prints one JSON line. Writes <out>/options.tex and refuses to replace one. Standard library only.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const STARTERS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'starters');
-const LIBRARIES = ['arrows.meta', 'positioning'];
+const SKILL = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const STARTERS = path.join(SKILL, 'starters');
+const STYLES = path.join(SKILL, 'styles');
+/** What the components and their styles need, and `positioning` for placing nodes. */
+const LIBRARIES = [
+  ...['arrows.meta', 'calc', 'decorations.pathreplacing', 'positioning'],
+  ...['shapes.arrows', 'shapes.geometric'],
+];
+const PALETTE = 'blue-peach-sage';
 const BLANK = '\\begin{tikzpicture}\n\\end{tikzpicture}\n';
 
-export function starterNames() {
-  return readdirSync(STARTERS)
-    .filter((name) => name.endsWith('.tikz'))
-    .map((name) => name.slice(0, -'.tikz'.length))
+const names = (folder, extension) =>
+  readdirSync(folder)
+    .filter((name) => name.endsWith(extension))
+    .map((name) => name.slice(0, -extension.length))
     .sort();
+export const starterNames = () => names(STARTERS, '.tikz');
+
+function paletteStyles(name) {
+  const known = names(STYLES, '.tex');
+  if (!known.includes(name)) {
+    throw new Error(`There is no palette ${name}. Choose from ${known.join(', ')}.`);
+  }
+  return readFileSync(path.join(STYLES, `${name}.tex`), 'utf8').trimEnd();
 }
 
 function starter(name) {
-  if (name === 'blank') return { title: 'Untitled', libraries: [], picture: BLANK };
+  if (name === 'blank') return { title: 'Untitled', picture: BLANK };
   if (!starterNames().includes(name)) {
     throw new Error(`There is no starter ${name}. Choose from ${starterNames().join(', ')} or blank.`);
   }
   const text = readFileSync(path.join(STARTERS, `${name}.tikz`), 'utf8');
-  const field = (key) => new RegExp(`^% ${key}: (.*)$`, 'm').exec(text)?.[1]?.trim() ?? '';
   return {
-    title: field('name'),
-    libraries: field('libraries').split(', ').filter(Boolean),
+    title: /^% name: (.*)$/m.exec(text)?.[1] ?? name,
     picture: text.slice(text.indexOf('\\begin{tikzpicture}')),
   };
 }
@@ -45,10 +59,9 @@ export function preambleOf(source) {
   return source.slice(0, match.index + match[1].length).trimEnd();
 }
 
-export function optionsDocument(paperSource, paperFolder, names) {
-  const chosen = names.map(starter);
+export function optionsDocument(paperSource, paperFolder, starters, palette = PALETTE) {
+  const chosen = starters.map(starter);
   const preamble = preambleOf(paperSource);
-  const libraries = [...new Set([...LIBRARIES, ...chosen.flatMap((c) => c.libraries)])];
   const options = chosen.map(
     ({ title, picture }, at) =>
       `% Option ${String.fromCharCode(65 + at)}\n` +
@@ -62,7 +75,8 @@ export function optionsDocument(paperSource, paperFolder, names) {
     `\\makeatletter\\def\\input@path{{${paperFolder}/}}\\makeatother`,
     preamble,
     '\\usepackage{tikz}',
-    `\\usetikzlibrary{${libraries.join(', ')}}`,
+    `\\usetikzlibrary{${LIBRARIES.join(', ')}}`,
+    paletteStyles(palette),
     '\\begin{document}',
     '\\onecolumn\\pagestyle{empty}\\thispagestyle{empty}',
     '% No line numbers for reviewers, which the classes print with eso-pic or lineno.',
@@ -80,26 +94,29 @@ export function optionsDocument(paperSource, paperFolder, names) {
 function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { paper: { type: 'string' }, out: { type: 'string' } },
+    options: {
+      paper: { type: 'string' },
+      out: { type: 'string' },
+      palette: { type: 'string', default: PALETTE },
+    },
   });
   if (!values.paper || !values.out || positionals.length === 0) {
     throw new Error(
-      `Usage: new-options.mjs --paper <root .tex> --out <folder> <starter>... with starters ${starterNames().join(', ')} or blank.`,
+      `Usage: new-options.mjs --paper <root .tex> --out <folder> [--palette <name>] <starter>... with starters ${starterNames().join(', ')} or blank.`,
     );
   }
   if (positionals.length > 6) throw new Error('At most 6 options fit a comparison.');
   const file = path.join(values.out, 'options.tex');
   if (existsSync(file)) throw new Error(`${file} exists. Use another folder, or edit that file.`);
   const source = readFileSync(values.paper, 'utf8');
-  // Checked and built in full before anything is written.
-  preambleOf(source);
-  positionals.forEach(starter);
+  // Checked before anything is written.
+  optionsDocument(source, '.', positionals, values.palette);
   mkdirSync(values.out, { recursive: true });
   const folder = path
     .relative(realpathSync(values.out), realpathSync(path.dirname(values.paper)))
     .split(path.sep)
     .join('/');
-  writeFileSync(file, optionsDocument(source, folder || '.', positionals), { flag: 'wx' });
+  writeFileSync(file, optionsDocument(source, folder || '.', positionals, values.palette), { flag: 'wx' });
   console.log(JSON.stringify({ status: 'success', file, options: positionals }));
 }
 

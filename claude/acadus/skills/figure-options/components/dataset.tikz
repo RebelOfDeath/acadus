@@ -1,0 +1,7 @@
+% name: Dataset
+% category: Boxes and data
+% libraries: shapes.geometric
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[dataset] (data) at (0,0) {Data};
+\end{tikzpicture}

@@ -1,0 +1,11 @@
+% name: Numbered step badge
+% category: Connectors and marks
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module] (first) at (0,0) {Retrieve};
+\node[module] (second) at (3,0) {Verify};
+\draw[flow] (first) -- (second);
+\node[badge] at (-1.05,0.375) {1};
+\node[badge] at (1.95,0.375) {2};
+\end{tikzpicture}

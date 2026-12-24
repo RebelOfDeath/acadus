@@ -2,17 +2,7 @@
 % width: 13.9 cm
 % libraries: arrows.meta
 % The labels and numbers are samples.
-\begin{tikzpicture}[
-  module/.style={draw={rgb,255:red,107;green,107;blue,107}, fill={rgb,255:red,246;green,246;blue,246}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  attention/.style={draw={rgb,255:red,168;green,106;blue,44}, fill={rgb,255:red,238;green,207;blue,174}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  yes/.style={draw={rgb,255:red,46;green,125;blue,50}, line width=1.2pt, line cap=round, line join=round},
-  no/.style={draw={rgb,255:red,179;green,38;blue,30}, line width=1.2pt, line cap=round},
-  divider/.style={draw=black!55, line width=0.5pt, dash pattern=on 2pt off 2pt},
-  title/.style={font=\footnotesize\bfseries, inner sep=2pt},
-  flow/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt},
-  skip/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt, rounded corners=2.5pt},
-  wire/.style={draw=black!75, line width=0.6pt}
-]
+\begin{tikzpicture}
 \node[title, anchor=west] at (0,1.7) {Existing};
 \node[title, anchor=west] at (0,0) {Ours};
 \draw[divider] (4.2,0.85) -- (13,0.85);

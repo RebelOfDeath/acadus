@@ -1,0 +1,10 @@
+% name: Curved connector
+% category: Connectors and marks
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module] (first) at (0,0) {State};
+\node[module] (second) at (3.2,0) {Action};
+\draw[flow] (first) to[bend left=30] (second);
+\draw[flow] (second) to[bend left=30] (first);
+\end{tikzpicture}

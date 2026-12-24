@@ -2,15 +2,7 @@
 % width: 8.25 cm
 % libraries: arrows.meta
 % The labels and numbers are samples.
-\begin{tikzpicture}[
-  module/.style={draw={rgb,255:red,107;green,107;blue,107}, fill={rgb,255:red,246;green,246;blue,246}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  attention/.style={draw={rgb,255:red,168;green,106;blue,44}, fill={rgb,255:red,238;green,207;blue,174}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  mlp/.style={draw={rgb,255:red,74;green,111;blue,165}, fill={rgb,255:red,212;green,231;blue,255}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  embedding/.style={draw={rgb,255:red,79;green,122;blue,87}, fill={rgb,255:red,186;green,199;blue,186}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  phase/.style={draw=black!55, rounded corners=5pt, line width=0.5pt, dash pattern=on 2pt off 2pt},
-  note/.style={font=\scriptsize, inner sep=1pt, align=center},
-  flow/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt}
-]
+\begin{tikzpicture}
 \node[module, minimum width=4.5cm] (tokens) at (0,0) {Input tokens};
 \node[embedding, minimum width=4.5cm] (embed) at (0,1.15) {Embedding};
 \node[attention, minimum width=4.5cm] (att) at (0,2.3) {Masked attention};

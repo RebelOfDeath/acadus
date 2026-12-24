@@ -1,0 +1,9 @@
+% name: Elbow connector
+% category: Connectors and marks
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module] (source) at (0,1.2) {Source};
+\node[module] (sink) at (3,0) {Target};
+\draw[skip] (source) -| (sink);
+\end{tikzpicture}

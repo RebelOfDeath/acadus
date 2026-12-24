@@ -1,0 +1,11 @@
+% name: Bar chart
+% category: Data and results
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[bar] (0.3,0) rectangle (0.7,0.8);
+\draw[bar] (0.95,0) rectangle (1.35,1.15);
+\draw[barother] (1.6,0) rectangle (2,1.6);
+\draw[axis] (0,0) -- (2.4,0);
+\draw[axis] (0,0) -- (0,2);
+\end{tikzpicture}

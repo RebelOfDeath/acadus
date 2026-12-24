@@ -1,17 +1,8 @@
 % name: Worked example in columns
 % width: 13.9 cm
-% libraries: 
+% libraries:
 % The labels and numbers are samples.
-\begin{tikzpicture}[
-  codeline/.style={anchor=west, inner xsep=3pt, inner ysep=0pt, text width=3.5cm, align=left, text height=2.4mm, text depth=1mm, font=\ttfamily\scriptsize},
-  added/.style={fill={rgb,255:red,227;green,243;blue,223}},
-  marked/.style={fill={rgb,255:red,255;green,223;blue,133}},
-  codebox/.style={draw=black!55, line width=0.5pt},
-  yes/.style={draw={rgb,255:red,46;green,125;blue,50}, line width=1.2pt, line cap=round, line join=round},
-  no/.style={draw={rgb,255:red,179;green,38;blue,30}, line width=1.2pt, line cap=round},
-  title/.style={font=\footnotesize\bfseries, inner sep=2pt},
-  note/.style={font=\scriptsize, inner sep=1pt, align=center}
-]
+\begin{tikzpicture}
 \node[title] at (2.2,2.1) {Original};
 \node[title] at (6.9,2.1) {Baseline};
 \node[title] at (11.6,2.1) {Ours};

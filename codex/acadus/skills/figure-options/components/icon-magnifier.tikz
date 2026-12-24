@@ -1,0 +1,8 @@
+% name: Magnifier icon
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[ink] (0.2,0.34) circle (0.18);
+\draw[ink] (0.33,0.21) -- (0.52,0.02);
+\end{tikzpicture}

@@ -1,0 +1,19 @@
+% name: Token or cell grid
+% category: Boxes and data
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[cell] at (0,0.64) {};
+\node[cell] at (0.32,0.64) {};
+\node[cell] at (0.64,0.64) {};
+\node[emptycell] at (0.96,0.64) {};
+\node[cell] at (0,0.32) {};
+\node[cell] at (0.32,0.32) {};
+\node[emptycell] at (0.64,0.32) {};
+\node[emptycell] at (0.96,0.32) {};
+\node[cell] at (0,0) {};
+\node[emptycell] at (0.32,0) {};
+\node[emptycell] at (0.64,0) {};
+\node[emptycell] at (0.96,0) {};
+\node[note] at (0.48,-0.45) {Attention mask};
+\end{tikzpicture}

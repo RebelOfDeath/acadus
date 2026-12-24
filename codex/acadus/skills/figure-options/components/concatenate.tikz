@@ -1,0 +1,10 @@
+% name: Concatenate
+% category: Machine learning
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[op] (concat) at (0,0) {$\Vert$};
+\draw[flow] (-1,0) -- (concat);
+\draw[flow] (0,-1) -- (concat);
+\draw[flow] (concat) -- (1,0);
+\end{tikzpicture}

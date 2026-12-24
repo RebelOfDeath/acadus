@@ -1,0 +1,10 @@
+% name: Tensor
+% category: Machine learning
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[face] (0,0) rectangle (0.8,1.8);
+\draw[faceside] (0,1.8) -- ++(0.45,0.35) -- ++(0.8,0) -- ++(-0.45,-0.35) -- cycle;
+\draw[faceside] (0.8,0) -- ++(0.45,0.35) -- ++(0,1.8) -- ++(-0.45,-0.35) -- cycle;
+\node[note] at (0.6,-0.35) {$C\times H\times W$};
+\end{tikzpicture}

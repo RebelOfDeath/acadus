@@ -1,0 +1,10 @@
+% name: Code card with a marked line
+% category: Software and examples
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[codeline] at (0,0.72) {for i in range(n):};
+\node[codeline, marked] at (0,0.36) {\ \ total += a[i + 1]};
+\node[codeline] at (0,0) {return total};
+\draw[codebox] (0,-0.28) rectangle (3.72,1);
+\end{tikzpicture}

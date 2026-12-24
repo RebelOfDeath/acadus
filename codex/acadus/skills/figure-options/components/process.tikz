@@ -1,0 +1,7 @@
+% name: Process box
+% category: Boxes and data
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module] (step) at (0,0) {Module};
+\end{tikzpicture}

@@ -1,0 +1,12 @@
+% name: Node and edge graph
+% category: Boxes and data
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[chosen] (a) at (0,0.8) {a};
+\node[vertex] (b) at (1,1.5) {b};
+\node[vertex] (c) at (1,0.1) {c};
+\node[chosen] (d) at (2.1,0.8) {d};
+\draw[link] (a) -- (b) -- (d) -- (c) -- (a);
+\draw[link] (b) -- (c);
+\end{tikzpicture}

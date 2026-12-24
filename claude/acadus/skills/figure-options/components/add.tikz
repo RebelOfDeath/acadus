@@ -1,0 +1,10 @@
+% name: Add
+% category: Machine learning
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[op] (add) at (0,0) {$+$};
+\draw[flow] (-1,0) -- (add);
+\draw[flow] (0,-1) -- (add);
+\draw[flow] (add) -- (1,0);
+\end{tikzpicture}

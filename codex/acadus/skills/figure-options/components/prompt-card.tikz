@@ -1,0 +1,8 @@
+% name: Prompt card
+% category: Software and examples
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[card, anchor=north west, text width=4cm] (prompt) at (0,0) {Fix the failing test.\\Change only the file that holds the bug.};
+\node[roletag, anchor=west] at (0.2,0) {User};
+\end{tikzpicture}

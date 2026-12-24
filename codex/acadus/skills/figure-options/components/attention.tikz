@@ -1,0 +1,14 @@
+% name: Attention block
+% category: Machine learning
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[attention] (att) at (0,0) {Multi-head attention};
+\node[token] (q) at (-0.9,-1.15) {$Q$};
+\node[token] (k) at (0,-1.15) {$K$};
+\node[token] (v) at (0.9,-1.15) {$V$};
+\draw[flow] (q) -- (-0.9,-0.38);
+\draw[flow] (k) -- (att);
+\draw[flow] (v) -- (0.9,-0.38);
+\draw[flow] (att) -- (0,0.95);
+\end{tikzpicture}

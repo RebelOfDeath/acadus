@@ -1,0 +1,11 @@
+% name: Study flow with counts
+% category: Software and examples
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[artifact] (mined) at (0,0) {Issues mined\\$n = 1{,}240$};
+\node[artifact] (filtered) at (3,0) {With a fix\\$n = 412$};
+\node[artifact] (sampled) at (6,0) {Labelled\\$n = 200$};
+\draw[flow] (mined) -- (filtered);
+\draw[flow] (filtered) -- (sampled);
+\end{tikzpicture}

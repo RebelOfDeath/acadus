@@ -2,20 +2,7 @@
 % width: 13.9 cm
 % libraries: arrows.meta, shapes.geometric
 % The labels and numbers are samples.
-\begin{tikzpicture}[
-  attention/.style={draw={rgb,255:red,168;green,106;blue,44}, fill={rgb,255:red,238;green,207;blue,174}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  mlp/.style={draw={rgb,255:red,74;green,111;blue,165}, fill={rgb,255:red,212;green,231;blue,255}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  norm/.style={draw={rgb,255:red,107;green,107;blue,107}, fill={rgb,255:red,246;green,246;blue,246}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=5.5mm},
-  latent/.style={draw={rgb,255:red,107;green,107;blue,107}, fill={rgb,255:red,246;green,246;blue,246}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=9mm, minimum height=7.5mm},
-  encoder/.style={trapezium, trapezium angle=78, shape border rotate=270, trapezium stretches body, draw={rgb,255:red,74;green,111;blue,165}, fill={rgb,255:red,212;green,231;blue,255}, line width=0.5pt, minimum width=12mm, minimum height=15mm, inner sep=2pt, align=center, font=\footnotesize},
-  decoder/.style={trapezium, trapezium angle=78, shape border rotate=90, trapezium stretches body, draw={rgb,255:red,168;green,106;blue,44}, fill={rgb,255:red,238;green,207;blue,174}, line width=0.5pt, minimum width=12mm, minimum height=15mm, inner sep=2pt, align=center, font=\footnotesize},
-  frame/.style={draw=black!45, rounded corners=5pt, line width=0.5pt},
-  phase/.style={draw=black!55, rounded corners=5pt, line width=0.5pt, dash pattern=on 2pt off 2pt},
-  title/.style={font=\footnotesize\bfseries, inner sep=2pt},
-  flow/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt},
-  wire/.style={draw=black!75, line width=0.6pt},
-  guide/.style={draw={rgb,255:red,168;green,106;blue,44}, line width=0.4pt, dash pattern=on 2pt off 2pt}
-]
+\begin{tikzpicture}
 % (a) overview
 \draw[frame] (0,0) rectangle (8,3.9);
 \node[title, anchor=north west] at (0.15,3.8) {(a) Overview};

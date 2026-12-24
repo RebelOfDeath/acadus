@@ -74,6 +74,8 @@ figures where they differ.
 
 - Fit the column. Shorten labels, tighten gaps or stack the parts before you scale the picture down, since
   `\resizebox` shrinks the text with it.
+- Show a thing as what it is, and keep plain boxes for what has no picture. The skill `figure-options` carries drawings of
+  networks, data, charts, code and icons in its `components/` folder, listed in `components.md`.
 - Text 8 pt, never below 7 pt, with 6 pt for indices. Draw at the final size. In most surveyed papers the
   smallest text printed below 6 pt, usually the first thing to fix in an existing figure.
 - Boxes about 2.1 cm by 0.75 cm, corner radius 2.5 pt (5 pt for frames around groups), border 0.5 pt,

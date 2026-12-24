@@ -2,14 +2,7 @@
 % width: 13.9 cm
 % libraries: arrows.meta
 % The labels and numbers are samples.
-\begin{tikzpicture}[
-  artifact/.style={draw=black!80, fill=white, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  divider/.style={draw=black!55, line width=0.5pt, dash pattern=on 2pt off 2pt},
-  title/.style={font=\footnotesize\bfseries, inner sep=2pt},
-  flow/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt},
-  skip/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt, rounded corners=2.5pt},
-  badge/.style={circle, fill=black!80, text=white, minimum size=3.6mm, inner sep=0pt, font=\scriptsize\bfseries}
-]
+\begin{tikzpicture}
 \node[title, anchor=west] at (0,2.8) {Collect};
 \node[title, anchor=west] at (0,0.9) {Analyze};
 \draw[divider] (0,1.85) -- (13.7,1.85);

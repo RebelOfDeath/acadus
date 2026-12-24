@@ -2,24 +2,7 @@
 % width: 17.1 cm
 % libraries: arrows.meta, shapes.arrows
 % The labels and numbers are samples.
-\begin{tikzpicture}[
-  artifact/.style={draw=black!80, fill=white, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  agent/.style={draw=black!80, fill={rgb,255:red,212;green,231;blue,255}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  codeline/.style={anchor=west, inner xsep=3pt, inner ysep=0pt, text width=3.5cm, align=left, text height=2.4mm, text depth=1mm, font=\ttfamily\scriptsize},
-  removed/.style={fill={rgb,255:red,244;green,196;blue,192}},
-  added/.style={fill={rgb,255:red,227;green,243;blue,223}},
-  marked/.style={fill={rgb,255:red,255;green,223;blue,133}},
-  card/.style={draw=black!55, fill=white, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=7pt, align=left, font=\footnotesize},
-  codebox/.style={draw=black!55, line width=0.5pt},
-  yes/.style={draw={rgb,255:red,46;green,125;blue,50}, line width=1.2pt, line cap=round, line join=round},
-  band/.style={draw=black!30, fill=black!3, rounded corners=5pt, line width=0.5pt},
-  title/.style={font=\footnotesize\bfseries, inner sep=2pt},
-  note/.style={font=\scriptsize, inner sep=1pt, align=center},
-  edgelabel/.style={font=\scriptsize, inner sep=3pt, align=center},
-  flow/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt},
-  blockarrow/.style={single arrow, fill=black!45, single arrow head extend=1.2mm, minimum width=4.5mm, minimum height=5mm, inner sep=0.5pt},
-  badge/.style={circle, fill=black!80, text=white, minimum size=3.6mm, inner sep=0pt, font=\scriptsize\bfseries}
-]
+\begin{tikzpicture}
 % input
 \draw[band] (0,0) rectangle (4.3,3.8);
 \node[title] at (2.15,3.45) {Bug report};

@@ -1,0 +1,11 @@
+% name: Dashed feedback arrow
+% category: Connectors and marks
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module] (first) at (0,0) {Module};
+\node[module] (second) at (3.2,0) {Module};
+\draw[flow] (first) -- (second);
+\draw[feedback] (second.south) -- ++(0,-0.6) -| (first.south);
+\node[note, anchor=north] at (1.6,-1.05) {Feedback};
+\end{tikzpicture}

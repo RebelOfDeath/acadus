@@ -1,0 +1,9 @@
+% name: Distribution
+% category: Data and results
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[axis] (0,0) -- (2.6,0);
+\draw[curve] (0.15,0.05) .. controls (0.9,0.05) and (0.85,1.4) .. (1.25,1.4) .. controls (1.65,1.4) and (1.6,0.05) .. (2.35,0.05);
+\draw[divider] (1.25,0) -- (1.25,1.4);
+\end{tikzpicture}

@@ -2,17 +2,7 @@
 % width: 13.9 cm
 % libraries: arrows.meta, shapes.geometric, shapes.arrows
 % The labels and numbers are samples.
-\begin{tikzpicture}[
-  module/.style={draw={rgb,255:red,107;green,107;blue,107}, fill={rgb,255:red,246;green,246;blue,246}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  encoder/.style={trapezium, trapezium angle=78, shape border rotate=270, trapezium stretches body, draw={rgb,255:red,74;green,111;blue,165}, fill={rgb,255:red,212;green,231;blue,255}, line width=0.5pt, minimum width=12mm, minimum height=15mm, inner sep=2pt, align=center, font=\footnotesize},
-  decoder/.style={trapezium, trapezium angle=78, shape border rotate=90, trapezium stretches body, draw={rgb,255:red,168;green,106;blue,44}, fill={rgb,255:red,238;green,207;blue,174}, line width=0.5pt, minimum width=12mm, minimum height=15mm, inner sep=2pt, align=center, font=\footnotesize},
-  dataset/.style={cylinder, shape border rotate=90, aspect=0.25, draw={rgb,255:red,79;green,122;blue,87}, fill={rgb,255:red,186;green,199;blue,186}, line width=0.5pt, minimum width=12mm, minimum height=11mm, inner sep=2pt, align=center, font=\footnotesize},
-  loss/.style={circle, draw={rgb,255:red,168;green,75;blue,72}, fill={rgb,255:red,244;green,203;blue,201}, line width=0.5pt, minimum size=7mm, inner sep=1pt, font=\footnotesize},
-  band/.style={draw=black!30, fill=black!3, rounded corners=5pt, line width=0.5pt},
-  title/.style={font=\footnotesize\bfseries, inner sep=2pt},
-  flow/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt},
-  blockarrow/.style={single arrow, fill=black!45, single arrow head extend=1.2mm, minimum width=4.5mm, minimum height=5mm, inner sep=0.5pt}
-]
+\begin{tikzpicture}
 % four stage bands
 \draw[band] (0,0) rectangle (2.8,3.7);
 \draw[band] (3.6,0) rectangle (6.4,3.7);

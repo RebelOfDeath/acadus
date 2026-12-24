@@ -1,0 +1,13 @@
+% name: Layers in sequence
+% category: Boxes and data
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module] (layer1) at (0,0) {Layer 1};
+\node[module] (layer2) at (0,1.15) {Layer 2};
+\node[inner sep=1pt] (dots) at (0,2.3) {$\vdots$};
+\node[module] (layerL) at (0,3.45) {Layer $L$};
+\draw[flow] (layer1) -- (layer2);
+\draw[flow] (layer2) -- (dots);
+\draw[flow] (dots) -- (layerL);
+\end{tikzpicture}

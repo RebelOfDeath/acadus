@@ -1,12 +1,8 @@
 % name: Taxonomy in columns
 % width: 13.9 cm
-% libraries: 
+% libraries:
 % The labels and numbers are samples.
-\begin{tikzpicture}[
-  artifact/.style={draw=black!80, fill=white, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
-  header/.style={draw={rgb,255:red,74;green,111;blue,165}, fill={rgb,255:red,212;green,231;blue,255}, line width=0.5pt},
-  title/.style={font=\footnotesize\bfseries, inner sep=2pt}
-]
+\begin{tikzpicture}
 \path[header] (0,2.2) rectangle (3.3,3);
 \path[header] (3.5,2.2) rectangle (6.8,3);
 \path[header] (7,2.2) rectangle (10.3,3);

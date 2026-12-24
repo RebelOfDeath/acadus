@@ -1,0 +1,10 @@
+% name: Message exchange
+% category: Software and examples
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[card, anchor=north west, text width=3.6cm] at (0,0) {Why does the build fail?};
+\node[roletag, anchor=west] at (0.2,0) {User};
+\node[card, anchor=north west, text width=3.6cm] at (0.5,-1.2) {A dependency is missing from the lock file.};
+\node[roletag, anchor=west] at (0.7,-1.2) {Assistant};
+\end{tikzpicture}

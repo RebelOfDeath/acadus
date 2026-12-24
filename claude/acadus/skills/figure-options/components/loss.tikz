@@ -1,0 +1,11 @@
+% name: Loss node
+% category: Machine learning
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module] (pred) at (0,1.8) {Prediction};
+\node[module] (target) at (0,0) {Target};
+\node[loss] (objective) at (2.2,0.9) {$\mathcal{L}$};
+\draw[flow] (pred.east) -| (objective);
+\draw[flow] (target.east) -| (objective);
+\end{tikzpicture}
