@@ -12,6 +12,7 @@ export * from './tikz/tools';
 export * from './propagation';
 export * from './grounding';
 export * from './rules';
+export * from './comments';
 export * from './references';
 export * from './overleaf';
 export * from './scaffold';

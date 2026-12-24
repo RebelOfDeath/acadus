@@ -1,0 +1,1795 @@
+{
+  "reducer": [
+    {
+      "name": "one comment",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "replies are ordered by time, then id",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "b",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "text": "second"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "text": "first"
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "a",
+            "text": "first",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "b",
+            "text": "second",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "without the first comment there is no thread",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "text": "Yes"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "resolved",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ]
+        }
+      ],
+      "expect": {
+        "status": "resolved",
+        "resolvedBy": "Ada",
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "reopened",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ]
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "o",
+          "thread": "t",
+          "kind": "reopen",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "r"
+          ]
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "resolved again",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ]
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "o",
+          "thread": "t",
+          "kind": "reopen",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "r"
+          ]
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "s",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:03:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "o"
+          ]
+        }
+      ],
+      "expect": {
+        "status": "resolved",
+        "resolvedBy": "Ben",
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a reply that had not seen the resolve reopens, also when it is older",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "text": "Yes"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ]
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "a",
+            "text": "Yes",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a later reply that had not seen the resolve reopens",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ]
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "text": "Yes"
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "a",
+            "text": "Yes",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a reply that had seen the resolve keeps it resolved",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ]
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "r"
+          ],
+          "text": "Yes"
+        }
+      ],
+      "expect": {
+        "status": "resolved",
+        "resolvedBy": "Ada",
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "a",
+            "text": "Yes",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a reply seen through a later event counts as seen",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "text": "Yes"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "b",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "a"
+          ],
+          "text": "Yes"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:03:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "b"
+          ]
+        }
+      ],
+      "expect": {
+        "status": "resolved",
+        "resolvedBy": "Ada",
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "a",
+            "text": "Yes",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "b",
+            "text": "Yes",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a deleted reply does not reopen",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "text": "Yes"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "d",
+          "thread": "t",
+          "kind": "delete",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "a"
+          ],
+          "target": "a"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:03:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ]
+        }
+      ],
+      "expect": {
+        "status": "resolved",
+        "resolvedBy": "Ada",
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "a",
+            "text": "",
+            "deleted": true,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "of a resolve and a reopen made apart, the later one counts",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "r",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ]
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "o",
+          "thread": "t",
+          "kind": "reopen",
+          "at": "2026-03-01T10:03:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "r"
+          ]
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "s",
+          "thread": "t",
+          "kind": "resolve",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "r"
+          ]
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "an edit",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "e",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "target": "t",
+          "text": "Is this true?"
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this true?",
+            "deleted": false,
+            "edited": true,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "an edit made after another wins even with an earlier clock",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "e",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:05:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "target": "t",
+          "text": "one"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "f",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:04:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "e"
+          ],
+          "target": "t",
+          "text": "two"
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "two",
+            "deleted": false,
+            "edited": true,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "of two edits made apart, the later one wins and the message is marked",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "f",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "target": "t",
+          "text": "later"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "e",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "target": "t",
+          "text": "earlier"
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "later",
+            "deleted": false,
+            "edited": true,
+            "conflict": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "an edit after both settles the conflict",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "e",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "target": "t",
+          "text": "one"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "f",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "target": "t",
+          "text": "two"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "g",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:03:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "e",
+            "f"
+          ],
+          "target": "t",
+          "text": "both"
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "both",
+            "deleted": false,
+            "edited": true,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a delete wins over an edit",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "d",
+          "thread": "t",
+          "kind": "delete",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "target": "t"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "e",
+          "thread": "t",
+          "kind": "edit",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [
+            "t"
+          ],
+          "target": "t",
+          "text": "no"
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": true,
+        "messages": [
+          {
+            "id": "t",
+            "text": "",
+            "deleted": true,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "an agent reply",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": true
+          },
+          "seen": [
+            "t"
+          ],
+          "text": "Checked."
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "a",
+            "text": "Checked.",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "events that name each other as seen do not loop",
+      "events": [
+        {
+          "format": "acadus-comment/1",
+          "id": "t",
+          "thread": "t",
+          "kind": "comment",
+          "at": "2026-03-01T10:00:00.000Z",
+          "author": {
+            "name": "Ada",
+            "agent": false
+          },
+          "seen": [],
+          "text": "Is this right?",
+          "anchor": {
+            "file": "paper/main.tex",
+            "quote": "beats",
+            "before": "Our model ",
+            "after": " it.",
+            "occurrence": 1,
+            "occurrences": 1
+          }
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "a",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:01:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "b"
+          ],
+          "text": "Yes"
+        },
+        {
+          "format": "acadus-comment/1",
+          "id": "b",
+          "thread": "t",
+          "kind": "reply",
+          "at": "2026-03-01T10:02:00.000Z",
+          "author": {
+            "name": "Ben",
+            "agent": false
+          },
+          "seen": [
+            "a"
+          ],
+          "text": "Yes"
+        }
+      ],
+      "expect": {
+        "status": "open",
+        "resolvedBy": null,
+        "deleted": false,
+        "messages": [
+          {
+            "id": "t",
+            "text": "Is this right?",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "a",
+            "text": "Yes",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          },
+          {
+            "id": "b",
+            "text": "Yes",
+            "deleted": false,
+            "edited": false,
+            "conflict": false
+          }
+        ]
+      }
+    }
+  ],
+  "files": [
+    {
+      "name": "a reply",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"Yes\"}",
+      "problem": null
+    },
+    {
+      "name": "unknown fields are ignored",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"Yes\", \"extra\": 1}",
+      "problem": null
+    },
+    {
+      "name": "a comment",
+      "id": "t",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"t\", \"thread\": \"t\", \"kind\": \"comment\", \"at\": \"2026-03-01T10:00:00.000Z\", \"author\": {\"name\": \"Ada\", \"agent\": false}, \"seen\": [], \"text\": \"Is this right?\", \"anchor\": {\"file\": \"paper/main.tex\", \"quote\": \"beats\", \"before\": \"Our model \", \"after\": \" it.\", \"occurrence\": 1, \"occurrences\": 1}}",
+      "problem": null
+    },
+    {
+      "name": "not JSON",
+      "id": "a",
+      "text": "{",
+      "problem": "cannot be read as JSON"
+    },
+    {
+      "name": "another file",
+      "id": "a",
+      "text": "{\"a\": 1}",
+      "problem": "is not a comment file"
+    },
+    {
+      "name": "a newer format",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/2\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"Yes\"}",
+      "problem": "has the format acadus-comment/2, which this version of Acadus does not know"
+    },
+    {
+      "name": "an unknown kind",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"react\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"Yes\"}",
+      "problem": "has an unknown kind"
+    },
+    {
+      "name": "an id that is not the file name",
+      "id": "b",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"Yes\"}",
+      "problem": "has no valid id (it differs from the file name)"
+    },
+    {
+      "name": "another thread",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"u\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"Yes\"}",
+      "problem": "has no valid thread (it differs from the folder name)"
+    },
+    {
+      "name": "a time without milliseconds",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:00:00Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"Yes\"}",
+      "problem": "has no valid time"
+    },
+    {
+      "name": "no author",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ada\"}, \"seen\": [\"t\"], \"text\": \"Yes\"}",
+      "problem": "has no valid author"
+    },
+    {
+      "name": "a seen id that leaves the folder",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"../x\"], \"text\": \"Yes\"}",
+      "problem": "has no valid list of seen events"
+    },
+    {
+      "name": "no text",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"  \"}",
+      "problem": "has no valid text"
+    },
+    {
+      "name": "too much text",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"reply\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+      "problem": "has no valid text"
+    },
+    {
+      "name": "an edit without a target",
+      "id": "a",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"a\", \"thread\": \"t\", \"kind\": \"edit\", \"at\": \"2026-03-01T10:01:00.000Z\", \"author\": {\"name\": \"Ben\", \"agent\": false}, \"seen\": [\"t\"], \"text\": \"Yes\"}",
+      "problem": "has no valid target"
+    },
+    {
+      "name": "a file outside the project",
+      "id": "t",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"t\", \"thread\": \"t\", \"kind\": \"comment\", \"at\": \"2026-03-01T10:00:00.000Z\", \"author\": {\"name\": \"Ada\", \"agent\": false}, \"seen\": [], \"text\": \"Is this right?\", \"anchor\": {\"file\": \"../main.tex\", \"quote\": \"beats\", \"before\": \"Our model \", \"after\": \" it.\", \"occurrence\": 1, \"occurrences\": 1}}",
+      "problem": "has no valid anchor"
+    },
+    {
+      "name": "an absolute file",
+      "id": "t",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"t\", \"thread\": \"t\", \"kind\": \"comment\", \"at\": \"2026-03-01T10:00:00.000Z\", \"author\": {\"name\": \"Ada\", \"agent\": false}, \"seen\": [], \"text\": \"Is this right?\", \"anchor\": {\"file\": \"/etc/main.tex\", \"quote\": \"beats\", \"before\": \"Our model \", \"after\": \" it.\", \"occurrence\": 1, \"occurrences\": 1}}",
+      "problem": "has no valid anchor"
+    },
+    {
+      "name": "an occurrence past the count",
+      "id": "t",
+      "text": "{\"format\": \"acadus-comment/1\", \"id\": \"t\", \"thread\": \"t\", \"kind\": \"comment\", \"at\": \"2026-03-01T10:00:00.000Z\", \"author\": {\"name\": \"Ada\", \"agent\": false}, \"seen\": [], \"text\": \"Is this right?\", \"anchor\": {\"file\": \"paper/main.tex\", \"quote\": \"beats\", \"before\": \"Our model \", \"after\": \" it.\", \"occurrence\": 2, \"occurrences\": 1}}",
+      "problem": "has no valid anchor"
+    }
+  ],
+  "anchors": [
+    {
+      "name": "unchanged, wrapped anew, CRLF and moved",
+      "source": "We train the model.\nOur model beats the baseline by a wide margin.\nIt is fast.\n",
+      "start": 30,
+      "end": 48,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "beats the baseline",
+        "before": "We train the model. Our model ",
+        "after": " by a wide margin. It is fast. ",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "We train the model.\nOur model beats the baseline by a wide margin.\nIt is fast.\n",
+          "start": 30,
+          "end": 48
+        },
+        {
+          "source": "We train the model. Our model beats\n  the\n  baseline by a wide margin. It is fast.\n",
+          "start": 30,
+          "end": 52
+        },
+        {
+          "source": "We train the model.\r\nOur model beats\r\nthe baseline by a wide margin.\r\nIt is fast.\r\n",
+          "start": 31,
+          "end": 50
+        },
+        {
+          "source": "A new first paragraph.\n\nWe train the model.\nOur model beats the baseline by a wide margin.\nIt is fast.\n",
+          "start": 54,
+          "end": 72
+        },
+        {
+          "source": "We train the model.\nOur model matches the baseline by a wide margin.\nIt is fast.\n",
+          "lost": "gone"
+        },
+        {
+          "source": "",
+          "lost": "gone"
+        }
+      ]
+    },
+    {
+      "name": "a selection that starts and ends in white space",
+      "source": "One two  three.",
+      "start": 3,
+      "end": 9,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "two",
+        "before": "One ",
+        "after": " three.",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "One two three.",
+          "start": 4,
+          "end": 7
+        }
+      ]
+    },
+    {
+      "name": "a short word whose sentence was rewritten is not guessed",
+      "source": "We use it here.",
+      "start": 3,
+      "end": 6,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "use",
+        "before": "We ",
+        "after": " it here.",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "They could use",
+          "lost": "gone"
+        },
+        {
+          "source": "We use it here, too.",
+          "start": 3,
+          "end": 6
+        }
+      ]
+    },
+    {
+      "name": "equal passages are told apart by their surroundings",
+      "source": "First, the loss is low on train. Second, the loss is low on test.",
+      "start": 41,
+      "end": 56,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "the loss is low",
+        "before": "First, the loss is low on train. Second, ",
+        "after": " on test.",
+        "occurrence": 2,
+        "occurrences": 2
+      },
+      "checks": [
+        {
+          "source": "Intro. First, the loss is low on train. Second, the loss is low on test.",
+          "start": 48,
+          "end": 63
+        },
+        {
+          "source": "Second, the loss is low on test. First, the loss is low on train.",
+          "start": 8,
+          "end": 23
+        },
+        {
+          "source": "First, the loss is low on train.",
+          "lost": "gone"
+        },
+        {
+          "source": "So the loss is low. And the loss is low.",
+          "lost": "ambiguous"
+        }
+      ]
+    },
+    {
+      "name": "equal passages with equal surroundings are told apart by their count",
+      "source": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx again and again yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx again and again yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy ",
+      "start": 169,
+      "end": 184,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "again and again",
+        "before": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ",
+        "after": " yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "occurrence": 2,
+        "occurrences": 2
+      },
+      "checks": [
+        {
+          "source": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx again and again yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx again and again yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy ",
+          "start": 169,
+          "end": 184
+        },
+        {
+          "source": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx again and again yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx again and again yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx again and again yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy ",
+          "lost": "ambiguous"
+        },
+        {
+          "source": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx again and again yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "start": 51,
+          "end": 66
+        }
+      ]
+    },
+    {
+      "name": "a long passage that was unique is found anywhere",
+      "source": "Start. The estimator is unbiased. End.",
+      "start": 7,
+      "end": 33,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "The estimator is unbiased.",
+        "before": "Start. ",
+        "after": " End.",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "\\section{Results}\nThe estimator\nis unbiased.\n",
+          "start": 18,
+          "end": 44
+        }
+      ]
+    },
+    {
+      "name": "characters outside the basic plane",
+      "source": "A 😀 sign 😀 here.",
+      "start": 5,
+      "end": 9,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "sign",
+        "before": "A 😀 ",
+        "after": " 😀 here.",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "Now A 😀 sign 😀 here.",
+          "start": 9,
+          "end": 13
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "name": "no links",
+      "text": "Plain text, mail a@b.org, not@run:x and @run: alone.",
+      "links": []
+    },
+    {
+      "name": "each kind",
+      "text": "See @run:run-20261224-ab12, @value:acc_ours. and (@figure:fig:main) in @paper:lovelace2024trust-5nqmw5; @commit:2e24f4e1!",
+      "links": [
+        {
+          "start": 4,
+          "end": 26,
+          "kind": "run",
+          "target": "run-20261224-ab12",
+          "line": null
+        },
+        {
+          "start": 28,
+          "end": 43,
+          "kind": "value",
+          "target": "acc_ours",
+          "line": null
+        },
+        {
+          "start": 50,
+          "end": 66,
+          "kind": "figure",
+          "target": "fig:main",
+          "line": null
+        },
+        {
+          "start": 71,
+          "end": 102,
+          "kind": "paper",
+          "target": "lovelace2024trust-5nqmw5",
+          "line": null
+        },
+        {
+          "start": 104,
+          "end": 120,
+          "kind": "commit",
+          "target": "2e24f4e1",
+          "line": null
+        }
+      ]
+    },
+    {
+      "name": "files",
+      "text": "@file:src/train.py:12 and @file:\"my figures/a.pdf\":3, @file:notes.md.",
+      "links": [
+        {
+          "start": 0,
+          "end": 21,
+          "kind": "file",
+          "target": "src/train.py",
+          "line": 12
+        },
+        {
+          "start": 26,
+          "end": 52,
+          "kind": "file",
+          "target": "my figures/a.pdf",
+          "line": 3
+        },
+        {
+          "start": 54,
+          "end": 68,
+          "kind": "file",
+          "target": "notes.md",
+          "line": null
+        }
+      ]
+    },
+    {
+      "name": "paths that leave the project are no links",
+      "text": "@file:../secret @file:/etc/passwd @file:a/../b @commit:xyz",
+      "links": []
+    },
+    {
+      "name": "web addresses",
+      "text": "Read https://example.org/a_(b)?q=1. (http://example.org/x) <https://acadus.io> ftp://x",
+      "links": [
+        {
+          "start": 5,
+          "end": 34,
+          "kind": "web",
+          "target": "https://example.org/a_(b)?q=1",
+          "line": null
+        },
+        {
+          "start": 37,
+          "end": 57,
+          "kind": "web",
+          "target": "http://example.org/x",
+          "line": null
+        },
+        {
+          "start": 60,
+          "end": 77,
+          "kind": "web",
+          "target": "https://acadus.io",
+          "line": null
+        }
+      ]
+    }
+  ],
+  "authorNames": [
+    [
+      "Ada Lovelace",
+      "Ada Lovelace"
+    ],
+    [
+      "Ada <ada@example.org>",
+      "Ada"
+    ],
+    [
+      "ada@example.org",
+      "ada"
+    ],
+    [
+      "  Ada\n",
+      "Ada"
+    ],
+    [
+      "",
+      ""
+    ]
+  ]
+}

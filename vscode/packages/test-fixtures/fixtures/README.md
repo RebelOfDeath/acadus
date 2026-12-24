@@ -9,6 +9,8 @@ in its own README.
 - `tiny-project`: a minimal Acadus project (manifest, one producer script, one manuscript file) that the
   extension integration test opens.
 - `text-rules/wording-cases.json`: the shared cases of suggested wording (the message, the reply, the new text or why it is refused).
+- `comments/cases.json`: the shared cases of comments on the manuscript (state of a thread, which files are read, where
+  a comment's text is, links, author names). The core and the JetBrains plugin both run them.
 - `text-rules/check-cases.json`: the shared cases of Check text (paragraphs and their keys, the message, the reply, where a rule is written).
 - `text-rules/cases.json`: the shared cases of the text rules (language, sentences, states, accepted rules file).
   The core and the JetBrains plugin both run them, so change it together with both implementations.
