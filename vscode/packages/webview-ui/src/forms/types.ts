@@ -23,10 +23,18 @@ export interface InitializeValues {
   connectOverleaf: boolean;
 }
 
+/** A manuscript in the folder: `paper` and `paper/main.tex`, or `.` and `main.tex`. */
+export interface FoundManuscript {
+  root: string;
+  document: string;
+}
+
 export interface InitializeData {
   templates: TemplateInfo[];
   /** The values the form starts with. The plugin's defaults fill what is missing. */
   initial?: Partial<InitializeValues>;
+  /** The manuscript that is already in the folder. The form offers it first. */
+  found?: FoundManuscript;
   /** Name of the folder that is initialised, shown in the heading. */
   folderName?: string;
 }

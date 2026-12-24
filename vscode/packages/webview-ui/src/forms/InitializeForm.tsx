@@ -16,6 +16,9 @@ export const INITIALIZE_DEFAULTS: InitializeValues = {
   connectOverleaf: false,
 };
 
+/** The choice that keeps the manuscript of the folder. No template has this id. */
+const FOUND = '(found)';
+
 interface Props {
   data: InitializeData;
   onSubmit: (values: InitializeValues) => void;
@@ -32,8 +35,10 @@ export function InitializeForm({ data, onSubmit, onCancel }: Props) {
   const client = useClient<FormsProtocol>();
   const [values, setValues] = useState<InitializeValues>({
     ...INITIALIZE_DEFAULTS,
+    ...(data.found ? { manuscriptRoot: data.found.root } : {}),
     ...data.initial,
   });
+  const [useFound, setUseFound] = useState(data.found !== undefined);
   const [preview, setPreview] = useState<InitializePreviewReply | 'loading'>('loading');
   const latest = useRef(0);
   const template = data.templates.find((t) => t.id === values.paperTemplate) ?? data.templates[0];
@@ -79,6 +84,22 @@ export function InitializeForm({ data, onSubmit, onCancel }: Props) {
 
   const submit = (): void => onSubmit(values);
 
+  // The one question of the form: the manuscript that is here, or a new one from a template.
+  const chooseManuscript = (choice: string): void => {
+    const existing = choice === FOUND && data.found !== undefined;
+    setUseFound(existing);
+    setValues((current) => ({
+      ...current,
+      paperTemplate: existing ? INITIALIZE_DEFAULTS.paperTemplate : choice,
+      manuscriptRoot:
+        existing && data.found
+          ? data.found.root
+          : current.manuscriptRoot === data.found?.root
+            ? INITIALIZE_DEFAULTS.manuscriptRoot
+            : current.manuscriptRoot,
+    }));
+  };
+
   return (
     <FormShell
       title="Initialize Research Project"
@@ -102,23 +123,19 @@ export function InitializeForm({ data, onSubmit, onCancel }: Props) {
       }
     >
       <Section title="Manuscript">
-        <TextField
-          id="manuscript-root"
-          label="Manuscript root"
-          value={values.manuscriptRoot}
-          placeholder="paper"
-          helper="The folder that holds main.tex. A blank value means paper."
-          onValue={(v) => set('manuscriptRoot', v)}
-        />
         <SelectField
           id="paper-template"
-          label="Paper template"
-          value={values.paperTemplate}
-          options={data.templates.map((t) => ({ value: t.id, label: t.name }))}
-          helper="Bundled venue templates come with their own style-adherence skill and CLAUDE.md guidance."
-          onValue={(v) => set('paperTemplate', v)}
+          label="Start from"
+          value={useFound ? FOUND : values.paperTemplate}
+          options={[
+            ...(data.found
+              ? [{ value: FOUND, label: `Use ${data.found.document}, which is already here` }]
+              : []),
+            ...data.templates.map((t) => ({ value: t.id, label: t.name })),
+          ]}
+          onValue={chooseManuscript}
         />
-        {template && (
+        {!useFound && template && (
           <div class="template-card" aria-live="polite">
             <div class="template-name">{template.name}</div>
             <p>{template.description}</p>
@@ -138,7 +155,16 @@ export function InitializeForm({ data, onSubmit, onCancel }: Props) {
         )}
       </Section>
 
-      <Section title="Options">
+      <details class="more-options">
+        <summary>More options</summary>
+        <TextField
+          id="manuscript-root"
+          label="Manuscript folder"
+          value={values.manuscriptRoot}
+          placeholder="paper"
+          helper="The folder that holds the .tex files. A blank value means paper."
+          onValue={(v) => set('manuscriptRoot', v)}
+        />
         <CheckboxField
           id="example-producer"
           label="Create example producer script"
@@ -171,7 +197,7 @@ export function InitializeForm({ data, onSubmit, onCancel }: Props) {
           helper="Keep the manuscript root in sync with an Overleaf project's git remote."
           onChecked={(v) => set('connectOverleaf', v)}
         />
-      </Section>
+      </details>
 
       <Section title="Files that will be created or skipped">
         <div class="preview" data-testid="preview" aria-live="polite">

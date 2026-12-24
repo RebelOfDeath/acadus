@@ -3,7 +3,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AcadusExpKey,
-  type AcadusExp,
   featureState,
   featureStateText,
   type FeatureState,
@@ -211,7 +210,7 @@ describe('SetupService', () => {
 
   it('keeps going when one check fails', async () => {
     const { setup, workspace } = await open({ 'a.bib': '' }, ['acadus-kb']);
-    (workspace.get(AcadusExpKey) as AcadusExp).resolve = () => Promise.reject(new Error('no'));
+    workspace.get(AcadusExpKey).resolve = () => Promise.reject(new Error('no'));
     await writeFile(workspace.resolve('b.tex'), '');
     const facts = await setup.facts();
     expect([...facts].sort()).toEqual(['acadus-kb', 'bibliography', 'manuscript']);

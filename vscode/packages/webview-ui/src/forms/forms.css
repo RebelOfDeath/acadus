@@ -383,3 +383,16 @@ code {
     grid-template-columns: 1fr;
   }
 }
+
+/* Options nobody has to look at: folded until asked for. */
+.more-options {
+  margin: 16px 0;
+}
+
+.more-options > summary {
+  cursor: pointer;
+}
+
+.more-options > summary:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}

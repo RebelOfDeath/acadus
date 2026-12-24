@@ -163,13 +163,40 @@ export function registerViews(
   own(issuesView.onDidChangeVisibility(() => showIssues(issues.current)));
   showIssues(issues.current);
 
+  const commandRan = own(new vscode.EventEmitter<void>());
+  const overview = envFor('acadus.overview');
+  const overviewEnv: ControllerEnvironment = {
+    ...overview,
+    execute: async (id, args) => {
+      try {
+        return await overview.execute(id, args);
+      } finally {
+        commandRan.fire();
+      }
+    },
+  };
+
   // Webview views.
   const providers: Record<
     string,
     (webview: vscode.Webview) => { dispose(): void; setVisible(v: boolean): void }
   > = {
     'acadus.overview': (webview) =>
-      new OverviewController(webview, envFor('acadus.overview'), hub).start(),
+      new OverviewController(webview, overviewEnv, hub, {
+        workspace: async () => await host.workspaces.active?.(),
+        resources: host.resources,
+        onDidChange: (listener) => {
+          const subscriptions = [
+            // Something may have been installed or created elsewhere, or by a command of the view.
+            vscode.window.onDidChangeWindowState((state) => {
+              if (state.focused) listener();
+            }),
+            commandRan.event(() => listener()),
+            vscode.workspace.onDidChangeWorkspaceFolders(() => listener()),
+          ];
+          return vscode.Disposable.from(...subscriptions);
+        },
+      }).start(),
     'acadus.runs': (webview) =>
       new RunsController(webview, envFor('acadus.runs'), {
         hub,
@@ -243,7 +270,19 @@ export function activateViews(shell: AcadusShell): RegisteredViews {
   const host: ViewsHost = {
     context: shell.context,
     log: shell.log,
-    workspaces: shell.workspaces,
+    workspaces: {
+      list: () => shell.workspaces.list(),
+      forUri: (uri) => shell.workspaces.forUri(uri),
+      onDidChange: shell.workspaces.onDidChange,
+      active: async () => {
+        const uri = vscode.window.activeTextEditor?.document.uri;
+        const folder =
+          (uri ? vscode.workspace.getWorkspaceFolder(uri) : undefined) ??
+          vscode.workspace.workspaceFolders?.[0];
+        return folder ? await shell.workspaces.ensure(folder) : undefined;
+      },
+    },
+    resources: shell.platform.resources,
     claimView: (id) => shell.claimView(id),
     registerCommand: (id, handler) =>
       shell.commands.add(handlers({ [id]: (_shell, ...args) => handler(...args) })),

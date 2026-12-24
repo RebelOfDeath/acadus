@@ -22,22 +22,23 @@ export interface ViewSpec {
 }
 
 /**
- * The views of the Acadus container (parity item ACT-45). Workstream E4 fills them. Provenance is a tree view
- * and the only one that shows without a manifest: it carries the welcome content of decision L6. The others
- * appear once the folder has `.acadus/manifest.yaml`.
+ * The views of the Acadus container (parity item ACT-45). The Overview shows in every window: it asks what the
+ * person wants to do and lists what Acadus offers, with or without a project. The others appear once the folder
+ * has `.acadus/manifest.yaml`. Opening the Overview activates the extension (`onView`, which VS Code adds by
+ * itself), so the declared activation event stays limited to the manifest.
  */
 export const VIEWS: readonly ViewSpec[] = [
   {
     id: 'acadus.overview',
     name: 'Overview',
     type: 'webview',
-    when: 'acadus.hasManifest',
     initialSize: 2,
-    note: 'Status, Get Started, quick actions',
+    note: 'What Acadus can do here; the state of the project once there is one',
   },
   {
     id: 'acadus.provenance',
     name: 'Provenance',
+    when: 'acadus.hasManifest',
     initialSize: 3,
     note: 'Producers, inputs, artifacts and bindings as a tree',
   },
@@ -71,39 +72,5 @@ export const VIEWS: readonly ViewSpec[] = [
     when: 'acadus.hasManifest',
     visibility: 'collapsed',
     note: 'Zotero library and bibliography',
-  },
-];
-
-export interface WelcomeSpec {
-  readonly view: string;
-  readonly contents: string;
-  readonly when: string;
-}
-
-const WALKTHROUGH_LINK = `command:workbench.action.openWalkthrough?${encodeURIComponent(
-  JSON.stringify('acadus.acadus#acadus.getStarted'),
-)}`;
-
-/**
- * Welcome content of decision L6: the container is always contributed, and with no manifest it offers
- * Initialize and the walkthrough. Activation stays limited to `workspaceContains:.acadus/manifest.yaml` and
- * commands, so these entries are static contributions that need no running extension.
- */
-export const VIEWS_WELCOME: readonly WelcomeSpec[] = [
-  {
-    view: 'acadus.provenance',
-    when: 'workspaceFolderCount == 0',
-    contents:
-      'Open a folder to use Acadus. It keeps a LaTeX manuscript in step with the code that produced its results.\n[Open Folder](command:workbench.action.files.openFolder)',
-  },
-  {
-    view: 'acadus.provenance',
-    when: 'workspaceFolderCount > 0 && !acadus.hasManifest',
-    // One button (a link alone on its line); the other links sit in a sentence, so the view has one
-    // primary action.
-    contents:
-      'Acadus keeps a LaTeX manuscript in step with the code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](' +
-      WALKTHROUGH_LINK +
-      ') or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\nOnly want a knowledge base of your papers? It needs no Acadus project: [set one up or open it](command:acadus.knowledgeBase.setUp).',
   },
 ];

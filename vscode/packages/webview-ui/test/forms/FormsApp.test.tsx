@@ -165,6 +165,26 @@ describe('FormsApp', () => {
       expect(root().textContent).toContain('my paper');
     });
 
+    it('offers the manuscript of the folder first, and asks for nothing else', async () => {
+      answers['preview'] = () => preview([]);
+      await mount({
+        ...init,
+        data: { ...init.data, found: { root: '.', document: 'article.tex' } },
+      });
+      expect(root().querySelector('#paper-template')?.textContent).toContain(
+        'Use article.tex, which is already here',
+      );
+      expect(root().querySelector('.template-card')).toBeNull();
+      expect(root().querySelector('details')?.hasAttribute('open')).toBe(false);
+      const submitted = (): unknown => (last('submit') as unknown as { values: unknown }).values;
+      await press('Initialize');
+      expect(submitted()).toMatchObject({ manuscriptRoot: '.', paperTemplate: 'plain' });
+      // A template starts a new manuscript, in the usual folder.
+      await choose('#paper-template', 'acm');
+      await press('Initialize');
+      expect(submitted()).toMatchObject({ manuscriptRoot: 'paper', paperTemplate: 'acm' });
+    });
+
     it('shows the three preview groups with their marks', async () => {
       answers['preview'] = () =>
         preview(['.acadus/manifest.yaml', 'paper/main.tex'], ['CLAUDE.md'], ['scripts/']);
@@ -293,9 +313,6 @@ describe('FormsApp', () => {
     it('shows the plugin comments next to the options', async () => {
       await mount(init);
       const text = root().textContent ?? '';
-      expect(text).toContain(
-        'Bundled venue templates come with their own style-adherence skill and CLAUDE.md guidance.',
-      );
       expect(text).toContain('Committing produced artifacts preserves the provenance commit hash.');
       expect(text).toContain(
         "Keep the manuscript root in sync with an Overleaf project's git remote.",

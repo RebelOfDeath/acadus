@@ -2,11 +2,24 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RunsState } from '@acadus/webview-ui/views/runs/protocol';
 import { ViewController } from '../../../src/views/ViewController';
 import { OverviewController } from '../../../src/views/overview/OverviewController';
-import { buildOverviewState, type OverviewInputs } from '../../../src/views/overview/state';
+import {
+  buildOverviewState,
+  buildStartState,
+  featureIcon,
+  type OverviewInputs,
+} from '../../../src/views/overview/state';
+import { HELP_TOPICS } from '../../../src/help/docs';
 import { FAILED_RUN_HINT, RunsController } from '../../../src/views/runs/RunsController';
 import { REFRESH_DELAY_MS } from '../../../src/views/ProjectModel';
 import { artifact, binding, producer, snapshot } from './fixtures';
-import { FakeWebview, settle, testEnvironment, testProject } from './harness';
+import {
+  FakeWebview,
+  settle,
+  setupStatus,
+  startContext,
+  testEnvironment,
+  testProject,
+} from './harness';
 
 class Probe extends ViewController<{
   requests: object;
@@ -114,7 +127,7 @@ const baseInputs = (overrides: Partial<OverviewInputs> = {}): OverviewInputs => 
   hasManifest: true,
   templateName: 'Plain (no venue template)',
   overleaf: { remoteUrl: '', lastSyncedCommit: '', autoPullMinutes: 0 },
-  mcpRunning: false,
+  setup: setupStatus('project', 'tracked-manuscript'),
   onboarding: { dismissed: false, propagated: false, approved: false, compiled: false },
   ...overrides,
 });
@@ -134,8 +147,78 @@ describe('buildOverviewState', () => {
     bindings: [binding('acc'), binding('acc', 'a.tex'), binding('loss')],
   });
 
-  it('says the project is not an Acadus project without a manifest', () => {
-    expect(buildOverviewState(baseInputs({ hasManifest: false }))).toEqual({ kind: 'notSetUp' });
+  it('asks what the person wants to do when there is no project', () => {
+    const state = buildOverviewState(
+      baseInputs({ hasManifest: false, setup: setupStatus('bibliography', 'knowledge-base') }),
+    );
+    if (state.kind !== 'start') throw new Error('expected the first screen');
+    expect(state.question).toBe('What do you want to do?');
+    expect(state.jobs.map((job) => [job.title, job.status, job.link?.command])).toEqual([
+      ['Keep the numbers in my paper current', 'Ready', 'acadus.initializeProject'],
+      ['Check my references', 'Needs acadus-kb', 'acadus.checkCitations'],
+      ['Draw a figure', 'Ready', 'acadus.tikz.new'],
+      ['Run experiments', 'Needs acadus-exp', 'acadus.setup.experiments'],
+      ['Sync with Overleaf', 'Ready', 'acadus.connectOverleaf'],
+    ]);
+    expect(state.inUse.map((feature) => feature.title)).toEqual(['Ask my papers']);
+    expect(state.available.map((feature) => feature.id)).toEqual([
+      'pdf',
+      'zotero',
+      'rewrites',
+      'rules',
+      'template',
+      'ideas',
+      'agents',
+    ]);
+    // A missing .tex file is for the person to add; a missing project has a command.
+    const find = (id: string) => state.available.find((feature) => feature.id === id);
+    expect(find('pdf')).toMatchObject({ status: 'Needs a .tex file' });
+    expect(find('pdf')?.link).toBeUndefined();
+    expect(find('rules')?.link).toEqual({
+      label: 'Initialize…',
+      command: 'acadus.initializeProject',
+    });
+  });
+
+  it('names what Acadus offers while no folder is open, without states and actions', () => {
+    const state = buildStartState(setupStatus(), false);
+    if (state.kind !== 'start') throw new Error('expected the first screen');
+    expect(state.folderOpen).toBe(false);
+    expect(state.jobs).toHaveLength(6);
+    for (const row of [...state.jobs, ...state.available]) {
+      expect(row.status).toBe('');
+      expect(row.link).toBeUndefined();
+    }
+  });
+
+  it('shows every feature once, in use or available, with an icon', () => {
+    const used = projectState(
+      baseInputs({ setup: setupStatus('project', 'tracked-manuscript', 'overleaf', 'rules') }),
+    );
+    expect(used.features.map((f) => f.id)).toEqual([
+      'track',
+      'current',
+      'write',
+      'overleaf',
+      'rules',
+    ]);
+    const rest = used.available.map((f) => f.id);
+    expect(rest).not.toContain('numbers');
+    expect(rest).not.toContain('overleaf');
+    expect(rest).toContain('papers');
+    for (const { feature } of setupStatus().features)
+      expect(featureIcon(feature.id), feature.id).not.toBe('circle-outline');
+  });
+
+  it('leaves the manuscript out of a project for experiments', () => {
+    const state = projectState(
+      baseInputs({ setup: setupStatus('project', 'experiments', 'acadus-exp') }),
+    );
+    expect(state.summary).toBeUndefined();
+    expect(state.status).toBeUndefined();
+    expect(state.getStarted).toBeUndefined();
+    expect(state.features.map((f) => f.id)).toEqual(['experiments']);
+    expect(state.available[0]?.id).toBe('numbers');
   });
 
   it('counts artifacts, producers and uses, with singular and plural nouns', () => {
@@ -184,26 +267,25 @@ describe('buildOverviewState', () => {
     expect(projectState(baseInputs()).pdfOutOfDate).toBe(false);
   });
 
-  it('lists the seven Get Started steps with their state', () => {
+  it('lists the steps to the first tracked number with their state', () => {
     const steps = projectState(
       baseInputs({
-        snapshot: iris,
+        snapshot: { ...iris, graph: { ...iris.graph, bindings: [] } },
         onboarding: { dismissed: false, propagated: true, approved: false, compiled: false },
       }),
     ).getStarted?.steps;
     expect(steps?.map((s) => [s.label, s.done])).toEqual([
       ['Initialize the project', true],
       ['Register a producer', true],
-      ['Bind a value in the manuscript', true],
+      ['Bind a value in the manuscript', false],
       ['Regenerate (run a producer)', true],
-      ['Approve a rewrite', false],
-      ['Compile the PDF (LaTeX projects)', false],
-      ['Start a literature knowledge base (optional)', false],
+      ['Approve a rewrite (optional)', false],
+      ['Compile the PDF (optional)', false],
     ]);
-    expect(steps?.[6]?.optional).toBe(true);
+    expect(steps?.filter((s) => s.optional)).toHaveLength(2);
   });
 
-  it('hides Get Started when dismissed or when steps 1 to 6 are done, whatever the optional step says', () => {
+  it('hides Get Started when dismissed or when the required steps are done, whatever the optional ones say', () => {
     const done = { dismissed: false, propagated: true, approved: true, compiled: true };
     expect(
       projectState(baseInputs({ snapshot: iris, onboarding: done })).getStarted,
@@ -213,63 +295,44 @@ describe('buildOverviewState', () => {
         .getStarted,
     ).toBeUndefined();
     expect(
-      projectState(baseInputs({ snapshot: iris, onboarding: { ...done, approved: false } }))
+      projectState(
+        baseInputs({
+          snapshot: iris,
+          onboarding: { ...done, approved: false, compiled: false },
+        }),
+      ).getStarted,
+    ).toBeUndefined();
+    expect(
+      projectState(baseInputs({ snapshot: iris, onboarding: { ...done, propagated: false } }))
         .getStarted,
     ).toBeDefined();
   });
 
-  it('describes Overleaf not connected and connected, with the commit shortened', () => {
-    const feature = (inputs: OverviewInputs) =>
-      projectState(inputs).features.find((f) => f.id === 'overleaf');
-    expect(feature(baseInputs())?.description).toBe(
-      'Sync the manuscript with an Overleaf project through git, with conflict review.',
-    );
-    expect(feature(baseInputs())?.links.map((l) => l.label)).toEqual(['Connect…']);
-    const connected = baseInputs({
-      overleaf: {
-        remoteUrl: 'https://git.overleaf.com/66f0abc',
-        lastSyncedCommit: '1a2b3c4d5e6f',
-        autoPullMinutes: 5,
-      },
-    });
-    expect(feature(connected)?.description).toBe(
+  const withFacts = (...facts: Parameters<typeof setupStatus>) =>
+    setupStatus('project', 'tracked-manuscript', ...facts);
+
+  it('describes Overleaf connected, with the commit shortened', () => {
+    const feature = (lastSyncedCommit: string, autoPullMinutes: number) =>
+      projectState(
+        baseInputs({
+          setup: withFacts('overleaf'),
+          overleaf: {
+            remoteUrl: 'https://git.overleaf.com/66f0abc',
+            lastSyncedCommit,
+            autoPullMinutes,
+          },
+        }),
+      ).features.find((f) => f.id === 'overleaf');
+    const synced = feature('1a2b3c4d5e6f', 5);
+    expect(synced?.description).toBe(
       'Connected to 66f0abc, last synced at 1a2b3c4, pulling every 5 min.',
     );
-    expect(feature(connected)?.links.map((l) => l.label)).toEqual(['Pull', 'Push']);
-    const fresh = baseInputs({
-      overleaf: {
-        remoteUrl: 'https://git.overleaf.com/x',
-        lastSyncedCommit: '',
-        autoPullMinutes: 0,
-      },
-    });
-    expect(feature(fresh)?.description).toBe('Connected to x, not synced yet.');
-  });
-
-  it('gives the features with a state a short status for their row', () => {
-    const status = (inputs: OverviewInputs, id: string) =>
-      projectState(inputs).features.find((f) => f.id === id)?.status;
-    expect(status(baseInputs(), 'overleaf')).toBe('Not connected');
-    expect(status(baseInputs(), 'knowledge-base')).toBe('Not set up');
-    expect(status(baseInputs({ mcpRunning: true, mcpPort: 52293 }), 'agents')).toBe(
-      'Server on port 52293',
-    );
-    expect(status(baseInputs({ templateName: 'Plain' }), 'template')).toBe('Plain');
-    const synced = baseInputs({
-      overleaf: {
-        remoteUrl: 'https://git.overleaf.com/x',
-        lastSyncedCommit: '1a2b3c4d',
-        autoPullMinutes: 0,
-      },
-    });
-    expect(status(synced, 'overleaf')).toBe('Synced at 1a2b3c4');
-    expect(status(baseInputs(), 'track')).toBeUndefined();
+    expect(synced?.status).toBe('Synced at 1a2b3c4');
+    expect(synced?.links.map((l) => l.label)).toEqual(['Pull', 'Push']);
+    expect(feature('', 0)?.description).toBe('Connected to 66f0abc, not synced yet.');
   });
 
   it('describes the knowledge base from its facts', () => {
-    const feature = (s: ReturnType<typeof snapshot>) =>
-      projectState(baseInputs({ snapshot: s })).features.find((f) => f.id === 'knowledge-base');
-    expect(feature(snapshot())?.links[0]?.label).toBe('Set up…');
     const present = {
       ...snapshot(),
       facts: {
@@ -277,47 +340,31 @@ describe('buildOverviewState', () => {
         knowledgeBase: { present: true, name: 'lit', papers: 12, openProposals: 2 },
       },
     };
-    expect(feature(present)?.description).toBe('12 papers in lit, 2 proposals to review.');
-    expect(feature(present)?.links[0]?.label).toBe('Open');
+    const row = projectState(
+      baseInputs({ snapshot: present, setup: withFacts('knowledge-base') }),
+    ).features.find((f) => f.id === 'knowledge-base');
+    expect(row?.description).toBe('12 papers in lit, 2 proposals to review.');
+    expect(row?.links[0]?.label).toBe('Open');
   });
 
-  it('says whether the MCP server runs and adds the Show MCP servers link only then', () => {
-    const agents = (running: boolean) =>
-      projectState(baseInputs({ mcpRunning: running })).features.find((f) => f.id === 'agents');
-    expect(agents(false)?.links.map((l) => l.label)).toEqual(['Connect agents', 'Skill registry…']);
-    expect(agents(true)?.links.map((l) => l.label)).toEqual([
-      'Connect agents',
-      'Show MCP servers',
-      'Skill registry…',
-    ]);
-    expect(agents(true)?.description).toContain('VS Code has no built-in server');
-  });
-
-  it('shows the state of the MCP server: its port and the agents seen on it (AGT-34)', () => {
-    const description = (inputs: Partial<OverviewInputs>) =>
-      projectState(baseInputs({ mcpRunning: true, ...inputs })).features.find(
-        (f) => f.id === 'agents',
-      )?.description;
-    expect(description({ mcpPort: 52293, mcpAgents: [] })).toContain(
-      'The server is running on port 52293. No agent has connected in this window yet.',
+  it('names the agents that connected, and offers to connect some until then (AGT-34)', () => {
+    const none = projectState(baseInputs({ mcpPort: 52293, mcpAgents: [] }));
+    expect(none.features.map((f) => f.id)).not.toContain('agents');
+    expect(none.available.find((f) => f.id === 'agents')?.status).toBe('Ready');
+    const some = projectState(
+      baseInputs({ mcpPort: 52293, mcpAgents: ['claude-code', 'codex-mcp-client'] }),
     );
-    expect(
-      description({ mcpPort: 52293, mcpAgents: ['claude-code', 'codex-mcp-client'] }),
-    ).toContain('Connected recently: claude-code, codex-mcp-client.');
-    expect(description({})).toContain('The server is running. No agent has connected');
-    const stopped = projectState(baseInputs({ mcpRunning: false })).features.find(
-      (f) => f.id === 'agents',
-    );
-    expect(stopped?.description).not.toContain('The server is running');
+    expect(some.available.map((f) => f.id)).not.toContain('agents');
+    const row = some.features.find((f) => f.id === 'agents');
+    expect(row?.description).toContain('on port 52293');
+    expect(row?.status).toBe('claude-code, codex-mcp-client');
   });
 
   it('names the template and gives every feature a documentation topic', () => {
     const state = projectState(baseInputs({ templateName: 'ACM (acmart, sigconf)' }));
-    expect(state.features.find((f) => f.id === 'template')?.description).toContain(
-      'Current template: ACM (acmart, sigconf).',
-    );
-    expect(state.features.every((f) => f.topic !== '')).toBe(true);
-    expect(state.features.map((f) => f.id)).toHaveLength(8);
+    expect(state.available.find((f) => f.id === 'template')?.status).toBe('ACM (acmart, sigconf)');
+    for (const row of [...state.features, ...state.available])
+      expect(HELP_TOPICS[row.topic], row.topic).toBeDefined();
   });
 });
 
@@ -325,7 +372,12 @@ describe('OverviewController', () => {
   it('pushes the project state on ready and when the snapshot changes', async () => {
     const project = testProject({ files: { '/project/.acadus/manifest.yaml': 'version: 1\n' } });
     const webview = new FakeWebview();
-    new OverviewController(webview, testEnvironment(), project.hub).start();
+    new OverviewController(
+      webview,
+      testEnvironment(),
+      project.hub,
+      startContext(project.workspace),
+    ).start();
     webview.ready();
     await settle();
     expect(webview.events('state')).toHaveLength(1);
@@ -335,19 +387,37 @@ describe('OverviewController', () => {
     expect(webview.events('state')).toHaveLength(2);
   });
 
-  it('shows the not-set-up state when the folder has no manifest', async () => {
-    const project = testProject();
+  it('shows the first screen without a manifest, and looks again when the folder changed', async () => {
+    const project = testProject({ facts: [] });
+    const folder = startContext(project.workspace);
     const webview = new FakeWebview();
-    new OverviewController(webview, testEnvironment(), project.hub).start();
+    new OverviewController(webview, testEnvironment(), project.hub, folder).start();
     webview.ready();
     await settle();
-    expect(webview.events('state')[0]).toEqual({ kind: 'notSetUp' });
+    expect(webview.events('state')[0]).toMatchObject({ kind: 'start', folderOpen: true });
+    folder.fire();
+    await settle();
+    expect(webview.events('state')).toHaveLength(2);
+  });
+
+  it('lists the features without actions while no folder is open', async () => {
+    const project = testProject({ facts: [] });
+    const webview = new FakeWebview();
+    new OverviewController(webview, testEnvironment(), project.hub, startContext()).start();
+    webview.ready();
+    await settle();
+    expect(webview.events('state')[0]).toMatchObject({ kind: 'start', folderOpen: false });
   });
 
   it('records Hide in the workspace state and pushes again without the checklist', async () => {
     const project = testProject({ files: { '/project/.acadus/manifest.yaml': 'version: 1\n' } });
     const webview = new FakeWebview();
-    new OverviewController(webview, testEnvironment(), project.hub).start();
+    new OverviewController(
+      webview,
+      testEnvironment(),
+      project.hub,
+      startContext(project.workspace),
+    ).start();
     webview.ready();
     await settle();
     expect((webview.events('state')[0] as { getStarted?: unknown }).getStarted).toBeDefined();
@@ -360,7 +430,12 @@ describe('OverviewController', () => {
   it('updates when a setting or the MCP server changes', async () => {
     const project = testProject({ files: { '/project/.acadus/manifest.yaml': 'version: 1\n' } });
     const webview = new FakeWebview();
-    new OverviewController(webview, testEnvironment(), project.hub).start();
+    new OverviewController(
+      webview,
+      testEnvironment(),
+      project.hub,
+      startContext(project.workspace),
+    ).start();
     webview.ready();
     await settle();
     await project.workspace.platform.settings.update(

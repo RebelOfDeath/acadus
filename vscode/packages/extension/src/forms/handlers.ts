@@ -11,9 +11,11 @@ import {
   ProjectScaffolderKey,
   ProvenanceGraphServiceKey,
   PythonArtifactHeuristicsKey,
+  SetupServiceKey,
   SkillRegistryServiceKey,
   TemplateMigrationService,
   TemplateMigrationServiceKey,
+  TexFilesKey,
   ZoteroAdapterKey,
   initializeNotificationText,
   initializeSummaryText,
@@ -66,8 +68,11 @@ async function initializeProject(shell: AcadusShell, argument?: unknown): Promis
   const scaffolder = workspace.get(ProjectScaffolderKey);
   const fs = workspace.platform.fs;
   const templates = templateViews(await scaffolder.listTemplates());
+  workspace.tryGet(TexFilesKey)?.invalidate();
+  const found = await workspace.get(SetupServiceKey).findManuscript();
   const values = await formsOf(shell).initialize({
     folderName: folder.name,
+    ...(found ? { found } : {}),
     templates,
     preview: {
       entries: async (options) => {
@@ -114,7 +119,15 @@ async function initializeProject(shell: AcadusShell, argument?: unknown): Promis
     detail: initializeSummaryText(result),
   });
   // Open the manuscript with the PDF preview beside it and get a PDF compiling right away (ACT-01).
-  const main = workspace.resolve(...report.manuscriptRoot.split('/').filter(Boolean), 'main.tex');
+  // The root document keeps its own name when the manuscript was here before.
+  const document =
+    found && found.root === report.manuscriptRoot
+      ? found.document.split('/')
+      : [
+          ...report.manuscriptRoot.split('/').filter((part) => part !== '' && part !== '.'),
+          'main.tex',
+        ];
+  const main = workspace.resolve(...document);
   await afterInitialize(
     {
       exists: async (file) => (await fs.stat(file)) !== undefined,
@@ -391,7 +404,7 @@ export async function searchZoteroLibrary(
 
 /** The command `Zotero Library…`: the search quick pick, then the picked items go into the bibliography. */
 async function searchZoteroCommand(shell: AcadusShell, argument?: unknown): Promise<void> {
-  const workspace = await targetWorkspace(shell, argument);
+  const workspace = await targetWorkspace(shell, argument, { allowUntracked: true });
   if (workspace) await searchZoteroLibrary(shell, workspace);
 }
 

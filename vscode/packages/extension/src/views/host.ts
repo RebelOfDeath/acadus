@@ -1,5 +1,5 @@
 import type * as vscode from 'vscode';
-import type { AcadusWorkspace } from '@acadus/core';
+import type { AcadusWorkspace, Resources } from '@acadus/core';
 import type { ViewPorts } from './ports';
 
 /** The workspaces of the window that have Acadus. E1's `WorkspaceManager` has this shape. */
@@ -8,6 +8,8 @@ export interface WorkspaceSource {
   list(): readonly AcadusWorkspace[];
   /** The tracked workspace for a URI inside one. */
   forUri(uri: vscode.Uri): AcadusWorkspace | undefined;
+  /** The workspace of the folder in front, also when it has no manifest. */
+  active?(): Promise<AcadusWorkspace | undefined>;
   /** Fires when a workspace is added or removed. */
   readonly onDidChange: vscode.Event<unknown>;
 }
@@ -27,6 +29,8 @@ export interface ViewsHost {
   readonly context: vscode.ExtensionContext;
   readonly log: ViewsLog;
   readonly workspaces: WorkspaceSource;
+  /** The bundled files. */
+  readonly resources: Resources;
   /** Claim a view id so the shell registers no placeholder for it. */
   claimView(viewId: string): vscode.Disposable;
   /** Register the handler of a contributed command. */

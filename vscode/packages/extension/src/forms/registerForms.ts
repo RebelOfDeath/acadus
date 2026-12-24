@@ -45,6 +45,8 @@ export interface FormsService {
     preview: InitializePreviewSource;
     templates?: readonly TemplateInfo[];
     initial?: InitializeData['initial'];
+    /** The manuscript that is already in the folder. */
+    found?: InitializeData['found'];
     folderName?: string;
   }): Promise<InitializeValues | undefined>;
   /** Register Script as Producer (PRV-17). With no candidates the caller shows its own message instead. */
@@ -100,11 +102,12 @@ export function registerForms(context: FormsContext): FormsService {
       return panels;
     },
 
-    async initialize({ preview, templates, initial, folderName }) {
+    async initialize({ preview, templates, initial, found, folderName }) {
       const list = templates && templates.length > 0 ? templates : DEFAULT_TEMPLATES;
       const data: InitializeData = {
         templates: [...list],
         ...(initial ? { initial } : {}),
+        ...(found ? { found } : {}),
         ...(folderName ? { folderName } : {}),
       };
       const raw = await open(

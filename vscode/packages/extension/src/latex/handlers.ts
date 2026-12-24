@@ -9,7 +9,7 @@ import type { AcadusShell } from '../shell/AcadusShell';
  * which listens to every compile, so this handler only reports that none could start.
  */
 async function compile(shell: AcadusShell, argument?: unknown): Promise<void> {
-  const workspace = await targetWorkspace(shell, argument);
+  const workspace = await targetWorkspace(shell, argument, { allowUntracked: true });
   if (!workspace) return;
   const sync = workspace.tryGet(LaTeXPdfSyncServiceKey);
   const { prompts } = shell.platform;

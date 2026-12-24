@@ -3,7 +3,7 @@ import { COMMANDS } from './commands';
 import { type Fragment, mergeFragments } from './fragments';
 import { KEYBINDINGS } from './keybindings';
 import { MENUS, SUBMENUS } from './menus';
-import { VIEW_CONTAINER_ID, VIEWS, VIEWS_WELCOME } from './views';
+import { VIEW_CONTAINER_ID, VIEWS } from './views';
 import { WALKTHROUGH_ID, WALKTHROUGH_STEPS } from './walkthrough';
 
 type Json = Record<string, unknown>;
@@ -98,16 +98,11 @@ export function generateContributes(): Json {
         ...(view.initialSize ? { initialSize: view.initialSize } : {}),
       })),
     },
-    viewsWelcome: VIEWS_WELCOME.map((welcome) => ({
-      view: welcome.view,
-      contents: welcome.contents,
-      when: welcome.when,
-    })),
     walkthroughs: [
       {
         id: WALKTHROUGH_ID,
         title: 'Get started with Acadus',
-        description: 'Set up a project, bind a result to the manuscript and keep the PDF honest.',
+        description: 'Pick what you want to do. Every part of Acadus works without the others.',
         steps: WALKTHROUGH_STEPS.map((step) => ({
           id: step.id,
           title: step.title,

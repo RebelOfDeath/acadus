@@ -1,0 +1,22 @@
+{
+  "commands": [
+    {
+      "command": "acadus.setup",
+      "title": "Set Up a Feature…",
+      "category": "Acadus"
+    },
+    {
+      "command": "acadus.setup.experiments",
+      "title": "Set Up Experiments",
+      "category": "Acadus"
+    }
+  ],
+  "menus": {
+    "commandPalette": [
+      {
+        "command": "acadus.setup.experiments",
+        "when": "workspaceFolderCount > 0"
+      }
+    ]
+  }
+}

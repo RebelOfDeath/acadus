@@ -132,9 +132,74 @@
 }
 
 .ov-actions {
+  margin: 12px 0 4px;
+}
+
+.ov-jobs,
+.ov-available {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row of the first question: the whole row is the button. */
+.ov-job {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.ov-job {
+  cursor: pointer;
+}
+
+button.ov-job:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+button.ov-job:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.ov-job > .codicon {
+  margin-top: 2px;
+}
+
+.ov-job__title,
+.ov-job__summary {
+  display: block;
+}
+
+.ov-job__title {
+  font-weight: 600;
+}
+
+.ov-job__summary {
+  color: var(--vscode-descriptionForeground);
+}
+
+.ov-available {
+  margin-top: 0;
+}
+
+.ov-available__row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 4px 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 3px 0;
+}
+
+.ov-available__end {
+  display: flex;
+  gap: 8px;
 }

@@ -33,14 +33,42 @@ export interface GetStartedStep {
 
 export type StatusTone = 'error' | 'warning' | 'ok' | 'info';
 
+/** A feature of the shared list that is not in use here, with the one action it offers. */
+export interface AvailableFeature {
+  readonly id: string;
+  /** A codicon name. */
+  readonly icon: string;
+  readonly title: string;
+  readonly summary: string;
+  /** `Ready` or `Needs acadus-kb`. */
+  readonly status: string;
+  /** Missing when only the person can add what it needs. */
+  readonly link?: OverviewLink;
+  readonly topic: string;
+}
+
 export type OverviewState =
-  | { readonly kind: 'notSetUp' }
+  | {
+      /** The first screen: no Acadus project here yet. */
+      readonly kind: 'start';
+      /** Whether a folder is open. Without one every feature waits for it. */
+      readonly folderOpen: boolean;
+      /** `What do you want to do?` */
+      readonly question: string;
+      readonly hint: string;
+      /** The answers to the question. */
+      readonly jobs: readonly AvailableFeature[];
+      /** What this folder already uses, for example a knowledge base. */
+      readonly inUse: readonly OverviewFeature[];
+      readonly alsoAvailable: string;
+      readonly available: readonly AvailableFeature[];
+    }
   | {
       readonly kind: 'project';
       readonly name: string;
-      /** `3 artifacts from 2 producers, used 5 times in the manuscript`. */
-      readonly summary: string;
-      readonly status: {
+      /** `3 artifacts from 2 producers, used 5 times in the manuscript`. Missing when no manuscript is tracked. */
+      readonly summary?: string;
+      readonly status?: {
         readonly tone: StatusTone;
         readonly text: string;
         readonly link?: OverviewLink;
@@ -49,7 +77,10 @@ export type OverviewState =
       readonly pdfOutOfDate: boolean;
       /** The Get Started checklist, or `undefined` when dismissed or complete. */
       readonly getStarted: { readonly steps: readonly GetStartedStep[] } | undefined;
+      /** The features in use here. */
       readonly features: readonly OverviewFeature[];
+      readonly alsoAvailable: string;
+      readonly available: readonly AvailableFeature[];
     };
 
 export type OverviewProtocol = WithCommon<{

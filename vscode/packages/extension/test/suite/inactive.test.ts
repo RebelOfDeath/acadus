@@ -14,14 +14,13 @@ describe('in a folder without .acadus/manifest.yaml', () => {
     assert.equal(extension.isActive, false);
   });
 
-  it('contributes the Initialize command and the welcome content for the empty state (decision L6)', () => {
+  it('contributes the Overview without a condition, which asks what to do (decision L6)', () => {
     const commands = pkg.contributes.commands.map((c) => c.command);
     assert.ok(commands.includes('acadus.initializeProject'));
-    const welcome = pkg.contributes.viewsWelcome.find(
-      (w) => w.view === 'acadus.provenance' && w.when.includes('!acadus.hasManifest'),
-    );
-    assert.ok(welcome?.contents.includes('command:acadus.initializeProject'));
-    assert.ok(welcome?.contents.includes('command:acadus.knowledgeBase.setUp'));
+    const [overview, ...others] = pkg.contributes.views.acadus;
+    assert.equal(overview?.id, 'acadus.overview');
+    assert.equal('when' in overview, false);
+    assert.ok(others.every((view) => view.when?.includes('acadus.hasManifest')));
   });
 
   it('activates when one of its commands runs, and then does nothing in the background', async () => {

@@ -59,7 +59,7 @@ async function answer(host: FakeHost, method: string, result: unknown): Promise<
 const text = () => root.textContent ?? '';
 
 describe('Overview page', () => {
-  const project: OverviewState = {
+  const project: Extract<OverviewState, { kind: 'project' }> = {
     kind: 'project',
     name: 'iris-classification',
     summary: '26 artifacts from 2 producers, used 35 times in the manuscript',
@@ -97,7 +97,65 @@ describe('Overview page', () => {
         topic: 'declaring-artifacts',
       },
     ],
+    alsoAvailable: 'Also available',
+    available: [
+      {
+        id: 'pdf',
+        icon: 'file-pdf',
+        title: 'Compile and preview the PDF',
+        summary: 'See the PDF next to the .tex file.',
+        status: 'Needs a .tex file',
+        topic: 'binding-manuscript',
+      },
+      {
+        id: 'overleaf',
+        icon: 'cloud-upload',
+        title: 'Sync with Overleaf',
+        summary: 'Pull and push the manuscript.',
+        status: 'Ready',
+        link: { label: 'Connect…', command: 'acadus.connectOverleaf' },
+        topic: 'overleaf-sync',
+      },
+    ],
   };
+  const startState: Extract<OverviewState, { kind: 'start' }> = {
+    kind: 'start',
+    folderOpen: true,
+    question: 'What do you want to do?',
+    hint: 'Pick one.',
+    jobs: [{ ...project.available[1]!, status: 'Needs git' }, project.available[0]!],
+    inUse: [],
+    alsoAvailable: 'Also available',
+    available: project.available,
+  };
+
+  it('asks one question, starts a job from its row, and lists the rest with its state', async () => {
+    const host = await start(OverviewApp);
+    await push(host, 'state', startState);
+    expect(root.querySelector('h1')?.textContent).toBe('What do you want to do?');
+    const jobs = [...root.querySelectorAll<HTMLElement>('.ov-job')];
+    // A job that only the person can prepare is no button.
+    expect(jobs.map((job) => job.tagName)).toEqual(['BUTTON', 'DIV']);
+    expect(jobs[0]?.textContent).toContain('Needs git');
+    await click(jobs[0]!);
+    expect(host.lastRequest('command')?.params).toEqual({
+      id: 'acadus.connectOverleaf',
+      args: [],
+    });
+    const rows = [...root.querySelectorAll('.ov-available__row')];
+    expect(rows.map((row) => row.querySelectorAll('button').length)).toEqual([0, 1]);
+    expect(rows[0]?.textContent).toContain('Needs a .tex file');
+  });
+
+  it('asks for a folder first when none is open', async () => {
+    const host = await start(OverviewApp);
+    await push(host, 'state', { ...startState, folderOpen: false });
+    await click(root.querySelector('.ov-actions vscode-button') as HTMLElement);
+    expect(host.lastRequest('command')?.params).toEqual({
+      id: 'workbench.action.files.openFolder',
+      args: [],
+    });
+  });
 
   it('shows nothing until the host sends the state', async () => {
     await start(OverviewApp);
@@ -175,17 +233,6 @@ describe('Overview page', () => {
     expect(text()).not.toContain('The PDF is out of date');
   });
 
-  it('offers to initialize a folder that is not an Acadus project', async () => {
-    const host = await start(OverviewApp);
-    await push(host, 'state', { kind: 'notSetUp' });
-    expect(text()).toContain('This project is not an Acadus project yet');
-    await click(root.querySelector('vscode-button') as HTMLElement);
-    expect(host.lastRequest('command')?.params).toEqual({
-      id: 'acadus.initializeProject',
-      args: [],
-    });
-  });
-
   it('keeps headings in order so the page can be read by outline', async () => {
     const host = await start(OverviewApp);
     await push(host, 'state', project);
@@ -194,6 +241,7 @@ describe('Overview page', () => {
       'H2',
       'H2',
       'H3',
+      'H2',
     ]);
   });
 });

@@ -5,6 +5,7 @@ import {
   type OverleafSyncResult,
   overleafPushBlockedMessage,
   ProvenanceGraphServiceKey,
+  SetupServiceKey,
 } from '@acadus/core';
 import { notAvailableMessage } from '../commands/CommandRegistry';
 import { targetWorkspace } from '../commands/targets';
@@ -16,7 +17,14 @@ async function rebuildGraph(workspace: AcadusWorkspace): Promise<void> {
 }
 
 async function service(shell: AcadusShell, argument: unknown, title: string) {
-  const workspace = await targetWorkspace(shell, argument);
+  // The one connected folder of the window, else the usual choice.
+  const connected = shell.workspaces
+    .listAll()
+    .filter((each) => each.tryGet(OverleafSyncServiceKey)?.isConfigured() === true);
+  const workspace =
+    argument === undefined && connected.length === 1
+      ? connected[0]
+      : await targetWorkspace(shell, argument, { allowUntracked: true });
   if (!workspace) return undefined;
   const overleaf = workspace.tryGet(OverleafSyncServiceKey);
   if (!overleaf) {
@@ -38,9 +46,38 @@ function failed(shell: AcadusShell, result: OverleafSyncResult): void {
   });
 }
 
+/**
+ * Before a manuscript folder was ever chosen, take the one that holds the root document, so the sync works in a
+ * folder that is no Acadus project. When that is the project folder itself, everything in it would go to Overleaf,
+ * so the person decides. Resolves with false when they decline.
+ */
+async function useFoundManuscript(
+  shell: AcadusShell,
+  workspace: AcadusWorkspace,
+): Promise<boolean> {
+  const { settings, fs } = workspace.platform;
+  if (settings.inspect('acadus.manuscript.root').workspace !== undefined) return true;
+  const root = settings.get('acadus.manuscript.root').trim() || 'paper/';
+  if ((await fs.stat(workspace.resolve(...root.split('/').filter(Boolean)))) !== undefined)
+    return true;
+  const found = await workspace.get(SetupServiceKey).findManuscript();
+  if (!found) return true;
+  if (found.root === '.') {
+    const agreed = await shell.platform.prompts.confirm({
+      title: 'Sync the whole project folder?',
+      message: `${found.document} is in the project folder itself, so a push sends every file of this folder to Overleaf. To send the manuscript only, move it into a folder first.`,
+      level: 'danger',
+      confirmLabel: 'Sync Everything',
+    });
+    if (!agreed) return false;
+  }
+  await settings.update('acadus.manuscript.root', `${found.root}/`, 'workspace');
+  return true;
+}
+
 /** Connect the folder to an Overleaf project (ACT-25). The token goes to the keychain, never to a setting. */
 async function connect(shell: AcadusShell, argument?: unknown): Promise<void> {
-  const workspace = await targetWorkspace(shell, argument);
+  const workspace = await targetWorkspace(shell, argument, { allowUntracked: true });
   if (!workspace) return;
   const overleaf = workspace.tryGet(OverleafSyncServiceKey);
   const { prompts } = shell.platform;
@@ -58,20 +95,25 @@ async function connect(shell: AcadusShell, argument?: unknown): Promise<void> {
     validate: (text) => (text.trim() === '' ? 'Enter the git URL or the project id.' : undefined),
   });
   if (url === undefined) return;
-  const token = await prompts.input({
-    title: 'Overleaf git token',
-    prompt:
-      'Stored in the system keychain. Leave it empty to use the token stored for this project or the account default.',
-    password: true,
-  });
-  if (token === undefined) return;
+  if (!(await useFoundManuscript(shell, workspace))) return;
+  // A token that is already stored, or part of the link, is used without a question.
+  let token: string | undefined = '';
+  if (!(await overleaf.hasTokenFor(url))) {
+    token = await prompts.input({
+      title: 'Overleaf git token',
+      prompt:
+        'Overleaf menu, Git, or Account settings. Stored in the system keychain. It can stay empty for now.',
+      password: true,
+    });
+    if (token === undefined) return;
+  }
   try {
     const connection = await overleaf.connect(url, token);
     void prompts.notify({
       level: 'info',
       message: 'Connected to Overleaf',
       detail: connection.tokenStored
-        ? connection.remoteUrl
+        ? `${connection.remoteUrl}\nIt syncs with the folder ${connection.syncRoot === '' ? 'of the project' : connection.syncRoot}.`
         : `${connection.remoteUrl}\nNo token is stored yet. Pull and push need one.`,
     });
   } catch (error) {

@@ -106,7 +106,7 @@ export const KB_HANDLERS = {
    * lists the knowledge base's ideas when there is none.
    */
   'acadus.trajectory.show': (shell: AcadusShell, argument?: unknown) =>
-    withWorkspace(shell, argument, [], async (ws) => {
+    withKnowledgeBaseFolder(shell, argument, [], async (ws) => {
       const target = commandTarget(argument);
       const experiment = experimentIdFrom(argument);
       const file =

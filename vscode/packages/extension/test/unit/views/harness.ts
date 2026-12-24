@@ -1,4 +1,9 @@
 import {
+  featureState,
+  type SetupCatalogue,
+  type SetupFact,
+  SetupServiceKey,
+  type SetupStatus,
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
   type AcadusWorkspace,
@@ -6,13 +11,41 @@ import {
   type ProvenanceGraph,
   type StaleStatus,
 } from '@acadus/core';
-import { createTestWorkspace } from '@acadus/core/testing';
+import { createTestWorkspace, sourceResources } from '@acadus/core/testing';
+import features from '../../../../core/resources/setup/features.json' with { type: 'json' };
+import type { StartContext } from '../../../src/views/overview/OverviewController';
 import type { ProjectHub } from '../../../src/views/ProjectHub';
 import { ProjectModel } from '../../../src/views/ProjectModel';
 import { defaultPorts } from '../../../src/views/defaultPorts';
 import type { ViewPorts } from '../../../src/views/ports';
 import type { WebviewLike } from '../../../src/views/messaging';
 import type { ControllerEnvironment } from '../../../src/views/ViewController';
+
+/** The shared list of features when `facts` hold. */
+export function setupStatus(...facts: SetupFact[]): SetupStatus {
+  const catalogue = features as SetupCatalogue;
+  return {
+    catalogue,
+    features: catalogue.features.map((feature) => ({
+      feature,
+      state: featureState(catalogue, feature, new Set(facts)),
+    })),
+  };
+}
+
+/** The Overview's view of a window without a project: the folder of `workspace`, or no folder. */
+export function startContext(workspace?: AcadusWorkspace): StartContext & { fire(): void } {
+  const listeners = new Set<() => void>();
+  return {
+    workspace: () => Promise.resolve(workspace),
+    resources: sourceResources(),
+    onDidChange: (listener) => {
+      listeners.add(listener);
+      return { dispose: () => void listeners.delete(listener) };
+    },
+    fire: () => listeners.forEach((listener) => listener()),
+  };
+}
 
 /** A webview the tests drive: it records what the host posts and lets a test send messages as the page. */
 export class FakeWebview implements WebviewLike {
@@ -118,6 +151,8 @@ export function testProject(
     stale?: StaleStatus[];
     problems?: ManifestProblem[];
     ports?: Partial<ViewPorts>;
+    /** What the setup service finds. Default: a project with a tracked manuscript. */
+    facts?: SetupFact[];
   } = {},
 ): TestProject {
   const state = {
@@ -136,6 +171,21 @@ export function testProject(
             ({
               graph: () => state.graph,
               problems: () => state.problems,
+            }) as never,
+        );
+        registry.register(
+          SetupServiceKey,
+          (ws) =>
+            ({
+              status: () =>
+                Promise.resolve(
+                  setupStatus(
+                    ...(options.facts ?? ['project', 'tracked-manuscript']),
+                    ...(ws.platform.settings.get('acadus.overleaf.remoteUrl') !== ''
+                      ? (['overleaf'] as const)
+                      : []),
+                  ),
+                ),
             }) as never,
         );
         registry.register(
@@ -175,6 +225,10 @@ export function testProject(
       return { dispose: () => held.forEach((d) => d.dispose()) };
     },
   } as unknown as ProjectHub;
+  if (options.facts && !options.facts.includes('project')) {
+    // The hub has a context only for a folder with a manifest.
+    Object.assign(hub, { context: undefined, workspace: undefined });
+  }
   return {
     test,
     workspace,

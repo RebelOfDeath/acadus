@@ -313,6 +313,16 @@ export class OverleafSyncService {
     };
   }
 
+  /** Whether {@link connect} would find a token for `input` without being given one. */
+  async hasTokenFor(input: string): Promise<boolean> {
+    const credentials = this.workspace.get(OverleafCredentialsKey);
+    const token =
+      embeddedOverleafToken(input.trim()) ??
+      (await credentials.resolveToken(normalizeOverleafUrl(input.trim()))) ??
+      (await credentials.resolveDefaultToken());
+    return token !== undefined;
+  }
+
   /** Append the shadow clone to `.gitignore` so it never lands in the user's repository. Kotlin: `ensureShadowIgnored`. */
   async ensureShadowIgnored(): Promise<void> {
     await ensureGitignoreEntry(

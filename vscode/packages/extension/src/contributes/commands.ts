@@ -23,6 +23,7 @@ export interface CommandSpec {
 /** For commands that only work with the acadus-exp runner. */
 const HAS_EXP_RUNNER = 'acadus.hasManifest && acadus.runnerIsExp';
 const HAS_MANIFEST = 'acadus.hasManifest';
+const HAS_FOLDER = 'workspaceFolderCount > 0';
 const HAS_DIR = 'acadus.hasAcadusDir';
 
 /** The views with a help button in their title. */
@@ -168,7 +169,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     id: 'acadus.compile',
     title: 'Compile Manuscript',
     icon: '$(play-circle)',
-    palette: HAS_MANIFEST,
+    palette: HAS_FOLDER,
     act: 'ACT-82',
   },
   {
@@ -188,13 +189,13 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     id: 'acadus.checkCitations',
     title: 'Check Citations',
-    palette: HAS_MANIFEST,
+    palette: HAS_FOLDER,
     act: 'ACT-09',
   },
   {
     id: 'acadus.searchZoteroLibrary',
     title: 'Zotero Library…',
-    palette: HAS_MANIFEST,
+    palette: HAS_FOLDER,
     act: 'ACT-10',
   },
   {
@@ -239,7 +240,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     id: 'acadus.zotero.testConnection',
     title: 'Test Zotero Connection',
-    palette: HAS_DIR,
+    palette: HAS_FOLDER,
     act: 'ACT-107',
   },
   { id: 'acadus.knowledgeBase.open', title: 'Open Knowledge Base', act: 'ACT-11' },
@@ -394,7 +395,12 @@ export const COMMANDS: readonly CommandSpec[] = [
     act: 'ACT-24',
   },
   // Overleaf
-  { id: 'acadus.connectOverleaf', title: 'Connect to Overleaf…', palette: HAS_DIR, act: 'ACT-25' },
+  {
+    id: 'acadus.connectOverleaf',
+    title: 'Connect to Overleaf…',
+    palette: HAS_FOLDER,
+    act: 'ACT-25',
+  },
   {
     id: 'acadus.pullFromOverleaf',
     title: 'Pull from Overleaf',
@@ -411,7 +417,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     id: 'acadus.openSkillRegistry',
     title: 'Open Skill Registry…',
-    palette: HAS_DIR,
+    palette: HAS_FOLDER,
     act: 'ACT-28',
   },
   { id: 'acadus.agents.checkEngine', title: 'Check Agent Engine…', act: 'ACT-109' },
@@ -427,8 +433,8 @@ export const COMMANDS: readonly CommandSpec[] = [
     palette: HAS_EXP_RUNNER,
     act: 'ACT-87',
   },
-  { id: 'acadus.mcp.connectAgents', title: 'Connect Agents', palette: HAS_MANIFEST, act: 'L16' },
-  { id: 'acadus.mcp.rotateToken', title: 'Rotate MCP Token', palette: HAS_MANIFEST, act: 'L16' },
+  { id: 'acadus.mcp.connectAgents', title: 'Connect Agents', palette: HAS_FOLDER, act: 'L16' },
+  { id: 'acadus.mcp.rotateToken', title: 'Rotate MCP Token', palette: HAS_FOLDER, act: 'L16' },
   { id: 'acadus.openSettings', title: 'Open Acadus Settings…', act: 'ACT-29' },
   { id: 'acadus.openDocs', title: 'Open Acadus Documentation', act: 'ACT-30' },
   {
@@ -450,7 +456,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   { id: 'acadus.showLog', title: 'Show Log', act: 'XC-64' },
   { id: 'acadus.getStarted', title: 'Get Started', act: 'ACT-48' },
   // Views
-  { id: 'acadus.overview', title: 'Show Overview', palette: HAS_MANIFEST, act: 'ACT-47' },
+  { id: 'acadus.overview', title: 'Show Overview', act: 'ACT-47' },
   { id: 'acadus.provenance', title: 'Show Provenance', palette: HAS_MANIFEST, act: 'ACT-49' },
   { id: 'acadus.issues', title: 'Show Issues', palette: HAS_MANIFEST, act: 'ACT-54' },
   { id: 'acadus.runs', title: 'Show Runs', palette: HAS_MANIFEST, act: 'ACT-55' },

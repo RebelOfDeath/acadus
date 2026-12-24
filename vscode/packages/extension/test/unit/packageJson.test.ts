@@ -8,7 +8,9 @@ import { applyGenerated, generateContributes } from '../../src/contributes/gener
 import { readFragments } from '../../src/contributes/readFragments';
 import { KEYBINDINGS } from '../../src/contributes/keybindings';
 import { MENUS, SUBMENUS, VIEW_IDS } from '../../src/contributes/menus';
-import { VIEW_CONTAINER_ID, VIEWS, VIEWS_WELCOME } from '../../src/contributes/views';
+import type { SetupCatalogue } from '@acadus/core';
+import features from '../../../core/resources/setup/features.json' with { type: 'json' };
+import { VIEW_CONTAINER_ID, VIEWS } from '../../src/contributes/views';
 import { WALKTHROUGH_ID, WALKTHROUGH_STEPS } from '../../src/contributes/walkthrough';
 
 interface MenuEntry {
@@ -39,7 +41,6 @@ interface ExtensionManifest {
       string,
       { id: string; name: string; type?: string; when?: string; visibility?: string }[]
     >;
-    viewsWelcome: { view: string; contents: string; when: string }[];
     walkthroughs: { id: string; steps: { id: string; media: { markdown: string } }[] }[];
     configuration: { title: string; order: number; properties: Record<string, unknown> }[];
   };
@@ -278,7 +279,6 @@ describe('extension package.json', () => {
           .flat()
           .map((i) => i.when),
         ...base.keybindings.map((k) => k.when),
-        ...base.viewsWelcome.map((w) => w.when),
         ...Object.values(base.views)
           .flat()
           .map((v) => v.when),
@@ -378,21 +378,11 @@ describe('extension package.json', () => {
       ]);
     });
 
-    it('show only Provenance without a manifest, and give it the welcome content', () => {
+    it('show only the Overview without a manifest: it has the first question', () => {
       const views = base.views[VIEW_CONTAINER_ID] ?? [];
       expect(views.filter((v) => v.when === undefined).map((v) => v.id)).toEqual([
-        'acadus.provenance',
+        'acadus.overview',
       ]);
-      const welcome = base.viewsWelcome.filter((w) => w.view === 'acadus.provenance');
-      const noManifest = welcome.find((w) => w.when.includes('!acadus.hasManifest'));
-      expect(noManifest?.contents).toContain('(command:acadus.initializeProject)');
-      expect(noManifest?.contents).toContain('acadus.getStarted');
-      // One button: only the Initialize link stands alone on its line.
-      const buttons = (noManifest?.contents ?? '')
-        .split('\n')
-        .filter((line) => /^\[[^\]]+\]\([^)]+\)$/.test(line.trim()));
-      expect(buttons).toEqual(['[Initialize Research Project](command:acadus.initializeProject)']);
-      expect(VIEWS_WELCOME.length).toBe(base.viewsWelcome.length);
     });
 
     it('declare a monochrome activity bar icon', async () => {
@@ -412,11 +402,28 @@ describe('extension package.json', () => {
     });
 
     it('calls only commands that exist', () => {
-      for (const step of WALKTHROUGH_STEPS) {
-        for (const [, id] of step.description.matchAll(/\(command:(acadus\.[A-Za-z.]+)\)/g)) {
-          expect(COMMAND_IDS.has(id ?? ''), id).toBe(true);
-        }
+      const known = new Set(manifest.contributes.commands.map((command) => command.command));
+      const links = WALKTHROUGH_STEPS.flatMap((step) => [
+        ...step.description.matchAll(/\(command:(acadus\.[A-Za-z.]+)\?([^)]*)\)/g),
+      ]);
+      expect(links).toHaveLength(features.features.length);
+      for (const [, id, args] of links) {
+        expect(known.has(id ?? ''), id).toBe(true);
+        const [feature] = JSON.parse(decodeURIComponent(args ?? '')) as string[];
+        expect(features.features.map((each) => each.id)).toContain(feature);
       }
+    });
+  });
+
+  describe('the shared list of features', () => {
+    it('names only commands of this extension', () => {
+      const known = new Set(manifest.contributes.commands.map((command) => command.command));
+      const { features: entries, needs } = features as unknown as SetupCatalogue;
+      const actions = [
+        ...entries.flatMap((each) => [each.vscode.start, each.vscode.open]),
+        ...Object.values(needs).map((need) => need.fix?.vscode),
+      ].flatMap((action) => (action ? [action.command] : []));
+      for (const id of actions) expect(known.has(id), id).toBe(true);
     });
   });
 

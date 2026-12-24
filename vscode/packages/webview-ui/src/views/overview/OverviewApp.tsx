@@ -1,10 +1,10 @@
 import { Button } from '../../kit/components/Button';
-import { EmptyState } from '../../kit/components/EmptyState';
 import { Icon } from '../../kit/components/Icon';
 import { IconButton } from '../../kit/components/IconButton';
 import { LinkButton } from '../../kit/components/LinkButton';
 import { useCommand, useHostEvent, useClient } from '../../kit/host';
 import type {
+  AvailableFeature,
   GetStartedStep,
   OverviewFeature,
   OverviewLink,
@@ -120,29 +120,151 @@ function Feature(props: {
   );
 }
 
+/** One answer to the first question: the job, what it does, and what it still needs. */
+function Job(props: { job: AvailableFeature; run: (link: OverviewLink) => void }) {
+  const { job } = props;
+  const needs = job.status.startsWith('Needs');
+  const text = (
+    <>
+      <Icon name={job.icon} />
+      <span class="ov-job__text">
+        <span class="ov-job__title">{job.title}</span>
+        <span class="ov-job__summary">{job.summary}</span>
+        {needs ? <span class="ov-job__summary">{job.status}</span> : null}
+      </span>
+    </>
+  );
+  const { link } = job;
+  return (
+    <li>
+      {link ? (
+        <button type="button" class="ov-job" onClick={() => props.run(link)}>
+          {text}
+        </button>
+      ) : (
+        <div class="ov-job ov-job--waiting">{text}</div>
+      )}
+    </li>
+  );
+}
+
+/** The features that are not in use: one line each, with the state and the action that starts it. */
+function Available(props: {
+  title: string;
+  features: readonly AvailableFeature[];
+  run: (link: OverviewLink) => void;
+}) {
+  if (props.features.length === 0) return null;
+  return (
+    <section aria-labelledby="ov-available">
+      <h2 id="ov-available" class="ov-group">
+        {props.title}
+      </h2>
+      <ul class="ov-available">
+        {props.features.map((feature) => (
+          <li key={feature.id} class="ov-available__row" title={feature.summary}>
+            <span>{feature.title}</span>
+            <span class="ov-available__end">
+              {feature.status ? <span class="acadus-muted">{feature.status}</span> : null}
+              {feature.link ? (
+                <LinkButton onClick={() => props.run(feature.link as OverviewLink)}>
+                  {feature.link.label}
+                </LinkButton>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function InUse(props: {
+  features: readonly OverviewFeature[];
+  run: (link: OverviewLink) => void;
+  learnMore: (topic: string) => void;
+}) {
+  if (props.features.length === 0) return null;
+  return (
+    <>
+      <h2 class="ov-group">In use</h2>
+      {props.features.map((feature) => (
+        <Feature key={feature.id} feature={feature} run={props.run} learnMore={props.learnMore} />
+      ))}
+    </>
+  );
+}
+
+function Footer() {
+  const command = useCommand();
+  return (
+    <footer class="ov-footer">
+      <LinkButton onClick={() => command('acadus.openDocs')}>Documentation</LinkButton>
+      <LinkButton onClick={() => command('acadus.openSettings')}>Settings</LinkButton>
+      <LinkButton onClick={() => command('acadus.about')}>About Acadus</LinkButton>
+    </footer>
+  );
+}
+
+/** The first screen: one question, then the rest of the list. */
+function Start(props: { state: Extract<OverviewState, { kind: 'start' }> }) {
+  const { state } = props;
+  const command = useCommand();
+  const run = (link: OverviewLink) => command(link.command, ...(link.args ?? []));
+  return (
+    <div class="ov">
+      <h1 class="ov-header__name">{state.question}</h1>
+      <p class="acadus-muted">
+        {state.folderOpen ? state.hint : 'Open the folder of your paper or project first.'}
+      </p>
+      {state.folderOpen ? null : (
+        <div class="ov-actions">
+          <Button onClick={() => command('workbench.action.files.openFolder')}>Open Folder</Button>
+        </div>
+      )}
+      <ul class="ov-jobs">
+        {state.jobs.map((job) => (
+          <Job key={job.id} job={job} run={run} />
+        ))}
+      </ul>
+      <InUse
+        features={state.inUse}
+        run={run}
+        learnMore={(topic) => command('acadus.openDocs', topic)}
+      />
+      <Available title={state.alsoAvailable} features={state.available} run={run} />
+      <Footer />
+    </div>
+  );
+}
+
 function ProjectOverview(props: { state: Extract<OverviewState, { kind: 'project' }> }) {
   const { state } = props;
   const command = useCommand();
   const client = useClient<OverviewProtocol>();
   const run = (link: OverviewLink) => command(link.command, ...(link.args ?? []));
-  const status = TONE_ICON[state.status.tone];
   return (
     <div class="ov">
       <header class="ov-header">
         <h1 class="ov-header__name">{state.name}</h1>
-        <p class="acadus-muted">{state.summary}</p>
-        <p class="ov-status">
-          <Icon name={status.icon} tone={status.tone} />
-          <span class="ov-status__text">
-            {state.status.text}
-            {state.status.link ? (
-              <>
-                {' '}
-                <Links links={[state.status.link]} run={run} />
-              </>
-            ) : null}
-          </span>
-        </p>
+        {state.summary ? <p class="acadus-muted">{state.summary}</p> : null}
+        {state.status ? (
+          <p class="ov-status">
+            <Icon
+              name={TONE_ICON[state.status.tone].icon}
+              tone={TONE_ICON[state.status.tone].tone}
+            />
+            <span class="ov-status__text">
+              {state.status.text}
+              {state.status.link ? (
+                <>
+                  {' '}
+                  <Links links={[state.status.link]} run={run} />
+                </>
+              ) : null}
+            </span>
+          </p>
+        ) : null}
         {state.pdfOutOfDate ? (
           <p class="ov-status">
             <Icon name="warning" tone="warning" />
@@ -162,45 +284,19 @@ function ProjectOverview(props: { state: Extract<OverviewState, { kind: 'project
           }}
         />
       ) : null}
-      <h2 class="ov-group">Features</h2>
-      {state.features.map((feature) => (
-        <Feature
-          key={feature.id}
-          feature={feature}
-          run={run}
-          learnMore={(topic) => command('acadus.openDocs', topic)}
-        />
-      ))}
-      <footer class="ov-footer">
-        <LinkButton onClick={() => command('acadus.openDocs')}>Documentation</LinkButton>
-        <LinkButton onClick={() => command('acadus.openSettings')}>Settings</LinkButton>
-        <LinkButton onClick={() => command('acadus.about')}>About Acadus</LinkButton>
-      </footer>
+      <InUse
+        features={state.features}
+        run={run}
+        learnMore={(topic) => command('acadus.openDocs', topic)}
+      />
+      <Available title={state.alsoAvailable} features={state.available} run={run} />
+      <Footer />
     </div>
   );
 }
 
 export function OverviewApp() {
   const state = useHostEvent<OverviewProtocol, 'state'>('state');
-  const command = useCommand();
   if (!state) return null;
-  if (state.kind === 'notSetUp') {
-    return (
-      <div class="ov">
-        <EmptyState title="This project is not an Acadus project yet" icon="beaker">
-          Initializing creates .acadus/ with the manifest, a manuscript from a plain or venue
-          template, and the instructions AI agents need. Nothing existing is overwritten.
-        </EmptyState>
-        <div class="ov-actions">
-          <Button onClick={() => command('acadus.initializeProject')}>
-            Initialize Research Project…
-          </Button>
-          <LinkButton onClick={() => command('acadus.openDocs', 'quickstart')}>
-            Getting started
-          </LinkButton>
-        </div>
-      </div>
-    );
-  }
-  return <ProjectOverview state={state} />;
+  return state.kind === 'start' ? <Start state={state} /> : <ProjectOverview state={state} />;
 }

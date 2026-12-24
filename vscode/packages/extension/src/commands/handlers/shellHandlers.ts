@@ -7,7 +7,7 @@ import type { AcadusShell } from '../../shell/AcadusShell';
 import { notAvailableMessage } from '../CommandRegistry';
 import { targetWorkspace } from '../targets';
 
-/** The extension's id, `<publisher>.<name>`, for the settings filter and the walkthrough. */
+/** The extension's id, `<publisher>.<name>`, for the settings filter. */
 function extensionId(shell: AcadusShell): string {
   return shell.context.extension.id;
 }
@@ -54,12 +54,9 @@ async function focusView(viewId: string): Promise<void> {
   await vscode.commands.executeCommand(`${viewId}.focus`);
 }
 
-async function getStarted(shell: AcadusShell): Promise<void> {
-  await vscode.commands.executeCommand(
-    'workbench.action.openWalkthrough',
-    `${extensionId(shell)}#acadus.getStarted`,
-    false,
-  );
+/** The first question and the list of features are in the Overview, in every folder. */
+async function getStarted(): Promise<void> {
+  await focusView('acadus.overview');
 }
 
 /** Store the HTTP rewrite backend's API key in the OS keychain (parity item RWR-16). The key never goes into a setting. */

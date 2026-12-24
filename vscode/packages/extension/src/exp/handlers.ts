@@ -15,7 +15,7 @@ async function workspaceWith<T>(
   title: string,
   pick: (workspace: AcadusWorkspace) => T | undefined,
 ): Promise<{ workspace: AcadusWorkspace; service: T } | undefined> {
-  const workspace = await targetWorkspace(shell, argument);
+  const workspace = await targetWorkspace(shell, argument, { allowUntracked: true });
   if (!workspace) return undefined;
   const service = pick(workspace);
   if (service === undefined) {

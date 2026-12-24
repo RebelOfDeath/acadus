@@ -40,7 +40,8 @@ export function computeContextKeys(folders: readonly FolderFacts[]): ProjectCont
   return {
     'acadus.hasManifest': tracked.length > 0,
     'acadus.hasAcadusDir': folders.some((folder) => folder.hasAcadusDir),
-    'acadus.overleafConnected': tracked.some(
+    // Overleaf needs no Acadus project.
+    'acadus.overleafConnected': folders.some(
       (folder) => folder.overleafRemoteUrl.trim().length > 0,
     ),
     'acadus.runnerIsExp': tracked.some((folder) => folder.runner === 'acadus-exp'),

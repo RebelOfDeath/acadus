@@ -1251,6 +1251,16 @@
         "icon": "$(split-horizontal)"
       },
       {
+        "command": "acadus.setup",
+        "title": "Set Up a Feature…",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.setup.experiments",
+        "title": "Set Up Experiments",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.tikz.edit",
         "title": "Edit TikZ Diagram",
         "category": "Acadus",
@@ -1389,7 +1399,7 @@
         },
         {
           "command": "acadus.compile",
-          "when": "acadus.hasManifest"
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "acadus.openPdfPreview",
@@ -1401,11 +1411,11 @@
         },
         {
           "command": "acadus.checkCitations",
-          "when": "acadus.hasManifest"
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "acadus.searchZoteroLibrary",
-          "when": "acadus.hasManifest"
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "acadus.zotero.refresh",
@@ -1437,7 +1447,7 @@
         },
         {
           "command": "acadus.zotero.testConnection",
-          "when": "acadus.hasAcadusDir"
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "acadus.knowledgeBase.openHosted",
@@ -1541,7 +1551,7 @@
         },
         {
           "command": "acadus.connectOverleaf",
-          "when": "acadus.hasAcadusDir"
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "acadus.pullFromOverleaf",
@@ -1553,7 +1563,7 @@
         },
         {
           "command": "acadus.openSkillRegistry",
-          "when": "acadus.hasAcadusDir"
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "acadus.useBuiltInRunner",
@@ -1561,11 +1571,11 @@
         },
         {
           "command": "acadus.mcp.connectAgents",
-          "when": "acadus.hasManifest"
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "acadus.mcp.rotateToken",
-          "when": "acadus.hasManifest"
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "acadus.openDocsForView",
@@ -1594,10 +1604,6 @@
         {
           "command": "acadus.openDocsForView.zotero",
           "when": "false"
-        },
-        {
-          "command": "acadus.overview",
-          "when": "acadus.hasManifest"
         },
         {
           "command": "acadus.provenance",
@@ -1700,6 +1706,10 @@
           "when": "activeWebviewPanelId == 'acadus.review'"
         },
         {
+          "command": "acadus.setup.experiments",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
           "command": "acadus.tikz.edit",
           "when": "resourceExtname == .tikz || editorLangId == latex"
         },
@@ -1715,7 +1725,7 @@
       "view/title": [
         {
           "command": "acadus.regenerateAllStale",
-          "when": "view == acadus.overview",
+          "when": "view == acadus.overview && acadus.hasManifest",
           "group": "navigation@1"
         },
         {
@@ -2001,7 +2011,6 @@
         },
         {
           "command": "acadus.compile",
-          "when": "acadus.hasManifest",
           "group": "3_manuscript@1"
         },
         {
@@ -2011,7 +2020,6 @@
         },
         {
           "command": "acadus.checkCitations",
-          "when": "acadus.hasManifest",
           "group": "3_manuscript@3"
         },
         {
@@ -2026,7 +2034,6 @@
         },
         {
           "command": "acadus.searchZoteroLibrary",
-          "when": "acadus.hasManifest",
           "group": "4_literature@1"
         },
         {
@@ -2045,7 +2052,6 @@
         },
         {
           "command": "acadus.connectOverleaf",
-          "when": "acadus.hasAcadusDir",
           "group": "6_overleaf@1"
         },
         {
@@ -2422,12 +2428,12 @@
           "id": "acadus.overview",
           "name": "Overview",
           "type": "webview",
-          "when": "acadus.hasManifest",
           "initialSize": 2
         },
         {
           "id": "acadus.provenance",
           "name": "Provenance",
+          "when": "acadus.hasManifest",
           "initialSize": 3
         },
         {
@@ -2459,139 +2465,32 @@
         }
       ]
     },
-    "viewsWelcome": [
-      {
-        "view": "acadus.provenance",
-        "contents": "Open a folder to use Acadus. It keeps a LaTeX manuscript in step with the code that produced its results.\n[Open Folder](command:workbench.action.files.openFolder)",
-        "when": "workspaceFolderCount == 0"
-      },
-      {
-        "view": "acadus.provenance",
-        "contents": "Acadus keeps a LaTeX manuscript in step with the code that produced its results. This folder has no Acadus project yet.\n[Initialize Research Project](command:acadus.initializeProject)\nNew to Acadus? Follow the [walkthrough](command:workbench.action.openWalkthrough?%22acadus.acadus%23acadus.getStarted%22) or [read the documentation](command:acadus.openDocs). If you used Acadus in PyCharm, [import its settings](command:acadus.importPyCharmSettings).\nOnly want a knowledge base of your papers? It needs no Acadus project: [set one up or open it](command:acadus.knowledgeBase.setUp).",
-        "when": "workspaceFolderCount > 0 && !acadus.hasManifest"
-      },
-      {
-        "view": "acadus.provenance",
-        "when": "acadus.hasManifest",
-        "contents": "No producers declared yet.\n[Register a producer](command:acadus.registerProducer)"
-      }
-    ],
     "walkthroughs": [
       {
         "id": "acadus.getStarted",
         "title": "Get started with Acadus",
-        "description": "Set up a project, bind a result to the manuscript and keep the PDF honest.",
+        "description": "Pick what you want to do. Every part of Acadus works without the others.",
         "steps": [
           {
-            "id": "acadus.step.initialize",
-            "title": "Initialize the project",
-            "description": "Create the `.acadus` folder, the manuscript folder and an example producer in this folder.\n[Initialize Research Project](command:acadus.initializeProject)",
+            "id": "acadus.step.start",
+            "title": "What do you want to do?",
+            "description": "Pick one. It sets up only what it needs, and you can add the others later.\n[Keep the numbers in my paper current](command:acadus.setup?%5B%22numbers%22%5D). Rerun scripts when code or data changes, and update the values and figures in the LaTeX text.\n[Check my references](command:acadus.setup?%5B%22references%22%5D). See whether each entry in the .bib file is a real paper with the right title, authors, year and venue.\n[Draw a figure](command:acadus.setup?%5B%22figures%22%5D). Draw a TikZ diagram in a visual editor, and keep it as LaTeX source.\n[Ask my papers](command:acadus.setup?%5B%22papers%22%5D). Turn the PDFs you read into a knowledge base that answers with quotes.\n[Run experiments](command:acadus.setup?%5B%22experiments%22%5D). Run sweeps over parameters and seeds on this computer or a remote one, and compare them.\n[Sync with Overleaf](command:acadus.setup?%5B%22overleaf%22%5D). Pull and push the manuscript through Overleaf's git link, and review conflicts.",
             "media": {
-              "markdown": "media/walkthrough/initialize.md"
+              "markdown": "media/walkthrough/start.md"
             },
             "completionEvents": [
-              "onContext:acadus.hasManifest"
+              "onStepSelected"
             ]
           },
           {
-            "id": "acadus.step.settings",
-            "title": "Review your settings",
-            "description": "Check the LaTeX engine, the AI rewrite backend and the runner. Used the Acadus plugin for PyCharm? Import the settings you had there.\n[Open Acadus Settings](command:acadus.openSettings)\n[Import Settings from PyCharm](command:acadus.importPyCharmSettings)",
+            "id": "acadus.step.more",
+            "title": "Also available",
+            "description": "[Compile and preview the PDF](command:acadus.setup?%5B%22pdf%22%5D). See the PDF next to the .tex file, with search in both directions.\n[Add references from Zotero](command:acadus.setup?%5B%22zotero%22%5D). Search the Zotero app on this computer and add entries to the .bib file.\n[Reword sentences when a number changes](command:acadus.setup?%5B%22rewrites%22%5D). An AI model proposes the new wording and you approve or discard it.\n[Check that the text still holds](command:acadus.setup?%5B%22rules%22%5D). A rule on a sentence, such as \"ours is better than the baseline\", is checked against the results.\n[Move to another venue template](command:acadus.setup?%5B%22template%22%5D). Change the manuscript to the style of another venue and review each change.\n[Work out ideas and plans](command:acadus.setup?%5B%22ideas%22%5D). Ground an idea in your papers, plan the experiment and follow it to a result.\n[Let coding agents use Acadus](command:acadus.setup?%5B%22agents%22%5D). Give Claude Code, Codex and other agents the Acadus tools for this folder.",
             "media": {
-              "markdown": "media/walkthrough/settings.md"
+              "markdown": "media/walkthrough/more.md"
             },
             "completionEvents": [
-              "onCommand:acadus.openSettings",
-              "onCommand:acadus.importPyCharmSettings"
-            ]
-          },
-          {
-            "id": "acadus.step.ai",
-            "title": "Choose the AI backend and its key",
-            "description": "Pick the backend that proposes rewritten sentences, then store its API key and test the connection. Optional: with the backend `none` values still update.\n[Open AI Rewrite Settings](command:workbench.action.openSettings?%5B%22acadus.ai.backend%22%5D)\n[Set AI Rewrite API Key](command:acadus.setApiKey)\n[Test AI Rewrite Connection](command:acadus.rewrite.testConnection)",
-            "media": {
-              "markdown": "media/walkthrough/ai.md"
-            },
-            "completionEvents": [
-              "onCommand:acadus.setApiKey",
-              "onCommand:acadus.rewrite.testConnection"
-            ]
-          },
-          {
-            "id": "acadus.step.toolchain",
-            "title": "Check your LaTeX toolchain",
-            "description": "Acadus compiles the manuscript with latexmk. Check that it is installed, or open the install page for your system.\n[Validate LaTeX Toolchain](command:acadus.latex.validateToolchain)",
-            "media": {
-              "markdown": "media/walkthrough/toolchain.md"
-            },
-            "completionEvents": [
-              "onCommand:acadus.latex.validateToolchain"
-            ]
-          },
-          {
-            "id": "acadus.step.producer",
-            "title": "Register a producer",
-            "description": "A producer is a script that writes a figure or a number. Pick a script (Python, R, Julia, MATLAB or Octave, Stata) and declare what it writes.\n[Register as Producer](command:acadus.registerProducer)",
-            "media": {
-              "markdown": "media/walkthrough/producer.md"
-            },
-            "completionEvents": [
-              "onCommand:acadus.registerProducer"
-            ]
-          },
-          {
-            "id": "acadus.step.bind",
-            "title": "Bind a value in the manuscript",
-            "description": "Put `\\acadusvalue{id}` where a number belongs, or bind a figure with a `% acadus:figure id=...` comment above `\\includegraphics`.",
-            "media": {
-              "markdown": "media/walkthrough/bind.md"
-            },
-            "completionEvents": [
-              "onCommand:acadus.bindFigure"
-            ]
-          },
-          {
-            "id": "acadus.step.regenerate",
-            "title": "Regenerate and review",
-            "description": "Run the stale producers. Acadus proposes the changed sentences and you approve each one.\n[Regenerate All Stale Artifacts](command:acadus.regenerateAllStale)",
-            "media": {
-              "markdown": "media/walkthrough/regenerate.md"
-            },
-            "completionEvents": [
-              "onCommand:acadus.regenerateAllStale"
-            ]
-          },
-          {
-            "id": "acadus.step.compile",
-            "title": "Compile the PDF",
-            "description": "Compile the manuscript and open the preview next to the source.\n[Compile Manuscript](command:acadus.compile)",
-            "media": {
-              "markdown": "media/walkthrough/compile.md"
-            },
-            "completionEvents": [
-              "onCommand:acadus.compile"
-            ]
-          },
-          {
-            "id": "acadus.step.overleaf",
-            "title": "Connect Overleaf (optional)",
-            "description": "Sync the manuscript with an Overleaf project. The command asks for its git URL and your Overleaf git token.\n[Connect to Overleaf](command:acadus.connectOverleaf)",
-            "media": {
-              "markdown": "media/walkthrough/overleaf.md"
-            },
-            "completionEvents": [
-              "onContext:acadus.overleafConnected"
-            ]
-          },
-          {
-            "id": "acadus.step.knowledgeBase",
-            "title": "Start a literature knowledge base (optional)",
-            "description": "Collect the papers behind the manuscript in an acadus-kb knowledge base.\n[Set Up Literature Knowledge Base](command:acadus.knowledgeBase.setUp)",
-            "media": {
-              "markdown": "media/walkthrough/knowledge-base.md"
-            },
-            "completionEvents": [
-              "onContext:acadus.kbPresent"
+              "onStepSelected"
             ]
           }
         ]
@@ -2641,6 +2540,13 @@
           }
         ],
         "priority": "option"
+      }
+    ],
+    "viewsWelcome": [
+      {
+        "view": "acadus.provenance",
+        "when": "acadus.hasManifest",
+        "contents": "No producers declared yet.\n[Register a producer](command:acadus.registerProducer)"
       }
     ]
   },

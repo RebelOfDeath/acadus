@@ -27,6 +27,7 @@ export const HELP_TOPICS: Readonly<Record<string, string>> = {
   agents: 'ai-agents.html',
   ideation: 'ideas.html',
   experiments: 'experiments.html',
+  diagrams: 'diagrams.html',
   templates: 'quickstart.html',
   running: 'experiments.html',
   implementation: 'ideas.html',

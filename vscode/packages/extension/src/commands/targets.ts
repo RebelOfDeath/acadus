@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { AcadusWorkspace } from '@acadus/core';
+import { type AcadusWorkspace, TexFilesKey } from '@acadus/core';
 import type { AcadusShell } from '../shell/AcadusShell';
 
 function uriFromArgument(argument: unknown): vscode.Uri | undefined {
@@ -12,16 +12,33 @@ function uriFromArgument(argument: unknown): vscode.Uri | undefined {
  * The workspace a command acts on (parity item SUP-19). In order: the folder of a URI argument (an explorer
  * click), the folder of the active editor, the only tracked workspace, a quick pick when several are tracked.
  * `undefined` when there is none (a message says so) or the user dismissed the pick.
+ *
+ * With `allowUntracked`, for commands that need no Acadus project (compile, check citations, Zotero, Overleaf), the
+ * folder of the file or the editor counts too, and a window without a tracked folder offers its folders.
  */
 export async function targetWorkspace(
   shell: AcadusShell,
   argument?: unknown,
+  options: { allowUntracked?: boolean } = {},
 ): Promise<AcadusWorkspace | undefined> {
   const tracked = shell.workspaces.list();
   const uri = uriFromArgument(argument) ?? vscode.window.activeTextEditor?.document.uri;
   if (uri) {
     const match = shell.workspaces.forUri(uri);
     if (match) return match;
+  }
+  if (options.allowUntracked === true) {
+    const own = uri ? vscode.workspace.getWorkspaceFolder(uri) : undefined;
+    const folder =
+      own ??
+      (tracked.length === 0 ? await targetFolder(shell, argument, 'Choose the folder') : undefined);
+    if (folder) {
+      const workspace = await shell.workspaces.ensure(folder);
+      // Nothing watches the files of a folder without a manifest, so its list of .tex files may be old.
+      if (!tracked.includes(workspace)) workspace.tryGet(TexFilesKey)?.invalidate();
+      return workspace;
+    }
+    if (tracked.length === 0) return undefined;
   }
   if (tracked.length === 1) return tracked[0];
   if (tracked.length === 0) {

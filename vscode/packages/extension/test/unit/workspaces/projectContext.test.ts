@@ -55,11 +55,11 @@ describe('computeContextKeys', () => {
     });
   });
 
-  it('counts a bare .acadus folder for hasAcadusDir but not for the manifest-gated keys', () => {
+  it('counts a bare .acadus folder for hasAcadusDir but not for the manifest-gated keys, and Overleaf without a project', () => {
     const keys = computeContextKeys([{ ...base, hasManifest: false, overleafRemoteUrl: 'x' }]);
     expect(keys['acadus.hasAcadusDir']).toBe(true);
     expect(keys['acadus.hasManifest']).toBe(false);
-    expect(keys['acadus.overleafConnected']).toBe(false);
+    expect(keys['acadus.overleafConnected']).toBe(true);
     expect(keys['acadus.manuscriptRootPaths']).toEqual([]);
   });
 

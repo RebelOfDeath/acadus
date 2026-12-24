@@ -17,7 +17,7 @@ export class CompileReporter implements vscode.Disposable {
   private readonly collection = vscode.languages.createDiagnosticCollection('Acadus LaTeX');
   private readonly byWorkspace = new Map<string, vscode.Uri[]>();
   private readonly subscriptions: Disposable[] = [];
-  private readonly attached = new Map<string, Disposable>();
+  private readonly attached = new Map<AcadusWorkspace, Disposable>();
 
   constructor(
     private readonly hub: CompileHub,
@@ -28,7 +28,11 @@ export class CompileReporter implements vscode.Disposable {
       Promise.resolve(false),
   ) {
     this.subscriptions.push(
-      hub.onResult((workspace, result) => this.setDiagnostics(workspace, result)),
+      hub.onResult((workspace, result) => {
+        // A folder that is no Acadus project compiles too; it is followed from its first compile.
+        this.attach(workspace);
+        this.setDiagnostics(workspace, result);
+      }),
     );
     for (const workspace of workspaces.list()) this.attach(workspace);
     const change = workspaces.onDidChange((event) => {
@@ -43,9 +47,9 @@ export class CompileReporter implements vscode.Disposable {
   }
 
   private attach(workspace: AcadusWorkspace): void {
-    if (this.attached.has(workspace.root)) return;
+    if (this.attached.has(workspace)) return;
     this.attached.set(
-      workspace.root,
+      workspace,
       workspace.platform.events.on('compileFinished', (event) => {
         const result = this.hub.lastResult(workspace);
         if (!result) return;
@@ -69,8 +73,8 @@ export class CompileReporter implements vscode.Disposable {
   }
 
   private detach(workspace: AcadusWorkspace): void {
-    this.attached.get(workspace.root)?.dispose();
-    this.attached.delete(workspace.root);
+    this.attached.get(workspace)?.dispose();
+    this.attached.delete(workspace);
     this.clear(workspace.root);
   }
 

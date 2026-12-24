@@ -63,7 +63,7 @@ async function showProblems(
  * the Problems panel. Without acadus-kb the message names the install command.
  */
 async function checkCitations(shell: AcadusShell, argument?: unknown): Promise<void> {
-  const workspace = await targetWorkspace(shell, argument);
+  const workspace = await targetWorkspace(shell, argument, { allowUntracked: true });
   if (!workspace) return;
   const { prompts } = shell.platform;
   let outcome;
