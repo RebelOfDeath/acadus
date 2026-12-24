@@ -115,6 +115,21 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         assertTrue(rules, "The line of the rule comment, from 1." in rules)
     }
 
+    fun testCommentToolsAreRegisteredAndNoneOfThemChangesAThread() {
+        fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
+        fun required(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.requiredProperties.toSet() - "projectPath"
+
+        assertEquals(setOf("file", "threadId", "includeResolved"), args("acadus_comments_list"))
+        assertEquals(emptySet<String>(), required("acadus_comments_list"))
+        assertEquals(setOf("file", "quote", "text"), required("acadus_comments_start"))
+        assertEquals(setOf("threadId", "text"), args("acadus_comments_reply"))
+        // Resolving, reopening, editing and deleting are for people.
+        assertEquals(
+            listOf("acadus_comments_list", "acadus_comments_reply", "acadus_comments_start"),
+            acadusTools().map { it.descriptor.name }.filter { "comment" in it }.sorted()
+        )
+    }
+
     fun testRunnerToolsAreRegistered() {
         val names = acadusTools().map { it.descriptor.name }
         assertTrue(names.toString(), "acadus_targets" in names)

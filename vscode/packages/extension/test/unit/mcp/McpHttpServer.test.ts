@@ -112,13 +112,13 @@ describe('MCP host: access control (AGT-29)', () => {
 });
 
 describe('MCP host: tools over the SDK client', () => {
-  it('connects, lists the 88 tools and calls one without a session id (stateless)', async () => {
+  it('connects, lists the 91 tools and calls one without a session id (stateless)', async () => {
     f = await startHostFixture({
       acadus_status: async (ctx) => ({ root: ctx.workspace.root }),
     });
     const client = await f.client();
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(88);
+    expect(tools).toHaveLength(91);
     const result = await client.callTool({ name: 'acadus_status', arguments: {} });
     expect(text(result)).toBe('{"root":"/project"}');
     expect(result.isError).toBeUndefined();

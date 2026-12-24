@@ -1,5 +1,6 @@
 import type { ToolHandlers } from '../ToolContext';
 import { agentsTools } from './agents';
+import { commentsTools } from './comments';
 import { experimentsTools } from './experiments';
 import { ideationTools } from './ideation';
 import { implementationTools } from './implementation';
@@ -39,5 +40,6 @@ export const TOOL_HANDLERS: ToolHandlers = {
   ...implementationTools,
   ...trajectoryTools,
   ...textRulesTools,
+  ...commentsTools,
   ...tikzTools,
 };

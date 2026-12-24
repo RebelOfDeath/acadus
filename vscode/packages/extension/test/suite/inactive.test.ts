@@ -64,7 +64,7 @@ describe('in a folder without .acadus/manifest.yaml', () => {
         const text = (result.content as { text: string }[])[0]?.text ?? '';
         return { isError: result.isError === true, text };
       };
-      assert.equal((await client.listTools()).tools.length, 88);
+      assert.equal((await client.listTools()).tools.length, 91);
       const status = JSON.parse((await call('acadus_status')).text) as {
         acadusEnabled: boolean;
         nextSteps: string[];

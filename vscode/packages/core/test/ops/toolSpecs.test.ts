@@ -22,7 +22,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
 
   it('testToolNamesAreUnique and every name starts with acadus_', () => {
     const names = TOOL_SPECS.map((s) => s.name);
-    expect(plugin.tools).toHaveLength(82);
+    expect(plugin.tools).toHaveLength(85);
     expect(vscodeOnly.tools.map((t) => t.name)).toEqual([
       'acadus_tikz_list',
       'acadus_tikz_inspect',
@@ -31,7 +31,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       'acadus_tikz_search_icons',
       'acadus_tikz_import_image',
     ]);
-    expect(names).toHaveLength(88);
+    expect(names).toHaveLength(91);
     expect(new Set(names).size).toBe(names.length);
     for (const name of names) expect(name.startsWith('acadus_')).toBe(true);
   });
@@ -58,7 +58,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
     }
   });
 
-  it('has exactly one handler for every one of the 88 tools (declared names equal handled names)', () => {
+  it('has exactly one handler for every one of the 91 tools (declared names equal handled names)', () => {
     const declared = TOOL_SPECS.map((s) => s.name).sort();
     expect(Object.keys(TOOL_HANDLERS).sort()).toEqual(declared);
   });
@@ -82,6 +82,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       Agents: 2,
       Implementation: 7,
       TextRules: 5,
+      Comments: 3,
       Trajectory: 2,
       Tikz: 6,
     });

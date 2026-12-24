@@ -20,8 +20,8 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const EXPECTED_TOOLS = 82;
-const EXPECTED_TOOLSETS = 16;
+const EXPECTED_TOOLS = 85;
+const EXPECTED_TOOLSETS = 17;
 const KOTLIN_ROOT = 'src/main/kotlin/io/acadus';
 
 // ---------------------------------------------------------------------------------------
@@ -324,6 +324,15 @@ const ANNOTATIONS = {
     notes: 'Refused when the branch is not merged, unless force is true. No confirmation.',
   },
 
+  acadus_comments_list: { mutates: false },
+  acadus_comments_start: {
+    mutates: true,
+    notes: 'Writes one file under .acadus/comments/, marked as from an agent. No confirmation.',
+  },
+  acadus_comments_reply: {
+    mutates: true,
+    notes: 'Writes one file under .acadus/comments/, marked as from an agent. No confirmation.',
+  },
   acadus_check_rules: { mutates: false },
   acadus_check_text: {
     mutates: false,
