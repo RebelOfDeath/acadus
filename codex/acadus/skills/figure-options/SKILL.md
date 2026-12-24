@@ -66,8 +66,13 @@ prompts, messages, icons. Read it, and write next to each part of step 1 the com
 - Keep words to a short label under or beside each drawing. Formulas and settings belong in the text or the caption, unless
   the formula is the point.
 - Give the most room to the part that carries the message, and draw that one in detail.
-- Adapt a drawing to the facts: three classes give a 3 by 3 matrix, four features give four input neurons or an ellipsis.
+- Adapt every drawing to the facts, small icons too: three classes give a 3 by 3 matrix, four features give four input
+  neurons, a layer of many units gets an ellipsis. A search over three parameters is a stack of grids, one per value of the
+  third.
   Real values come from the results. A curve or a bar without them stays without a scale, and the caption calls it schematic.
+- The colours have names: `layerfill` and `layerline`, `partnerfill` and `partnerline`, `datafill`, `plainfill`,
+  `lossfill` and their lines. Shade a cell by its value with `fill=layerline!70`. A colour that stands for one role, such as
+  the test data, stands for nothing else in the figure.
 - When no component fits, draw one from simple shapes in the same line widths and colours.
 
 ## 4. Draw them
@@ -98,7 +103,9 @@ Then, for each picture (`picture` 0, 1, 2):
 - Use the same names and one colour per role in all options, so that the layout is what differs. The starters share one
   palette.
 - With the `acadus_tikz_*` tools, inspect, correct with operations, render and look, as `tikz-diagrams` describes. Pass
-  `columnWidthCm`, since the findings depend on it. When the tools are missing, tell the person how to install them as
+  `columnWidthCm`, since the findings depend on it. An operation looks like
+  `{"op": "setText", "element": "train", "text": "Train"}`. The checks do not see every overlap of drawings, so the image
+  decides. When the tools are missing, tell the person how to install them as
   `tikz-diagrams` says, and go on here: edit the file and judge the compiled page.
 
 Compile the comparison in the folder of `options.tex`, with `-lualatex` or `-xelatex` in place of `-pdf` when the paper
@@ -131,7 +138,9 @@ one you would take and why. Then ask which one they want. Combining two is a nor
    `\input` it in a `figure`, or a `figure*` when it spans two columns. Write a caption that says what the reader should
    see, and a `\label`.
 2. Add `\usepackage{tikz}` and the libraries that the script named to the preamble of the paper.
-3. Replace each number that comes from an experiment with `\acadusvalue{id}`, as the last edit of the picture.
+3. Replace each number that comes from an experiment with `\acadusvalue{id}`, as the last edit of the picture. When a
+   number has no id, offer to have the script write it to its results file and to declare it. Until then it is typed by
+   hand, so name it to the person.
 4. Render it in the paper, compile the paper, and look at the page it is on.
 5. Ask before you delete `.acadus/figure-options/<name>/`, since the other options cannot be brought back. Until then,
    tell the person not to commit it.

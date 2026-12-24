@@ -95,7 +95,9 @@ describe('new-options.mjs', () => {
         libraries: ['arrows.meta', 'shapes.geometric'],
       });
       const text = await readFile(path.join(dir, 'figures/method.tikz'), 'utf8');
-      expect(text).toMatch(/^\\begin\{tikzpicture\}\[\n/);
+      expect(text).toMatch(/^\\definecolor[\s\S]*\n\\begin\{tikzpicture\}\[\n/);
+      expect(text).toContain('\\definecolor{layerfill}{RGB}{212,231,255}');
+      expect(text).not.toMatch(/definecolor\{lossfill|rgb,255/);
       expect(text).toContain('encoder/.style=');
       expect(text).toContain('(b) Encoder layer');
       expect(text).not.toMatch(/heathigh|agent\/\.style|Repository/);

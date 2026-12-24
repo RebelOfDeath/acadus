@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Copies one picture of a file of figure options into a file of its own, with the styles of the library that it uses in
- * its options, so that the paper needs none of them.
+ * Copies one picture of a file of figure options into a file of its own, with the styles that it uses in its options and
+ * the colors that it uses defined before it, so that the paper needs none of them.
  *
  *   node take-option.mjs --options .acadus/figure-options/overview/options.tex --option B --to figures/overview.tikz
  *
@@ -46,10 +46,14 @@ export function takeOption(document, letter) {
   const body = picture.slice('\\begin{tikzpicture}'.length);
   const own = /^\s*\[/.exec(body);
   const rest = own ? body.slice(own[0].length) : `]${body}`;
-  const text =
+  const drawing =
     lines === '' ? picture : `\\begin{tikzpicture}[\n${lines}\n${own ? rest.trimStart() : rest}`;
+  const colors = [...document.slice(0, at).matchAll(/^\\definecolor\{([^}]+)\}\{[^}]*\}\{[^}]*\}/gm)]
+    .filter(([, name]) => new RegExp(`(?<![\\w-])${name.replace(/\W/g, '\\$&')}(?![\\w-])`).test(drawing))
+    .map(([definition]) => `${definition}\n`);
+  const text = `${colors.join('')}${drawing}\n`;
   return {
-    text: `${text}\n`,
+    text,
     libraries: NEEDS.filter(([, pattern]) => pattern.test(text)).map(([name]) => name),
   };
 }
