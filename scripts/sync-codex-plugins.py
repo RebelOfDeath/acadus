@@ -73,7 +73,7 @@ PLUGINS: dict[str, dict] = {
         "short": "Keep a LaTeX paper in step with the code behind its numbers",
         "description": (
             "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a "
-            "skill for the regenerate and review loop, skills for TikZ figures, and the skills acadus:init, "
+            "skill for the regenerate and review loop, skills for TikZ figures and for plain writing, and the skills acadus:init, "
             "acadus:status and acadus:regenerate. Needs Node 20 or newer and the acadus command (npm install -g @acadus-io/cli)."
         ),
         "mcp": {
@@ -85,7 +85,7 @@ PLUGINS: dict[str, dict] = {
             }
         },
         "bin": ["acadus-mcp.mjs"],
-        "skills": ["acadus", "citations", "tikz-diagrams", "figure-options"],
+        "skills": ["acadus", "citations", "tikz-diagrams", "figure-options", "plain-writing", "style-counts"],
         "commands": {
             "init": (
                 "Set up Acadus in the current folder with a manifest, a manuscript from a venue template and the "

@@ -21,6 +21,9 @@ tags stay in the history.
 
 - The skill `figure-options` in the `acadus` plugin for Claude Code and Codex. It reads the implementation, draws several TikZ
   figures of it and shows them on one page at printed size, so that you can choose one.
+- The skills `plain-writing` and `style-counts` in the `acadus` plugin for Claude Code and Codex. `plain-writing` reads a
+  draft for generic and chatbot-like prose. `style-counts` counts style features in `.tex` files and compares the draft
+  with published measurements. Both propose edits for you to accept.
 
 ## 3.2.0 (2026-12-23)
 

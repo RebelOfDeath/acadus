@@ -30,7 +30,7 @@ codex plugin marketplace add RebelOfDeath/acadus
 codex plugin add acadus@acadus
 ```
 
-The `acadus` plugin gives Codex the Acadus tools and the skills `acadus:init`, `acadus:status`, `acadus:regenerate`, `acadus:tikz-diagrams`, which makes and fixes TikZ figures, and `acadus:figure-options`, which proposes several figures to choose from. Type `$` in Codex and pick one. It needs the `acadus` command too (`npm install -g @acadus-io/cli`).
+The `acadus` plugin gives Codex the Acadus tools and the skills `acadus:init`, `acadus:status`, `acadus:regenerate`, `acadus:tikz-diagrams`, which makes and fixes TikZ figures, `acadus:figure-options`, which proposes several figures to choose from, and the two [writing skills](manuscript.md#plainer-writing), `acadus:plain-writing` and `acadus:style-counts`. Type `$` in Codex and pick one. It needs the `acadus` command too (`npm install -g @acadus-io/cli`).
 
 To let either agent measure and edit TikZ figures, also install the diagram engine: `npm install -g @acadus-io/cli @acadus-io/tikz`, then restart the agent.
 

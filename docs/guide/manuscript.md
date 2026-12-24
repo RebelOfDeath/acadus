@@ -71,6 +71,12 @@ For text that has no rules yet, click **Check Text** above the editor. A model r
 
 The [text rules reference](../agents/manuscript/text-rules.md) has the whole language.
 
+## Plainer writing
+
+The `acadus` plugin for Claude Code and Codex has two skills for prose. Ask "read the introduction for generic writing" and `plain-writing` marks inflated or empty sentences and proposes others. Ask "count the style features of my draft" and `style-counts` counts grammar and word choices that studies found more often in model text, with line numbers.
+
+Both only propose edits, and leave your numbers, citations and claims as they are. They do not tell who wrote a text and are no way to get past an AI detector. Your venue's rules on disclosing AI use still apply.
+
 ## Compile
 
 After new numbers arrive, Acadus can compile the PDF for you. The **PDF sync** setting picks the behavior: ask, always compile, or never. Both editors show the PDF next to the source. Moving the cursor scrolls the PDF to the matching place, and you can jump from the PDF back to the source.
