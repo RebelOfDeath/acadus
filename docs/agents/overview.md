@@ -49,6 +49,7 @@ The parts share files, not code. [How the parts exchange data](integrations/data
 | Read or write a run record | [Run format](exp/run-format.md) |
 | Handle prose that cites a changed number | [Rewrites](manuscript/rewrites.md) |
 | Keep claims in the text true when values change | [Text rules](manuscript/text-rules.md) |
+| Comment on the manuscript with co-authors and agents | [Comments](manuscript/comments.md) |
 | Build the PDF, use venue templates | [LaTeX and templates](manuscript/latex-and-templates.md) |
 | Manage references | [References and Zotero](manuscript/references-and-zotero.md), [Citation check](kb/citation-check.md) |
 | Sync with Overleaf | [Overleaf git sync](manuscript/overleaf-git-sync.md), [Overleaf MCP](integrations/overleaf-mcp.md) |

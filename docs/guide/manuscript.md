@@ -79,6 +79,14 @@ The `acadus` plugin for Claude Code and Codex has two skills for prose. Ask "rea
 
 Both only propose edits, and leave your numbers, citations and claims as they are. They do not tell who wrote a text and are no way to get past an AI detector. Your venue's rules on disclosing AI use still apply.
 
+## Comment on the text
+
+Select a passage in a `.tex` file and use **Comment on Selection**. Co-authors reply at the same place, and you resolve the thread when it is settled. A comment can point to a run (`@run:`), a tracked value or figure (`@value:`, `@figure:`), a paper (`@paper:`), a commit (`@commit:`), a file (`@file:`) or a web page. Your agent can read the threads and answer them.
+
+The comments are small files under `.acadus/comments/`. Commit them with your project, and Git merges the replies of different branches. Names and deleted comments remain in the Git history. Co-authors who only use Overleaf do not see the comments.
+
+The [comments reference](../agents/manuscript/comments.md) has the details.
+
 ## Compile
 
 After new numbers arrive, Acadus can compile the PDF for you. The **PDF sync** setting picks the behavior: ask, always compile, or never. Both editors show the PDF next to the source. Moving the cursor scrolls the PDF to the matching place, and you can jump from the PDF back to the source.

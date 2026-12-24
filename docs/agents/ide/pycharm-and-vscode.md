@@ -189,6 +189,17 @@ Behavior that was fixed in the VS Code port and so differs from the plugin:
 - The uncommitted-changes modal of the template migration has **Cancel** as the default button, so pressing Enter does not proceed.
 - The PDF counts as current when the hash of the saved files matches `.acadus/latex-state.json`. An unsaved edit does not mark it out of date until you save.
 
+## Comments
+
+Both read and write the same [comment files](../manuscript/comments.md). They differ in how threads are shown.
+
+| Topic | PyCharm | VS Code |
+|---|---|---|
+| Threads at the text | A highlight and a gutter icon that opens the thread window | The editor's own comment threads and Comments panel |
+| All threads | The **Comments** tab of the Acadus tool window | **Acadus: Show Comment Threads** |
+| Thread whose text is gone | Listed in the tab, with no mark in the editor | Attached to the file without a line, and listed |
+| Deleted message | Shown as deleted in the thread window | Shown as deleted in the thread |
+
 ## Diagram editor
 
 Both IDEs show the same page with the same engine, blocks and protocol (see [Diagram editor](../diagrams/overview.md)). They differ in the host.

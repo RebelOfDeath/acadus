@@ -5,9 +5,9 @@ description: The acadus_* MCP tools that the JetBrains plugin and the VS Code ex
 section: IDE plugins
 ---
 
-The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 82 in both, and 6 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 85 in both, and 6 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 71 of these tools without an IDE, and 77 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 74 of these tools without an IDE, and 80 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-82 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 77 of the 88 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+85 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 80 of the 91 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -441,6 +441,50 @@ Behavior: no confirmation; writes nothing; calls a model; needs an initialized p
 Errors:
 - The AI backend is set to none, so no text is sent to a model. This is the default of `acadus mcp`, where the agent rewords the sentence itself.
 - No broken rule at `<file>`:`<line>`. acadus_check_rules lists the rules.
+
+### Comments
+
+[Comment threads](../manuscript/comments.md) on the manuscript. What these tools write is marked as from an agent. Resolving, reopening, editing and deleting are for people, and no tool does them.
+
+#### `acadus_comments_list`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | no | `""` | Only the threads of this `.tex` file, relative to the project. |
+| `threadId` | string | no | `""` | Only this thread, open or resolved. |
+| `includeResolved` | boolean | no | `false` | Also list resolved threads. |
+
+Result: `CommentThreadList` with `threads` and `problems` (comment files that could not be read).
+
+Behavior: no confirmation; read only; needs an initialized project.
+
+#### `acadus_comments_start`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The `.tex` file, relative to the project. |
+| `quote` | string | yes |  | The passage, as the file has it. Line breaks count as spaces. |
+| `text` | string | yes |  | The comment. |
+| `occurrence` | integer | no | null | Which passage, from 1, when the file has it several times. |
+
+Result: `CommentThreadInfo`.
+
+Behavior: no confirmation; adds one file under `.acadus/comments/`; needs an initialized project.
+
+Errors: the file does not contain the text, or contains it several times and no `occurrence` picks one.
+
+#### `acadus_comments_reply`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `threadId` | string | yes |  | The thread, by its `id`. |
+| `text` | string | yes |  | The reply. |
+
+Result: `CommentThreadInfo`.
+
+Behavior: no confirmation; adds one file under `.acadus/comments/`. A reply to a resolved thread leaves it resolved.
+
+Errors: `No comment thread has the id '<id>'.`
 
 ### Runner and targets
 
@@ -1639,6 +1683,9 @@ Every tool except `acadus_read_run_log` and `acadus_set_secret` returns one of t
 | `CheckInfo` | `check`: string, `status`: string, `message`: string? |
 | `CheckResult` | `ok`: boolean, `detail`: string |
 | `CitationCheckResult` | `status`: string, `file`: string?, `offline`: boolean, `knowledge_base`: string?, `summary`: JSON object, `entries`: JSON array |
+| `CommentMessageInfo` | `id`: string, `author`: string, `agent`: boolean, `at`: string, `text`: string, `edited`: boolean, `deleted`: boolean |
+| `CommentThreadInfo` | `id`: string, `file`: string, `line`: integer?, `status`: string (`open` or `resolved`), `textRemoved`: boolean, `quote`: string, `messages`: CommentMessageInfo[] |
+| `CommentThreadList` | `threads`: CommentThreadInfo[], `problems`: string[] |
 | `CompileReport` | `success`: boolean, `exitCode`: integer, `durationMs`: integer, `rootDocument`: string, `pdfPath`: string?, `errors`: LogEntryInfo[], `warnings`: LogEntryInfo[], `warningCount`: integer, `outputTail`: string |
 | `ConflictResolution` | `path`: string, `action`: string, `content`: string? |
 | `DetectedArtifact` | `suggestedId`: string, `kind`: string, `path`: string, `line`: integer? |
