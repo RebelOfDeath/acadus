@@ -32,7 +32,7 @@ choose.
 | `overleaf` | Sync with Overleaf | Ask for the project's git link, then call `acadus_overleaf_connect`. The person stores the git token themselves; never ask for it in the chat. |
 | `pdf` | Compile and preview the PDF | Call `acadus_compile_manuscript`. |
 | `zotero` | Add references from Zotero | Call `acadus_zotero_search`, then `acadus_bib_add_references`. |
-| `rewrites` | Reword sentences when a number changes | Follow `$acadus:regenerate`. |
+| `rewrites` | Reword claims that are no longer true | Follow `$acadus:regenerate`. |
 | `rules` | Check that the text still holds | Follow the rules part of the `acadus` skill. |
 | `template` | Move to another venue template | Call `acadus_prepare_template_migration`, and `acadus_apply_template_migration` after the person agrees. |
 | `ideas` | Work out ideas and plans | Use the `acadus-kb` skill. |
