@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Text rules.** A comment above a sentence, such as `% acadus:holds mistral_alpha < qwen_alpha`, states a relation the sentence claims between bound values. The rules are tested on the values in the result files, with no model call. The editor marks broken and untestable rules and offers **Accept Rule** on new or changed ones, **Review Text Rules** lists those, and a notification after a run says which claims no longer hold. The MCP tools `acadus_check_rules` and `acadus_accept_rules`, the counts in `acadus_status` and the rule problems in a regeneration report cover the same for agents. Accepted rules are kept in `.acadus/rules.json`.
 - Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
   grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
   charts are schematic and have no scale.

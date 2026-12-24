@@ -20,4 +20,6 @@ interface AcadusEvents {
     /** The project's knowledge base was created or linked; the Overview's "Set up" becomes "Open". May be called from a background thread. */
     fun knowledgeBaseChanged() {}
     fun compilationFailed(log: String) {}
+    /** A person accepted text rules; `.acadus/rules.json` changed. */
+    fun rulesChanged() {}
 }

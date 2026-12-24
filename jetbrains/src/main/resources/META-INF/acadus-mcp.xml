@@ -17,5 +17,6 @@
         <mcpToolset implementation="io.acadus.mcp.AcadusAgentsToolset"/>
         <mcpToolset implementation="io.acadus.mcp.AcadusImplementationToolset"/>
         <mcpToolset implementation="io.acadus.mcp.AcadusTrajectoryToolset"/>
+        <mcpToolset implementation="io.acadus.mcp.AcadusTextRulesToolset"/>
     </extensions>
 </idea-plugin>

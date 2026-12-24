@@ -1,5 +1,7 @@
 package io.acadus.ui
 
+import io.acadus.AcadusBundle
+import com.intellij.openapi.project.guessProjectDir
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.AnAction
@@ -54,6 +56,29 @@ object AcadusNotifications {
     fun tikzError(project: Project, message: String) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
         group.createNotification("TikZ diagram", StringUtil.escapeXmlEntities(message), NotificationType.WARNING).notify(project)
+    }
+
+    /** The claims that the values contradict after a run: one line each, the first five, and a way to the first. */
+    fun notifyBrokenClaims(project: Project, broken: List<io.acadus.engine.rules.LocatedRule>) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        val title = if (broken.size == 1) AcadusBundle.message("textRules.broken.one")
+        else AcadusBundle.message("textRules.broken.many", broken.size)
+        val content = broken.take(5).joinToString("<br>") { StringUtil.escapeXmlEntities("${it.file}:${it.line}  ${it.checked.comment.rule}") }
+        val notification = group.createNotification(title, content, NotificationType.WARNING)
+        notification.addAction(object : AnAction(AcadusBundle.message("textRules.broken.show")) {
+            override fun actionPerformed(e: AnActionEvent) {
+                val first = broken.first()
+                val file = project.guessProjectDir()?.findFileByRelativePath(first.file) ?: return
+                OpenFileDescriptor(project, file, first.line - 1, 0).navigate(true)
+            }
+        })
+        notification.notify(project)
+    }
+
+    fun notifyRulesNotAccepted(project: Project, reason: String) {
+        NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+            ?.createNotification(AcadusBundle.message("textRules.notAccepted"), StringUtil.escapeXmlEntities(reason), NotificationType.ERROR)
+            ?.notify(project)
     }
 
     fun notifyRunFailure(project: Project, result: PropagationResult) {

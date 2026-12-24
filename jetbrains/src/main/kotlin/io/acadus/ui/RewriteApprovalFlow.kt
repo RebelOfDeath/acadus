@@ -55,6 +55,7 @@ object RewriteApprovalFlow {
                 project, successes.size, totalArtifactsUpdated, toReview.size, totalRewriteAttempts,
                 approvedCount = approved, rewriteFailures = totalRewriteFailures
             )
+            TextRuleAfterRun.check(project)
         }
 
         return FlowSummary(failures.size, approved, skipped)

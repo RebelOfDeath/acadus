@@ -103,6 +103,15 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         assertTrue(description, ".acadus/agent-jobs/" in description && "timed_out" in description)
     }
 
+    fun testTextRuleToolsAreRegisteredWithTheirArguments() {
+        fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
+
+        assertTrue(args("acadus_check_rules").isEmpty())
+        assertEquals(setOf("rules"), args("acadus_accept_rules"))
+        val rules = acadusTools().single { it.descriptor.name == "acadus_accept_rules" }.descriptor.inputSchema.propertiesSchema.getValue("rules").toString()
+        assertTrue(rules, "The line of the rule comment, from 1." in rules)
+    }
+
     fun testRunnerToolsAreRegistered() {
         val names = acadusTools().map { it.descriptor.name }
         assertTrue(names.toString(), "acadus_targets" in names)

@@ -42,7 +42,10 @@ class FingerprintService(private val project: Project) {
 
         private const val MAX_CACHED_HASHES = 20_000
 
-        private class StampedValue(val stamp: Long, val value: String?)
+        private class StampedValue(val stamp: Long, val value: ArtifactValue?)
+
+        /** A value as its file holds it and as the manuscript shows it. */
+        private class ArtifactValue(val raw: String, val formatted: String)
 
         /** Formatted values by file, selector, and format, shared by every instance (highlighting makes one per pass). */
         private val formattedValues = java.util.concurrent.ConcurrentHashMap<String, StampedValue>()
@@ -226,7 +229,12 @@ class FingerprintService(private val project: Project) {
         return contentHash(file)
     }
 
-    fun extractFormattedValue(artifact: ArtifactDecl): String? {
+    fun extractFormattedValue(artifact: ArtifactDecl): String? = valueOf(artifact)?.formatted
+
+    /** The value as its file holds it, before the artifact's display format; text rules compare these. */
+    fun extractRawValue(artifact: ArtifactDecl): String? = valueOf(artifact)?.raw
+
+    private fun valueOf(artifact: ArtifactDecl): ArtifactValue? {
         val baseDir = project.guessProjectDir() ?: return null
         val file = baseDir.findFileByRelativePath(artifact.path) ?: return null
 
@@ -239,7 +247,7 @@ class FingerprintService(private val project: Project) {
         val content = ReadAction.compute<String, Throwable> {
             String(file.contentsToByteArray(), Charsets.UTF_8)
         }
-        val value = extractValue(content, artifact.selector)?.let { JsonSelector.formatValue(it, artifact.format) }
+        val value = extractValue(content, artifact.selector)?.let { ArtifactValue(it, JsonSelector.formatValue(it, artifact.format)) }
         if (formattedValues.size > MAX_CACHED_HASHES) formattedValues.clear()
         formattedValues[key] = StampedValue(stamp, value)
         return value

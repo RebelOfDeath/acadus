@@ -26,6 +26,11 @@
                          displayName="Value from a superseded experiment result"
                          groupName="Acadus" enabledByDefault="true" level="WARNING"/>
 
+        <localInspection language="Latex"
+                         implementationClass="io.acadus.inspection.LaTeXTextRuleInspection"
+                         displayName="Broken, untestable or unreviewed text rule"
+                         groupName="Acadus" enabledByDefault="true" level="WARNING"/>
+
         <intentionAction>
             <language>Latex</language>
             <className>io.acadus.intention.RegenerateIntention</className>

@@ -173,6 +173,8 @@
                     class="io.acadus.actions.tikz.NewTikzDiagramAction"
                     text="New TikZ Diagram…"
                     description="Create a .tikz file, input it at the caret, and open it on a canvas"/>
+            <action id="Acadus.ReviewTextRules"
+                    class="io.acadus.actions.ReviewTextRulesAction"/>
             <separator text="Literature"/>
             <action id="Acadus.CheckCitations"
                     class="io.acadus.actions.CheckCitationsAction"

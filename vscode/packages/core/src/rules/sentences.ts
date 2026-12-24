@@ -2,7 +2,7 @@ import { stripVerbatimRegions } from '../latex/LaTeXBindingParser';
 
 /**
  * Finds the rules of a LaTeX text and the sentence each one belongs to. Offsets refer to the text as given. A
- * carriage return counts as white space, so a CRLF text works too. Kotlin: `engine/rules/RuleText.kt`.
+ * carriage return counts as white space, so a CRLF text works too. Kotlin: `engine/rules/RuleSentences.kt`.
  */
 export interface TextSpan {
   readonly text: string;

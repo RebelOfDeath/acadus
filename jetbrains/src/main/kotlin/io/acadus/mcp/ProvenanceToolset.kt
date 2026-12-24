@@ -59,7 +59,9 @@ data class AcadusStatus(
     val onboarding: OnboardingStatus,
     val nextSteps: List<String>,
     /** The literature knowledge base, when the project has one; acadus_kb_status has the details. */
-    val knowledgeBase: KnowledgeBaseSummary? = null
+    val knowledgeBase: KnowledgeBaseSummary? = null,
+    /** How the manuscript's text rules stand; null when Acadus is not enabled. acadus_check_rules has the details. */
+    val textRules: RuleCounts? = null
 )
 
 @Serializable
@@ -195,6 +197,8 @@ internal class ProvenanceOps(private val project: Project) {
             pdfCompiled = ps.onboardingCompiled
         )
 
+        val textRules = if (enabled) TextRulesOps(project).counts() else null
+
         val nextSteps = buildList {
             if (!enabled) {
                 add("Call acadus_initialize_project to scaffold this repository as an Acadus project.")
@@ -204,6 +208,12 @@ internal class ProvenanceOps(private val project: Project) {
             if (graph.producers.isNotEmpty() && graph.bindings.isEmpty()) add("Bind artifacts in the manuscript: see bindingSnippet in acadus_list_artifacts, or acadus_bind_figure.")
             if (stale.isNotEmpty()) add("${stale.size} artifact(s) are stale: acadus_regenerate_all_stale reruns their producers in dependency order.")
             if (pending > 0) add("$pending proposed prose rewrite(s) await review: acadus_list_pending_rewrites.")
+            textRules?.let { rules ->
+                if (rules.broken > 0) add("${rules.broken} claim(s) in the text contradict the values: acadus_check_rules lists them.")
+                if (rules.needsReview > 0) add("${rules.needsReview} text rule(s) wait for the person's review: acadus_check_rules lists them, acadus_accept_rules asks the person.")
+                val untestable = rules.cannotCheck + rules.invalid
+                if (untestable > 0) add("$untestable text rule(s) cannot be tested: acadus_check_rules says why.")
+            }
             if (pdfCurrent == false) add("The PDF is out of date with the manuscript: acadus_compile_manuscript.")
             if (graphService.problems.isNotEmpty()) add("Fix the problems listed above; acadus_status with reindex=true rechecks them.")
             if (kb != null && !kb.agentsConnected) add("Claude Code is not connected to the literature knowledge base: acadus_kb_connect_agents.")
@@ -226,7 +236,8 @@ internal class ProvenanceOps(private val project: Project) {
             pendingRewrites = pending,
             onboarding = onboarding,
             knowledgeBase = kb?.let { KnowledgeBaseSummary(kbService.displayPath(it.root), it.papers, it.openProposals, it.agentsConnected) },
-            nextSteps = nextSteps
+            nextSteps = nextSteps,
+            textRules = textRules
         )
     }
 

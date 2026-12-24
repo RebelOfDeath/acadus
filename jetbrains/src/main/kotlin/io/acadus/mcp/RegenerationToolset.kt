@@ -51,7 +51,9 @@ data class RewriteInfo(
 data class RegenerationReport(
     val runs: List<ProducerRunReport>,
     val proposedRewrites: List<RewriteInfo>,
-    val remainingStale: List<StaleArtifactInfo>
+    val remainingStale: List<StaleArtifactInfo>,
+    /** After the runs, the text rules that are broken, cannot be tested, or cannot be read. */
+    val ruleProblems: List<RuleInfo> = emptyList()
 )
 
 @Serializable
@@ -160,7 +162,8 @@ internal class RegenerationOps(private val project: Project) {
                 )
             },
             proposedRewrites = stored.map { (id, rewrite) -> rewriteInfo(id, rewrite) },
-            remainingStale = ProvenanceOps(project).staleArtifacts()
+            remainingStale = ProvenanceOps(project).staleArtifacts(),
+            ruleProblems = TextRulesOps(project).problems()
         )
     }
 
