@@ -278,13 +278,21 @@ export class TextCheckService {
     context: RuleContext,
   ): TextFinding[] {
     const open = new Map<string, TextFinding>();
+    // A rule goes above the first of several equal sentences of a file, and counts as stated for all of them.
+    const stated = new Set(
+      located.flatMap(({ file, paragraph }) =>
+        paragraph.sentences.flatMap((s) =>
+          s.rules.map((rule) => [file, normalizeSentence(s.text), rule].join('\n')),
+        ),
+      ),
+    );
     for (const { file, text, paragraph, key } of located) {
       const found = Object.hasOwn(state.read, key) ? (state.read[key] ?? []) : [];
       for (const finding of found) {
         const sentence = paragraph.sentences.find(
           (s) => normalizeSentence(s.text) === finding.sentence,
         );
-        if (!sentence || sentence.rules.includes(finding.rule)) continue;
+        if (!sentence || stated.has([file, finding.sentence, finding.rule].join('\n'))) continue;
         if (state.dismissed.some((d) => same(d, finding))) continue;
         const { rule, claim } = finding;
         const id = `t${sha256Hex([file, finding.sentence, rule || claim].join('\n')).slice(0, 8)}`;

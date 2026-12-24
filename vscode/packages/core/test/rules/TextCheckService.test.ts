@@ -103,6 +103,15 @@ describe('TextCheckService', () => {
     expect(await p.checker.check()).toMatchObject({ read: 0, findings: [] });
   });
 
+  it('counts a rule as stated for every equal sentence of the file', async () => {
+    const again =
+      '\nAgain, ours is \\acadusvalue{ours}. It beats the baseline (\\acadusvalue{base}).\n';
+    const p = await project([finding('3.2', 'ours > base')], MAIN + again);
+    await p.checker.apply((await p.checker.check()).findings);
+    expect((await p.checker.check()).findings).toEqual([]);
+    expect((await p.read('paper/main.tex')).split('acadus:holds')).toHaveLength(2);
+  });
+
   it('skips a rule whose sentence changed after it was read', async () => {
     const p = await project([finding('1.2', 'ours > base')]);
     const { findings } = await p.checker.check();
