@@ -42,6 +42,8 @@ Skill `citations` checks a `.bib` file and explains the result ([Citation check]
 
 Skill `tikz-diagrams` makes and fixes TikZ figures with the [diagram tools](../ide/mcp-tools.md#diagrams): inspect the picture, edit it, compile it, look at the PNG and fix what is off. It also gives default sizes, spacing and colours for paper figures.
 
+Skill `figure-options` proposes figures for a method. It reads the implementation and the paper, lists the parts and flows with `file:line`, and asks the person to confirm the list. Its script `scripts/new-options.mjs` (Node, no dependencies) then writes `.acadus/figure-options/<name>/options.tex` with the preamble of the paper and one `tikzpicture` per option, two to four as a rule and at most six, each begun from a [starter figure](../../guide/diagrams.md#blocks-and-starter-figures) or empty. The agent fills and checks each picture with the diagram tools, compiles the file with `latexmk` to one PDF at printed size, and asks which one to use. The paper changes only after that choice. The script refuses to replace an existing `options.tex`. The files in the skill's `starters/` are copies of the block library, and a test in `vscode/packages/webview-ui` fails when they differ.
+
 Commands:
 
 | Command | What it does |

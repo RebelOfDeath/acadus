@@ -1,0 +1,21 @@
+% name: Agent loop, one column
+% width: 8.25 cm
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}[
+  artifact/.style={draw=black!80, fill=white, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
+  agent/.style={draw=black!80, fill={rgb,255:red,212;green,231;blue,255}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
+  edgelabel/.style={font=\scriptsize, inner sep=3pt, align=center},
+  flow/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt},
+  feedback/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!65, line width=0.6pt, rounded corners=2.5pt, dash pattern=on 2pt off 2pt}
+]
+\node[artifact] (task) at (0,4.3) {Task};
+\node[agent] (model) at (0,2.6) {Agent};
+\node[artifact] (tools) at (4.6,2.6) {Tools};
+\node[artifact] (repo) at (4.6,0.6) {Repository};
+\draw[flow] (task) -- node[edgelabel, right] {describe} (model);
+\draw[flow] (model) -- node[edgelabel, above] {call} (tools);
+\draw[flow] (tools) -- node[edgelabel, right] {run} (repo);
+\draw[feedback] (repo) -| (model);
+\node[edgelabel, anchor=south] at (1.7,0.6) {observation};
+\end{tikzpicture}

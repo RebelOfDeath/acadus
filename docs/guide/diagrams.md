@@ -87,6 +87,8 @@ Claude Code and Codex have the `acadus:tikz-diagrams` skill, which makes and fix
 npm install -g @acadus-io/cli @acadus-io/tikz
 ```
 
+If you do not know yet how a figure should look, ask for options, for example "read the code and show me three options for an overview figure". The `acadus:figure-options` skill lists the parts of your method and asks you to check them. It then draws different layouts and puts them on one PDF at printed size. The figure goes into the paper after you choose one.
+
 The JetBrains plugin has no diagram tools for agents. See the [tool reference](../agents/ide/mcp-tools.md#diagrams).
 
 ## Keyboard shortcuts

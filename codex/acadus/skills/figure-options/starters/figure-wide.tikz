@@ -1,0 +1,54 @@
+% name: Input, approach and output, two columns
+% width: 17.1 cm
+% libraries: arrows.meta, shapes.arrows
+% The labels and numbers are samples.
+\begin{tikzpicture}[
+  artifact/.style={draw=black!80, fill=white, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
+  agent/.style={draw=black!80, fill={rgb,255:red,212;green,231;blue,255}, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=3pt, align=center, font=\footnotesize, minimum width=2.1cm, minimum height=7.5mm},
+  codeline/.style={anchor=west, inner xsep=3pt, inner ysep=0pt, text width=3.5cm, align=left, text height=2.4mm, text depth=1mm, font=\ttfamily\scriptsize},
+  removed/.style={fill={rgb,255:red,244;green,196;blue,192}},
+  added/.style={fill={rgb,255:red,227;green,243;blue,223}},
+  marked/.style={fill={rgb,255:red,255;green,223;blue,133}},
+  card/.style={draw=black!55, fill=white, rounded corners=2.5pt, line width=0.5pt, inner xsep=4pt, inner ysep=7pt, align=left, font=\footnotesize},
+  codebox/.style={draw=black!55, line width=0.5pt},
+  yes/.style={draw={rgb,255:red,46;green,125;blue,50}, line width=1.2pt, line cap=round, line join=round},
+  band/.style={draw=black!30, fill=black!3, rounded corners=5pt, line width=0.5pt},
+  title/.style={font=\footnotesize\bfseries, inner sep=2pt},
+  note/.style={font=\scriptsize, inner sep=1pt, align=center},
+  edgelabel/.style={font=\scriptsize, inner sep=3pt, align=center},
+  flow/.style={-{Latex[length=4pt, width=3.5pt]}, draw=black!75, line width=0.6pt},
+  blockarrow/.style={single arrow, fill=black!45, single arrow head extend=1.2mm, minimum width=4.5mm, minimum height=5mm, inner sep=0.5pt},
+  badge/.style={circle, fill=black!80, text=white, minimum size=3.6mm, inner sep=0pt, font=\scriptsize\bfseries}
+]
+% input
+\draw[band] (0,0) rectangle (4.3,3.8);
+\node[title] at (2.15,3.45) {Bug report};
+\node[card, text width=3.2cm] at (2.15,2.35) {Summing an empty list raises an error.};
+\node[codeline] at (0.29,1.11) {def total(xs):};
+\node[codeline, marked] at (0.29,0.75) {\ \ return max(xs)};
+\draw[codebox] (0.29,0.47) rectangle (4.01,1.39);
+\node[blockarrow] at (4.7,1.7) {};
+% approach
+\draw[band] (5.1,0) rectangle (11.8,3.8);
+\node[title] at (8.45,3.45) {Repair loop};
+\node[artifact] (localize) at (6.7,2.35) {Localize};
+\node[agent] (generate) at (10.2,2.35) {Generate};
+\node[artifact] (validate) at (10.2,0.75) {Validate};
+\node[artifact] (tests) at (6.7,0.75) {Test suite};
+\draw[flow] (localize) -- (generate);
+\draw[flow] (generate) -- node[edgelabel, left] {patch} (validate);
+\draw[flow] (tests) -- node[edgelabel, above] {run} (validate);
+\node[badge] at (5.65,2.725) {1};
+\node[badge] at (9.15,2.725) {2};
+\node[badge] at (9.15,1.125) {3};
+\node[blockarrow] at (12.2,1.7) {};
+% output
+\draw[band] (12.6,0) rectangle (17.1,3.8);
+\node[title] at (14.85,3.45) {Patch};
+\node[codeline] at (12.99,2.71) {def total(xs):};
+\node[codeline, removed] at (12.99,2.35) {- \ return max(xs)};
+\node[codeline, added] at (12.99,1.99) {+ \ return sum(xs)};
+\draw[codebox] (12.99,1.71) rectangle (16.71,2.99);
+\draw[yes] (14,0.75) -- (14.09,0.66) -- (14.27,0.9);
+\node[note, anchor=west] at (14.4,0.75) {Tests pass};
+\end{tikzpicture}

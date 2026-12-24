@@ -15,6 +15,13 @@ to the repository as a whole.
 Releases before 3.0.0 were tagged per package (`kb-v*`, `exp-v*`, `vscode-v*`, `jetbrains-v*`). Those
 tags stay in the history.
 
+## Unreleased
+
+### Added
+
+- The skill `figure-options` in the `acadus` plugin for Claude Code and Codex. It reads the implementation, draws several TikZ
+  figures of it and shows them on one page at printed size, so that you can choose one.
+
 ## 3.2.0 (2026-12-23)
 
 ### Added

@@ -54,7 +54,7 @@ codex mcp add acadus -- acadus mcp
 codex mcp add acadus -- node /path/to/acadus/vscode/packages/cli/dist/acadus.cjs mcp   # a build of your own
 ```
 
-The skills `acadus:acadus`, `acadus:citations` and `acadus:tikz-diagrams` are the Claude Code skills. The skills `acadus:init`, `acadus:status` and `acadus:regenerate` are the Claude Code commands, with front matter for a skill and the wording changed where a command took arguments.
+The skills `acadus:acadus`, `acadus:citations`, `acadus:tikz-diagrams` and `acadus:figure-options` are the Claude Code skills. The skills `acadus:init`, `acadus:status` and `acadus:regenerate` are the Claude Code commands, with front matter for a skill and the wording changed where a command took arguments.
 
 ## The acadus-kb and acadus-exp plugins
 
