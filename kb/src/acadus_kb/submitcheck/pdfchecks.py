@@ -150,8 +150,28 @@ def page_size(pdf: Pdf, venue: dict, out: Findings) -> None:
                 page=bad[0].number)
 
 
+def page_list(numbers: list[int]) -> str:
+    """"Page 3", "Pages 1 to 6", "Pages 1 to 3 and 5"."""
+    runs: list[list[int]] = []
+    for n in sorted(set(numbers)):
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    parts = []
+    for first, last in runs:
+        parts += [f"{first} to {last}"] if last - first >= 2 else [str(n) for n in range(first, last + 1)]
+    text = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return ("Page " if len(set(numbers)) == 1 else "Pages ") + text
+
+
+def _have(numbers: list[int]) -> str:
+    return f"{page_list(numbers)} {'has' if len(set(numbers)) == 1 else 'have'}"
+
+
 def margins(pdf: Pdf, venue: dict, out: Findings) -> None:
-    """Text and images outside the text block, one finding per page. Left and
+    """Text and images outside the text block. One finding names all the pages,
+    as changed margins show on every one. Left and
     right are measured exactly. Above and below the block a venue puts running
     heads and notices, so only several lines there are reported."""
     block = venue["text_block"]
@@ -186,14 +206,18 @@ def margins(pdf: Pdf, venue: dict, out: Findings) -> None:
         for found, side in ((high, "above"), (low, "below")):
             if len({round(y / 6) for y, _ in found}) >= 3:
                 ends.append((page.number, side, found[0][1]))
-    for number, over, text in sides[:10]:
+    if sides:
+        pages = [n for n, _, _ in sides]
+        _, over, text = max(sides, key=lambda s: s[1])
+        up_to = "up to " if len(pages) > 1 else ""
         out.add("format", "outside-margin", "wrong",
-                f"Page {number} has content {over:.0f} pt outside the text block.", block, page=number, evidence=text)
-    if len(sides) > 10:
-        out.notes.append(f"{len(sides) - 10} more pages have content outside the side margins.")
-    for number, side, text in ends[:5]:
-        out.add("format", "outside-margin-vertical", "looks_wrong", f"Page {number} has several lines {side} the text block.",
-                block, page=number, evidence=text)
+                f"{_have(pages)} content {up_to}{over:.0f} pt outside the text block.", block, page=pages[0], evidence=text)
+    for side in ("above", "below"):
+        found = [(n, text) for n, where, text in ends if where == side]
+        if found:
+            out.add("format", "outside-margin-vertical", "looks_wrong",
+                    f"{_have([n for n, _ in found])} several lines {side} the text block.", block, page=found[0][0],
+                    evidence=found[0][1])
 
 
 def font_size(pdf: Pdf, venue: dict, last_main: int | None, out: Findings) -> None:
@@ -363,12 +387,15 @@ def pdf_leftovers(pdf: Pdf, ms: Manuscript, venue: dict, marks: list, explained:
         out.add("leftovers", "question-marks", "looks_wrong",
                 f"The PDF prints \u201c??\u201d or \u201c[?]\u201d on {len(marks)} lines, which LaTeX does for a missing reference.",
                 rule, page=page, evidence=text)
+    by_kind: dict[str, list] = {}
     for hidden in pdf.hidden_text():
+        by_kind.setdefault(hidden.kind, []).append(hidden)
+    for kind, found in by_kind.items():
         what = {"white": "white text on a white background", "invisible": "text that is not painted",
-                "tiny": "text smaller than 2 pt"}[hidden.kind]
-        out.add("leftovers", f"hidden-{hidden.kind}", "wrong" if hidden.kind == "white" else "looks_wrong",
-                f"Page {hidden.page} has {what}. A reader does not see it, and a program that reads the PDF does.", rule,
-                page=hidden.page, evidence=hidden.text)
+                "tiny": "text smaller than 2 pt"}[kind]
+        out.add("leftovers", f"hidden-{kind}", "wrong" if kind == "white" else "looks_wrong",
+                f"{_have([h.page for h in found])} {what}. A reader does not see it, and a program that reads the PDF does.",
+                rule, page=found[0].page, evidence=found[0].text)
     if not any(f["code"] == "chat-text" for f in out.items):     # text that reaches the PDF from a macro or a figure
         for page in pdf.pages:
             for line in page.lines:
