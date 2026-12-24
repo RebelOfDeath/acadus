@@ -11,6 +11,9 @@ enum class AiBackend { NONE, JETBRAINS_AI, HTTP, CLAUDE_CLI }
 /** When a model looks for claims in the text that a rule can keep true. */
 enum class RulesFindClaims { ON_REQUEST, AUTOMATIC }
 
+/** What happens after a run when new values break a claim that a text rule states. */
+enum class RulesOnBroken { FLAG, SUGGEST }
+
 enum class LaTeXEngine { LATEXMK, PDFLATEX, XELATEX, LUALATEX }
 
 /**
@@ -49,6 +52,10 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var autoRegenMaxSeconds: Int = 30,
         // Text rules: whether a saved .tex file is read by a model without a request (Check Text).
         var rulesFindClaims: RulesFindClaims = RulesFindClaims.ON_REQUEST,
+        // Text rules: whether a broken claim is only shown, or a model also suggests new wording.
+        var rulesOnBroken: RulesOnBroken = RulesOnBroken.FLAG,
+        // Whether every regeneration has a model reread each paragraph that uses a changed value.
+        var rewriteOnRegenerate: Boolean = false,
         // Written by versions that showed a setup wizard; kept so their settings file still loads.
         var setupWizardShown: Boolean = false,
         // acadus-kb (literature knowledge base): a bare name is looked up on PATH and in ~/.local/bin.

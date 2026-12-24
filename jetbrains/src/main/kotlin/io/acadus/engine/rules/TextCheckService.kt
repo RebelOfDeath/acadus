@@ -10,19 +10,10 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import io.acadus.agents.AgentJob
-import io.acadus.agents.AgentKind
-import io.acadus.agents.AgentLimits
-import io.acadus.agents.AgentOutput
 import io.acadus.agents.AgentResult
 import io.acadus.agents.AgentRole
-import io.acadus.agents.AgentRoleResolver
-import io.acadus.agents.AgentService
 import io.acadus.agents.PromptTemplates
 import io.acadus.engine.runformat.sha256Hex
-import io.acadus.settings.AcadusConfig
-import io.acadus.settings.AcadusSettings
-import io.acadus.settings.AiBackend
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -67,9 +58,6 @@ data class TextCheckReport(
 
 data class AppliedRules(val applied: List<TextFinding>, val skipped: List<Pair<TextFinding, String>>)
 
-/** Check text cannot do what was asked; the message is for the person. */
-class TextCheckException(message: String) : Exception(message)
-
 /**
  * Check text: a model reads the paragraphs that use tracked values, about 15 in a call, and proposes a rule for
  * each claim it finds. A paragraph is read again only when its text or its values changed. The program tests each
@@ -87,7 +75,7 @@ class TextCheckService(private val project: Project) {
 
     private val rules get() = project.service<TextRuleService>()
 
-    private fun root(): File = File(project.basePath ?: throw TextCheckException("This project has no base directory on disk."))
+    private fun root(): File = File(project.basePath ?: throw RulesException("This project has no base directory on disk."))
 
     private fun <T> exclusive(indicator: ProgressIndicator?, work: () -> T): T {
         while (!queue.tryLock(100, TimeUnit.MILLISECONDS)) indicator?.checkCanceled()
@@ -111,7 +99,7 @@ class TextCheckService(private val project: Project) {
         var unusable = 0
         val failures = LinkedHashSet<String>()
         if (unread.isNotEmpty()) {
-            val run = jobRunner()
+            val run = ModelCall.create(project, AgentRole.TEXT_CHECK, PromptTemplates.TEXT_CHECK_SYSTEM, TextCheck.SCHEMA)
             val ids = context.ids.filter { context.lookup(it) is RuleValue.Value }
             val batches = TextCheck.batches(unread) { it.paragraph }
             val next = AtomicInteger()
@@ -183,7 +171,7 @@ class TextCheckService(private val project: Project) {
                     }
                 }
             } catch (e: RuleStoreException) {
-                throw TextCheckException("The rules were written but not accepted. ${e.message}")
+                throw RulesException("The rules were written but not accepted. ${e.message}")
             }
         }
         AppliedRules(applied, skipped)
@@ -256,7 +244,7 @@ class TextCheckService(private val project: Project) {
                 located += Located(file, text, paragraph, TextCheck.paragraphKey(paragraph, context.lookup))
             }
         }
-        if (!known) throw TextCheckException("$only is not a .tex file of this project.")
+        if (!known) throw RulesException("$only is not a .tex file of this project.")
         return located
     }
 
@@ -315,38 +303,8 @@ class TextCheckService(private val project: Project) {
             CheckReplyFinding(field("sentence"), field("rule"), field("claim"))
         }
 
-    /** A function that sends one message. Throws when the person switched the AI features off. */
-    private fun jobRunner(): (String, ProgressIndicator?) -> AgentResult {
-        if (AgentRoleResolver.rewriteBackend(project) == AiBackend.NONE) throw TextCheckException(AI_OFF)
-        val template = PromptTemplates.load(PromptTemplates.TEXT_CHECK_SYSTEM)
-        val agents = project.service<AgentService>()
-        val executable = if (agents.resolve(AgentRole.TEXT_CHECK).engineId == AgentRoleResolver.FALLBACK_ENGINE) {
-            project.service<AcadusConfig>().resolveClaudeCliPath(AcadusSettings.getInstance().state.claudeCliExecutablePath)
-        } else {
-            null
-        }
-        return { prompt, indicator ->
-            agents.run(
-                AgentJob(
-                    role = AgentRole.TEXT_CHECK,
-                    kind = AgentKind.COMPLETION,
-                    prompt = prompt,
-                    systemPrompt = template.text,
-                    promptTemplate = template.ref,
-                    output = AgentOutput.JsonSchema(TextCheck.SCHEMA),
-                    limits = AgentLimits(timeoutMs = CALL_TIMEOUT_MS, maxOutputTokens = MAX_OUTPUT_TOKENS),
-                    executable = executable
-                ),
-                indicator
-            )
-        }
-    }
-
     private companion object {
         /** Model calls that run at the same time. */
         const val PARALLEL_CALLS = 3
-        const val CALL_TIMEOUT_MS = 300_000L
-        const val MAX_OUTPUT_TOKENS = 8000
-        const val AI_OFF = "The AI rewrite backend is set to none, so no text is sent to a model."
     }
 }

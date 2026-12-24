@@ -14,8 +14,8 @@ enum class RuleState {
 }
 
 /**
- * A rule that a person accepted for a sentence, as `.acadus/rules.json` stores it: the rule with one space
- * between tokens, and `sha256:<hex>` of the sentence without comments and with single spaces.
+ * A rule that a person accepted for a sentence, as `.acadus/rules.json` stores it: the rule in its canonical
+ * spacing, and `sha256:<hex>` of the sentence without comments and with single spaces.
  */
 data class AcceptedRule(val rule: String, val sentence: String)
 

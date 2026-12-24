@@ -14,7 +14,7 @@ import junit.framework.TestCase
  */
 class ClaudeCliArgvTest : TestCase() {
 
-    private val engine = ClaudeCliEngine()
+    private val engine = ClaudeCliEngine().also { it.environment = { emptyMap() } }
 
     private fun argv(cmd: GeneralCommandLine): List<String> = listOf(cmd.exePath) + cmd.parametersList.list
 
@@ -28,7 +28,8 @@ class ClaudeCliArgvTest : TestCase() {
         assertEquals(
             listOf(
                 "claude", "-p", "USER MESSAGE", "--output-format", "json", "--strict-mcp-config",
-                "--no-session-persistence", "--system-prompt", "SYSTEM", "--model", "claude-sonnet-5", "--tools", ""
+                "--no-session-persistence", "--safe-mode", "--system-prompt", "SYSTEM", "--model", "claude-sonnet-5", "--tools", "",
+                "--max-turns", "1"
             ),
             argv(cmd)
         )
@@ -39,11 +40,35 @@ class ClaudeCliArgvTest : TestCase() {
         assertEquals(
             listOf(
                 "claude", "-p", "USER MESSAGE", "--output-format", "json", "--strict-mcp-config",
-                "--no-session-persistence", "--system-prompt", "SYSTEM", "--tools", ""
+                "--no-session-persistence", "--safe-mode", "--system-prompt", "SYSTEM", "--tools", "", "--max-turns", "1"
             ),
             argv(engine.commandFor(rewriteJob(), null))
         )
         assertEquals(argv(engine.commandFor(rewriteJob(), null)), argv(engine.commandFor(rewriteJob(), "  ")))
+    }
+
+    fun testACompletionJobIsBareWithAnApiKeyAndPassesItsEffortAndSchema() {
+        engine.environment = { mapOf("ANTHROPIC_API_KEY" to "k") }
+        val job = rewriteJob().copy(effort = "medium", output = AgentOutput.JsonSchema("{\"type\":\"object\"}"))
+
+        assertEquals(
+            listOf(
+                "claude", "-p", "USER MESSAGE", "--output-format", "json", "--strict-mcp-config",
+                "--no-session-persistence", "--bare", "--system-prompt", "SYSTEM", "--effort", "medium", "--tools", "",
+                "--json-schema", "{\"type\":\"object\"}", "--max-turns", "4"
+            ),
+            argv(engine.commandFor(job, null))
+        )
+    }
+
+    fun testABlankApiKeyIsNoApiKey() {
+        engine.environment = { mapOf("ANTHROPIC_API_KEY" to "  ") }
+        assertTrue("--safe-mode" in argv(engine.commandFor(rewriteJob(), null)))
+    }
+
+    fun testAnAgenticJobKeepsTheSetupOfThePerson() {
+        val args = argv(engine.commandFor(AgentJob(role = AgentRole.IMPLEMENT, kind = AgentKind.AGENTIC, prompt = "p"), null))
+        for (flag in listOf("--bare", "--safe-mode", "--max-turns")) assertFalse(flag, flag in args)
     }
 
     fun testJobModelWinsOverTheResolvedModel() {

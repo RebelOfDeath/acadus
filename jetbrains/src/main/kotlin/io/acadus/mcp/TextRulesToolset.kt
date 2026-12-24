@@ -190,4 +190,15 @@ class AcadusTextRulesToolset : McpToolset {
         if (chosen.apply.isNotEmpty()) confirmWithUser("Acadus: add text rules", TextCheckOps.applyQuestion(chosen.apply))
         return acadusCall { TextCheckOps(it).apply(chosen) }
     }
+
+    @McpTool(name = "acadus_suggest_wording")
+    @McpDescription(
+        "Has a model suggest new wording for sentences whose rule is broken, about 15 sentences in one call. Each " +
+        "proposal has the corrected sentence and the rules that state its new claims, which Acadus tested: they hold " +
+        "for the current values. Proposals wait as pending rewrites and nothing is written. Show the person each one, " +
+        "then use acadus_apply_rewrite or acadus_discard_rewrite."
+    )
+    suspend fun suggestWording(
+        @McpDescription("The broken rules, by file and line as acadus_check_rules returns them; empty means every broken rule.") rules: List<RuleRef> = emptyList()
+    ): SuggestedWordingInfo = acadusTask("Acadus: suggesting wording") { project, indicator -> RegenerationOps(project).suggestWording(rules, indicator) }
 }

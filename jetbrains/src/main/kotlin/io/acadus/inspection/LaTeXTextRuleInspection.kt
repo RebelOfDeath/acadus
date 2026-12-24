@@ -22,6 +22,7 @@ import io.acadus.engine.rules.RuleState
 import io.acadus.engine.rules.RuleStoreException
 import io.acadus.engine.rules.TextRuleService
 import io.acadus.ui.AcadusNotifications
+import io.acadus.ui.WordingFlow
 
 /**
  * Marks the rule comments (`% acadus:holds a < b`) that are broken, cannot be tested or read, or wait for the
@@ -41,7 +42,11 @@ class LaTeXTextRuleInspection : LocalInspectionTool() {
             val comment = TextRange(rule.comment.commentStart, rule.comment.end)
             when (rule.state) {
                 RuleState.INVALID -> report(errorRange(rule, text.length), rule.message, ProblemHighlightType.WARNING)
-                RuleState.BROKEN, RuleState.CANNOT_CHECK -> report(comment, rule.message, ProblemHighlightType.WARNING)
+                RuleState.BROKEN -> report(
+                    comment, rule.message, ProblemHighlightType.WARNING,
+                    SuggestWordingFix(RuleSentences.lineAt(text, rule.comment.commentStart))
+                )
+                RuleState.CANNOT_CHECK -> report(comment, rule.message, ProblemHighlightType.WARNING)
                 RuleState.NEEDS_REVIEW -> report(
                     comment, rule.message, ProblemHighlightType.WEAK_WARNING,
                     AcceptRuleFix(RuleSentences.lineAt(text, rule.comment.commentStart), rule.canonical!!, rule.fingerprint!!)
@@ -84,5 +89,22 @@ private class AcceptRuleFix(private val line: Int, private val rule: String, pri
                 }
             }
         }.queue()
+    }
+}
+
+private class SuggestWordingFix(private val line: Int) : LocalQuickFix {
+
+    override fun getFamilyName() = AcadusBundle.message("textWording.suggest")
+
+    override fun startInWriteAction() = false
+
+    /** The proposal comes from a model later, so there is nothing to preview. */
+    override fun generatePreview(project: Project, previewDescriptor: ProblemDescriptor) = IntentionPreviewInfo.EMPTY
+
+    override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
+        val file = descriptor.psiElement.containingFile.originalFile.virtualFile ?: return
+        val root = project.guessProjectDir() ?: return
+        val path = VfsUtilCore.getRelativePath(file, root) ?: return
+        WordingFlow.suggest(project, { it.file == path && it.line == line })
     }
 }

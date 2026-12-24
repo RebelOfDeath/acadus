@@ -33,6 +33,8 @@ data class AgentJobSummary(
     val costUsd: Double?,
     val inputTokens: Long?,
     val outputTokens: Long?,
+    val cacheReadTokens: Long?,
+    val cacheCreationTokens: Long?,
     val changedFiles: List<String>?,
     val error: String?
 )
@@ -107,7 +109,8 @@ internal class AgentsOps(private val project: Project, private val jobsDir: File
         id = r.id, role = r.role, kind = r.kind, engine = r.engine, model = r.model, status = r.status,
         startedAt = r.startedAt, finishedAt = r.finishedAt, durationMs = r.durationMs,
         permissionProfile = r.permissionProfile, costUsd = r.costUsd, inputTokens = r.inputTokens,
-        outputTokens = r.outputTokens, changedFiles = r.changedFiles, error = r.error
+        outputTokens = r.outputTokens, cacheReadTokens = r.cacheReadTokens,
+        cacheCreationTokens = r.cacheCreationTokens, changedFiles = r.changedFiles, error = r.error
     )
 
     fun engines(check: Boolean, only: String?): AgentEnginesReport {

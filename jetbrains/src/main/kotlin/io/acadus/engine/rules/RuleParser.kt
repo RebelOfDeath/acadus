@@ -39,8 +39,8 @@ sealed class RuleNode {
 }
 
 /**
- * A rule that was read. [canonical] is the rule with one space between tokens, so that spacing does not make two
- * rules of one. [ids] are the artifact ids the rule names, each once, in order of appearance.
+ * A rule that was read. [canonical] is the rule with regular spacing, as in `a < min(b, c)`, so that spacing does
+ * not make two rules of one. [ids] are the artifact ids the rule names, each once, in order of appearance.
  */
 class ParsedRule(val node: RuleNode, val canonical: String, val ids: List<String>)
 
@@ -272,6 +272,16 @@ object RuleParser {
         children.forEach { collectIds(it, ids) }
     }
 
+    private fun spaced(tokens: List<String>): String = buildString {
+        tokens.forEachIndexed { i, token ->
+            val before = tokens.getOrNull(i - 1)
+            val tight = before == null || before == "(" || token == ")" || token == "," ||
+                (token == "(" && (before == "min" || before == "max"))
+            if (!tight) append(' ')
+            append(token)
+        }
+    }
+
     /** Reads the text of a rule. Throws [RuleSyntaxException] with the place of the first error. */
     fun parse(text: String): ParsedRule {
         if (text.length > MAX_LENGTH) throw RuleSyntaxException("The rule is too long.", MAX_LENGTH)
@@ -281,6 +291,6 @@ object RuleParser {
         val ids = LinkedHashSet<String>()
         collectIds(node, ids)
         if (ids.isEmpty()) throw RuleSyntaxException("The rule names no value. Use the id of a tracked value.", 0)
-        return ParsedRule(node, tokens.dropLast(1).joinToString(" ") { it.text }, ids.toList())
+        return ParsedRule(node, spaced(tokens.dropLast(1).map { it.text }), ids.toList())
     }
 }

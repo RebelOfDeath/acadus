@@ -7,7 +7,7 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import io.acadus.AcadusBundle
-import io.acadus.engine.rules.TextCheckException
+import io.acadus.engine.rules.RulesException
 import io.acadus.engine.rules.TextCheckService
 import io.acadus.engine.rules.TextFinding
 
@@ -82,13 +82,13 @@ object TextCheckReview {
         }
     }
 
-    /** A background task whose [TextCheckException] becomes an error notification. */
+    /** A background task whose [RulesException] becomes an error notification. */
     fun task(project: Project, block: (ProgressIndicator) -> Unit) {
         object : Task.Backgroundable(project, AcadusBundle.message("action.checkText"), true) {
             override fun run(indicator: ProgressIndicator) {
                 try {
                     block(indicator)
-                } catch (e: TextCheckException) {
+                } catch (e: RulesException) {
                     AcadusNotifications.notifyTextCheckFailed(project, e.message.orEmpty())
                 }
             }

@@ -44,7 +44,7 @@ class AgentsOpsTest : AgentTestCase() {
         AgentJobRecord(
             id = id, role = role, kind = "completion", engine = engine, model = model, permissionProfile = "read-only",
             status = status, startedAt = "2026-10-31T10:00:00Z", finishedAt = finished, durationMs = 1_500, costUsd = 0.25,
-            inputTokens = 10, outputTokens = 20, error = error
+            inputTokens = 10, outputTokens = 20, cacheReadTokens = 300, cacheCreationTokens = 40, error = error
         )
     )
 

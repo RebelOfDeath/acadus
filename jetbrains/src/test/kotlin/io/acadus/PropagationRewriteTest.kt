@@ -16,6 +16,8 @@ import io.acadus.engine.ClaimGroundingService
 import io.acadus.engine.ProvenanceGraphService
 import io.acadus.engine.PropagationService
 import io.acadus.model.ExecutionResult
+import io.acadus.settings.AcadusSettings
+import io.acadus.settings.AiBackend
 import io.acadus.ui.RewriteApprovalFlow
 
 /**
@@ -31,11 +33,22 @@ class PropagationRewriteTest : BasePlatformTestCase() {
     private var lastSentence: String? = null
     private var lastOldValue: String? = null
     private var lastNewValue: String? = null
+    private var savedRewrite = false
 
     override fun setUp() {
         super.setUp()
         runCounter = 0
+        savedRewrite = AcadusSettings.getInstance().state.rewriteOnRegenerate
+        AcadusSettings.getInstance().state.rewriteOnRegenerate = true
         project.basePath?.let { java.io.File(it, ".acadus/graph.json").delete() }
+    }
+
+    override fun tearDown() {
+        try {
+            AcadusSettings.getInstance().state.rewriteOnRegenerate = savedRewrite
+        } finally {
+            super.tearDown()
+        }
     }
 
     private fun setupProject() {
@@ -143,6 +156,29 @@ class PropagationRewriteTest : BasePlatformTestCase() {
         assertTrue(updatedTex.contains("poor generalization due to overfitting"))
         assertFalse(updatedTex.contains("strong generalization"))
         assertTrue(updatedTex.contains("\\acadusvalue{acc}"))
+    }
+
+    fun testAsksNoModelUnlessThePersonSwitchedItOn() {
+        val state = AcadusSettings.getInstance().state
+        val backend = state.aiBackend
+        state.rewriteOnRegenerate = false
+        state.aiBackend = AiBackend.CLAUDE_CLI
+        try {
+            setupProject()
+            installFakes()
+            project.service<ProvenanceGraphService>().rebuild()
+            val propagation = project.service<PropagationService>()
+            propagation.regenerateProducer("train", EmptyProgressIndicator())
+
+            val second = propagation.regenerateProducer("train", EmptyProgressIndicator())
+
+            assertTrue(second.updatedArtifacts.single().changed)
+            assertEmpty(second.proposedRewrites)
+            assertEquals(0, second.rewriteAttempts)
+            assertNull(lastSentence)
+        } finally {
+            state.aiBackend = backend
+        }
     }
 
     fun testGroundingStaysCleanAfterRewriteBecauseMacroIsUntouched() {

@@ -113,6 +113,8 @@ data class AgentJob(
     val needs: Set<AgentCapability> = emptySet(),
     /** Overrides the model the role's settings name. Blank means no override. */
     val model: String? = null,
+    /** How much the model thinks (`low`, `medium`, `high`), for engines that take it. Null means the engine's own default. */
+    val effort: String? = null,
     /** The prompt template that [prompt] or [systemPrompt] came from, if any. */
     val promptTemplate: PromptRef? = null,
     /** Path of the program a CLI engine runs, when the caller has one more specific than the engine's setting. */

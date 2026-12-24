@@ -63,6 +63,8 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var autoRegenOnSave = false
     private var autoRegenMaxSeconds = 30
     private var rulesFindClaims = RulesFindClaims.ON_REQUEST
+    private var rulesOnBroken = RulesOnBroken.FLAG
+    private var rewriteOnRegenerate = false
     private var overleafRemoteUrl = ""
     private var overleafAutoPullMinutes = 0
     private var zoteroLocalApiBaseUrl = "http://127.0.0.1:23119"
@@ -173,6 +175,11 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             }
 
             group("Text Rules") {
+                row("When new values break a claim:") {
+                    comboBox(RulesOnBroken.entries, SettingsLabels.renderer(SettingsLabels::onBroken))
+                        .bindItem(::rulesOnBroken.toNullableProperty())
+                        .comment("Suggested wording is shown as a diff. Nothing is written without your approval.")
+                }
                 row("Find claims in the text:") {
                     comboBox(RulesFindClaims.entries, SettingsLabels.renderer(SettingsLabels::findClaims))
                         .bindItem(::rulesFindClaims.toNullableProperty())
@@ -193,7 +200,8 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                 claudeCliExecutablePath = ::claudeCliExecutablePath,
                 claudeCliModel = ::claudeCliModel,
                 onTestConnection = { testConnection() },
-                showClaudeCliPath = false
+                showClaudeCliPath = false,
+                rewriteOnRegenerate = ::rewriteOnRegenerate
             )
 
             acadusAgentRolesGroup(
@@ -492,6 +500,8 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             autoRegenOnSave = autoRegenOnSave,
             autoRegenMaxSeconds = autoRegenMaxSeconds,
             rulesFindClaims = rulesFindClaims,
+            rulesOnBroken = rulesOnBroken,
+            rewriteOnRegenerate = rewriteOnRegenerate,
             agentDefaultEngine = agentDefaultEngine.trim().ifBlank { io.acadus.agents.AgentRoleResolver.FALLBACK_ENGINE },
             acadusKbExecutablePath = acadusKbExecutablePath.trim().ifBlank { "acadus-kb" },
             knowledgeBaseBudgetUsd = knowledgeBaseBudget.trim().toDoubleOrNull()?.takeIf { it > 0 } ?: 5.0,
@@ -604,6 +614,8 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         autoRegenOnSave = s.autoRegenOnSave
         autoRegenMaxSeconds = s.autoRegenMaxSeconds
         rulesFindClaims = s.rulesFindClaims
+        rulesOnBroken = s.rulesOnBroken
+        rewriteOnRegenerate = s.rewriteOnRegenerate
         latexPdfSync = ps?.latexPdfSync ?: LatexPdfSync.NOTIFY
         latexRootDocument = ps?.latexRootDocument ?: s.latexRootDocument
         generatedValuesPath = ps?.generatedValuesPath ?: s.generatedValuesPath

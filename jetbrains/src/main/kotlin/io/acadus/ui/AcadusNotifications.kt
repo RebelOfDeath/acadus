@@ -59,7 +59,7 @@ object AcadusNotifications {
     }
 
     /** The claims that the values contradict after a run: one line each, the first five, and a way to the first. */
-    fun notifyBrokenClaims(project: Project, broken: List<io.acadus.engine.rules.LocatedRule>) {
+    fun notifyBrokenClaims(project: Project, broken: List<io.acadus.engine.rules.LocatedRule>, suggest: () -> Unit) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
         val title = if (broken.size == 1) AcadusBundle.message("textRules.broken.one")
         else AcadusBundle.message("textRules.broken.many", broken.size)
@@ -72,7 +72,14 @@ object AcadusNotifications {
                 OpenFileDescriptor(project, file, first.line - 1, 0).navigate(true)
             }
         })
+        notification.addAction(com.intellij.notification.NotificationAction.createSimpleExpiring(AcadusBundle.message("textWording.suggest")) { suggest() })
         notification.notify(project)
+    }
+
+    fun notifyWording(project: Project, title: String, content: String, type: NotificationType) {
+        NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+            ?.createNotification(title, StringUtil.escapeXmlEntities(content).replace("\n", "<br>"), type)
+            ?.notify(project)
     }
 
     fun notifyRulesNotAccepted(project: Project, reason: String) {

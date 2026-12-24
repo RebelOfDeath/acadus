@@ -179,6 +179,8 @@
                     description="Create a .tikz file, input it at the caret, and open it on a canvas"/>
             <action id="Acadus.CheckText"
                     class="io.acadus.actions.CheckTextAction"/>
+            <action id="Acadus.SuggestWording"
+                    class="io.acadus.actions.SuggestWordingAction"/>
             <action id="Acadus.CompileManuscript"
                     class="io.acadus.actions.CompileManuscriptAction"/>
             <action id="Acadus.ReviewTextRules"

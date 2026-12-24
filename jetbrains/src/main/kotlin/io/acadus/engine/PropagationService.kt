@@ -8,6 +8,9 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
 import io.acadus.adapters.AiRewriteService
+import io.acadus.agents.AgentRoleResolver
+import io.acadus.settings.AcadusSettings
+import io.acadus.settings.AiBackend
 import io.acadus.adapters.ExecutionService
 import io.acadus.adapters.RunRequest
 import io.acadus.adapters.VcsProvenanceService
@@ -82,7 +85,7 @@ class PropagationService(private val project: Project) {
             }
         }
 
-        val rewriteOutcome = if (changedValues.isEmpty()) {
+        val rewriteOutcome = if (changedValues.isEmpty() || !rewritesParagraphs()) {
             RewriteAttemptOutcome(0, 0, emptyList())
         } else {
             rewritesForChangedValues(bindingsBeforeRun, changedValues, currentValues)
@@ -126,6 +129,13 @@ class PropagationService(private val project: Project) {
         return PropagationResult(producerId, executed, updatedArtifacts, rewriteOutcome.rewrites, rewriteOutcome.attempted,
             rewriteFailures = rewriteOutcome.failed)
     }
+
+    /**
+     * Whether the paragraphs of changed values go to the rewrite service. With a model behind it that is one call per
+     * paragraph, which the person switches on. Without one, only text that repeats the old number is proposed.
+     */
+    private fun rewritesParagraphs(): Boolean =
+        AcadusSettings.getInstance().state.rewriteOnRegenerate || AgentRoleResolver.rewriteBackend(project) == AiBackend.NONE
 
     /**
      * S6: Propagate values from current on-disk outputs without re-running the script.

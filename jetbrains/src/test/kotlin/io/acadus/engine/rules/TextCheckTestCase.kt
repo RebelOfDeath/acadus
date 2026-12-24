@@ -14,7 +14,7 @@ import java.util.concurrent.Callable
 
 /**
  * A project with two values (`ours` 2 and `base` 1), a manuscript with two paragraphs that use them, and a
- * [FakeAgentEngine] as the engine of the `text-check` role.
+ * [FakeAgentEngine] as the engine of the `text-check` and `rewrite` roles.
  */
 abstract class TextCheckTestCase : TextRuleTestCase() {
 
@@ -34,7 +34,8 @@ abstract class TextCheckTestCase : TextRuleTestCase() {
         val state = AcadusSettings.getInstance().state
         savedRoles = state.agentRoles
         savedBackend = state.aiBackend
-        state.agentRoles = mutableListOf(AgentRoleEntry().also { it.role = "text-check"; it.engine = "fake" })
+        state.agentRoles = listOf("text-check", "rewrite")
+            .map { role -> AgentRoleEntry().also { it.role = role; it.engine = "fake" } }.toMutableList()
         state.aiBackend = AiBackend.CLAUDE_CLI
         engine = FakeAgentEngine()
         AgentEngine.EP_NAME.point.registerExtension(engine, testRootDisposable)
@@ -54,12 +55,12 @@ abstract class TextCheckTestCase : TextRuleTestCase() {
         }
     }
 
-    protected fun manuscript(findings: List<Triple<String, String, String>> = emptyList(), text: String = main) {
+    protected fun manuscript(findings: List<Triple<String, String, String>> = emptyList(), text: String = main, values: String = "{\"ours\": 2, \"base\": 1}") {
         val artifacts = listOf("ours", "base").joinToString("") {
             "      - {id: $it, kind: value, path: out/m.json, selector: \"\$.$it\"}\n"
         }
         write(".acadus/manifest.yaml", "version: 1\nproducers:\n  - id: train\n    script: scripts/train.py\n    artifacts:\n$artifacts")
-        result("{\"ours\": 2, \"base\": 1}")
+        result(values)
         write(".gitignore", "build/\n")
         mirror()
         myFixture.addFileToProject("paper/main.tex", text)

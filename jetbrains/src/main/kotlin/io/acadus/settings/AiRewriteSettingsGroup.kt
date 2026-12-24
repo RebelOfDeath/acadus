@@ -3,6 +3,7 @@ package io.acadus.settings
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.bindItem
+import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.toNullableProperty
 import com.intellij.ui.layout.ComboBoxPredicate
@@ -23,7 +24,9 @@ fun Panel.acadusAiRewriteGroup(
     onTestConnection: (() -> Unit)? = null,
     onValidateClaudeCli: ((String) -> Unit)? = null,
     /** False when the page shows the Claude CLI path elsewhere (the Agents group, with its Check button). */
-    showClaudeCliPath: Boolean = true
+    showClaudeCliPath: Boolean = true,
+    /** Null on a page that does not offer the per-paragraph rewrite. */
+    rewriteOnRegenerate: KMutableProperty0<Boolean>? = null
 ) {
     group("AI Rewrite") {
         lateinit var backendCombo: ComboBox<AiBackend>
@@ -71,5 +74,13 @@ fun Panel.acadusAiRewriteGroup(
             textField().bindText(claudeCliModel)
                 .comment("Model alias or id. Defaults to claude-sonnet-5.")
         }.visibleIf(isClaudeCli)
+        if (rewriteOnRegenerate != null) row {
+            checkBox("Rewrite paragraphs after every regeneration")
+                .bindSelected(rewriteOnRegenerate)
+                .comment(
+                    "A model rereads each paragraph that uses a changed value, one call per paragraph. " +
+                        "Text rules find the claims that need a new wording without a model."
+                )
+        }
     }
 }

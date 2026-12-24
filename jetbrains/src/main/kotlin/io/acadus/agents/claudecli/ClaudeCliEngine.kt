@@ -12,6 +12,7 @@ import io.acadus.agents.AgentHandle
 import io.acadus.agents.AgentJob
 import io.acadus.agents.AgentPermissions
 import io.acadus.agents.AgentKind
+import io.acadus.agents.AgentOutput
 import io.acadus.agents.AgentResult
 import io.acadus.agents.AgentStatus
 import io.acadus.agents.AgentUsage
@@ -25,6 +26,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Runs jobs with the Claude Code CLI in headless print mode (`claude -p`).
@@ -32,7 +36,10 @@ import kotlinx.serialization.json.put
  * How a job becomes flags:
  * - the prompt, `--output-format json`, `--strict-mcp-config` and `--no-session-persistence` always
  * - `systemPrompt` as `--system-prompt`, the resolved model as `--model`
- * - a COMPLETION job gets `--tools ""`: no tool use at all
+ * - a COMPLETION job gets `--tools ""`: no tool use at all. It also leaves out the person's setup (`--bare` with
+ *   an API key in the environment, else `--safe-mode`), takes one turn, or up to four for a JSON answer, which
+ *   arrives as a tool call, and passes its schema as `--json-schema`
+ * - `effort` as `--effort`
  * - an AGENTIC job with EDIT_WORKSPACE or EDIT_AND_RUN gets `--permission-mode bypassPermissions`, which
  *   is what the template migration ran with. The jobs rely on their workspace being a copy or a
  *   branch. READ_ONLY adds nothing, so the CLI's headless default applies
@@ -45,6 +52,9 @@ import kotlinx.serialization.json.put
  * - limits as `--max-turns` and `--max-budget-usd`; the timeout is applied by the layer
  * - the workspace as the process's working directory
  *
+ * An older Claude Code that does not know `--bare`, `--safe-mode`, `--effort` or `--json-schema` refuses the call
+ * before it does anything. The call is then made again without them, and so are the later ones.
+ *
  * `--output-format json` returns only a final envelope, so this engine emits its text and usage
  * events once, when the job ends, and does not claim the streaming capability.
  */
@@ -55,6 +65,12 @@ class ClaudeCliEngine : AgentEngine {
     override val capabilities: Set<AgentCapability> = setOf(
         AgentCapability.COMPLETION, AgentCapability.AGENTIC, AgentCapability.MCP, AgentCapability.CLAUDE_CODE_SKILLS
     )
+
+    /** Programs that refused the lean flags. */
+    private val plain = ConcurrentHashMap.newKeySet<String>()
+
+    /** The environment of the child process, which decides between `--bare` and `--safe-mode`. A test replaces it. */
+    internal var environment: (cli: String) -> Map<String, String> = ClaudeCli::childEnvironment
 
     override fun check(executable: String?): EngineStatus {
         val cli = executableFor(executable)
@@ -74,8 +90,12 @@ class ClaudeCliEngine : AgentEngine {
         }
 
         return try {
-            val cmd = ClaudeCli.buildCommand(cli, "Reply with the single word OK and nothing else.")
-            val output = CapturingProcessHandler(cmd).runProcess(PROBE_TIMEOUT_MS)
+            val cmd = ClaudeCli.buildCommand(
+                cli, "Reply with the single word OK and nothing else.", tools = "",
+                isolation = ClaudeCli.isolationFor(environment(cli)), extraArgs = listOf("--max-turns", "1")
+            )
+            var output = CapturingProcessHandler(known(cmd)).runProcess(PROBE_TIMEOUT_MS)
+            plainAfter(cmd, output)?.let { output = CapturingProcessHandler(it).runProcess(PROBE_TIMEOUT_MS) }
             if (output.isTimeout) {
                 return unavailable(version, "$version, but a headless call timed out after ${PROBE_TIMEOUT_MS / 1000}s")
             }
@@ -100,9 +120,12 @@ class ClaudeCliEngine : AgentEngine {
     override fun submit(job: AgentJob, resolvedModel: String?): AgentHandle {
         val handle = CompletableAgentHandle(job.id)
 
-        val processHandler = try {
+        val command: GeneralCommandLine
+        val current = AtomicReference<CapturingProcessHandler>()
+        try {
+            command = commandFor(job, resolvedModel)
             // Constructing the handler starts the process; a program that cannot start throws here.
-            CapturingProcessHandler(commandFor(job, resolvedModel))
+            current.set(CapturingProcessHandler(known(command)))
         } catch (e: Exception) {
             thisLogger().info("claude-cli could not start for job ${job.id}: ${e.message}")
             handle.complete(
@@ -115,15 +138,41 @@ class ClaudeCliEngine : AgentEngine {
             return handle
         }
 
-        handle.onCancel { processHandler.destroyProcess() }
+        val cancelled = AtomicBoolean()
+        handle.onCancel {
+            cancelled.set(true)
+            current.get().destroyProcess()
+        }
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
-                handle.complete(toResult(processHandler.runProcess(), handle))
+                var output = current.get().runProcess()
+                val fallback = if (cancelled.get()) null else plainAfter(command, output)
+                if (fallback != null) {
+                    thisLogger().info("This version of Claude Code lacks a flag of the call. It runs without it.")
+                    current.set(CapturingProcessHandler(fallback))
+                    if (cancelled.get()) current.get().destroyProcess()
+                    output = current.get().runProcess()
+                }
+                handle.complete(toResult(output, handle))
             } catch (e: Exception) {
                 handle.complete(AgentResult(AgentStatus.FAILED, error = "Claude Code invocation failed: ${e.message}"))
             }
         }
         return handle
+    }
+
+    private fun known(command: GeneralCommandLine): GeneralCommandLine =
+        (if (command.exePath in plain) ClaudeCli.withoutLeanFlags(command) else null) ?: command
+
+    /**
+     * The command to run after [output] said that the program does not know a flag. A call that started with the
+     * flags before another one learned this is made again too.
+     */
+    private fun plainAfter(command: GeneralCommandLine, output: ProcessOutput): GeneralCommandLine? {
+        if (output.exitCode == 0 || !ClaudeCli.rejectedLeanFlag(output.stderr)) return null
+        val fallback = ClaudeCli.withoutLeanFlags(command) ?: return null
+        plain.add(command.exePath)
+        return fallback
     }
 
     private fun toResult(output: ProcessOutput, handle: CompletableAgentHandle): AgentResult {
@@ -132,10 +181,13 @@ class ClaudeCliEngine : AgentEngine {
             AgentUsage(
                 inputTokens = it.usage?.inputTokens,
                 outputTokens = it.usage?.outputTokens,
+                cacheReadTokens = it.usage?.cacheReadTokens,
+                cacheCreationTokens = it.usage?.cacheCreationTokens,
                 costUsd = it.totalCostUsd,
                 turns = it.numTurns
             )
-        }?.takeIf { it.inputTokens != null || it.outputTokens != null || it.costUsd != null || it.turns != null }
+        }?.takeIf { it.inputTokens != null || it.outputTokens != null ||
+            it.cacheReadTokens != null || it.cacheCreationTokens != null || it.costUsd != null || it.turns != null }
         usage?.let { handle.emit(AgentEvent.UsageUpdate(it)) }
 
         if (envelope != null && envelope.isError) {
@@ -153,8 +205,9 @@ class ClaudeCliEngine : AgentEngine {
             val detail = output.stderr.ifBlank { output.stdout }
             return AgentResult(AgentStatus.FAILED, error = "could not parse claude CLI output (exit ${output.exitCode}): $detail")
         }
-        handle.emit(AgentEvent.Text(envelope.result))
-        return AgentResult(AgentStatus.SUCCEEDED, text = envelope.result, usage = usage, transcript = null)
+        val text = envelope.structuredOutput?.toString() ?: envelope.result
+        handle.emit(AgentEvent.Text(text))
+        return AgentResult(AgentStatus.SUCCEEDED, text = text, usage = usage, transcript = null)
     }
 
     private fun executableFor(job: AgentJob): String = executableFor(job.executable)
@@ -173,17 +226,23 @@ class ClaudeCliEngine : AgentEngine {
         val denied = if (completion) job.permissions.deniedTools else deniedFor(job.permissions)
         if (denied.isNotEmpty()) extra += listOf("--disallowedTools", denied.joinToString(","))
         if (job.mcp.isNotEmpty()) extra += listOf("--mcp-config", mcpConfigJson(job.mcp))
-        job.limits.maxTurns?.let { extra += listOf("--max-turns", it.toString()) }
+        val schema = (job.output as? AgentOutput.JsonSchema)?.schema?.takeIf { completion }
+        if (schema != null) extra += listOf("--json-schema", schema)
+        val turns = job.limits.maxTurns ?: if (!completion) null else if (schema == null) 1 else STRUCTURED_ANSWER_TURNS
+        if (turns != null) extra += listOf("--max-turns", turns.toString())
         job.limits.maxCostUsd?.let { extra += listOf("--max-budget-usd", it.toString()) }
 
+        val cli = executableFor(job)
         return ClaudeCli.buildCommand(
-            cliPath = executableFor(job),
+            cliPath = cli,
             prompt = job.prompt,
             systemPrompt = job.systemPrompt,
             model = job.model?.takeIf { it.isNotBlank() } ?: resolvedModel?.takeIf { it.isNotBlank() },
             tools = if (completion) "" else null,
             workDirectory = job.workspace?.absolutePath,
             permissionMode = if (bypass) "bypassPermissions" else null,
+            isolation = if (completion) ClaudeCli.isolationFor(environment(cli)) else null,
+            effort = job.effort,
             extraArgs = extra
         )
     }
@@ -230,5 +289,7 @@ class ClaudeCliEngine : AgentEngine {
         const val ID = "claude-cli"
         private const val VERSION_TIMEOUT_MS = 5_000
         private const val PROBE_TIMEOUT_MS = 60_000
+        /** A JSON answer arrives as a tool call, which takes a turn, and one that misses the schema is made again. */
+        private const val STRUCTURED_ANSWER_TURNS = 4
     }
 }

@@ -20,6 +20,7 @@ import io.acadus.settings.AiBackend
 import io.acadus.settings.LaTeXEngine
 import io.acadus.settings.LatexPdfSync
 import io.acadus.settings.RulesFindClaims
+import io.acadus.settings.RulesOnBroken
 import io.acadus.settings.OverleafCredentials
 import kotlinx.serialization.Serializable
 
@@ -109,6 +110,10 @@ internal class SettingsOps(private val project: Project) {
         intSetting("autoRegenMaxSeconds", "ide", "Longest last-run duration a producer may have to be regenerated on save.", 1..300, { app.autoRegenMaxSeconds }, { app.autoRegenMaxSeconds = it }),
         enumSetting("rulesFindClaims", "ide", "When a model reads the manuscript for claims that a rule can keep true: on request (Check Text), or automatically after a .tex file is saved.",
             RulesFindClaims.entries, { app.rulesFindClaims }, { app.rulesFindClaims = it }),
+        enumSetting("rulesOnBroken", "ide", "What happens when new values break a claim that a text rule states: only flag it, or also have a model suggest new wording for the person to approve.",
+            RulesOnBroken.entries, { app.rulesOnBroken }, { app.rulesOnBroken = it }),
+        boolSetting("rewriteOnRegenerate", "ide", "After every regeneration, have a model reread each paragraph that uses a changed value, one call per paragraph. Off by default, since text rules find the claims that need a new wording without a model.",
+            { app.rewriteOnRegenerate }, { app.rewriteOnRegenerate = it }),
         stringSetting("agentDefaultEngine", "ide", "Agent engine that every role without its own engine uses (see Settings > Tools > Acadus > Agents).", { app.agentDefaultEngine }, { app.agentDefaultEngine = it.ifBlank { AgentRoleResolver.FALLBACK_ENGINE } }, choosesExecutable = true),
         stringSetting("manuscriptRoot", "project", "Manuscript folder, relative to the project root, ending in '/'.", { proj.manuscriptRoot }, { proj.manuscriptRoot = if (it.isBlank() || it.endsWith("/")) it else "$it/" }),
         stringSetting("latexRootDocument", "project", "Root .tex document to compile and check; when set and present it wins over detection.", { proj.latexRootDocument }, { proj.latexRootDocument = it }),

@@ -25,16 +25,38 @@ object RewriteApprovalFlow {
             AcadusNotifications.notifyRunFailure(project, failure)
         }
 
-        val allRewrites = successes.flatMap { it.proposedRewrites }
-        var approved = 0
-        var skipped = 0
+        val reviewed = approve(project, successes.flatMap { it.proposedRewrites })
+        if (reviewed.approved.isNotEmpty()) WordingFlow.acceptRules(project, reviewed.approved)
+        val approved = reviewed.approved.size
+        val skipped = reviewed.skipped
 
-        val toReview = allRewrites.filter { it.originalSentence != it.proposedSentence }
+        val totalArtifactsUpdated = successes.sumOf { r -> r.updatedArtifacts.count { it.changed } }
+        val totalRewriteAttempts = successes.sumOf { it.rewriteAttempts }
+        val totalRewriteFailures = successes.sumOf { it.rewriteFailures }
+        if (successes.isNotEmpty()) {
+            AcadusNotifications.notifyRunSuccess(
+                project, successes.size, totalArtifactsUpdated, reviewed.shown, totalRewriteAttempts,
+                approvedCount = approved, rewriteFailures = totalRewriteFailures
+            )
+            TextRuleAfterRun.check(project)
+        }
+
+        return FlowSummary(failures.size, approved, skipped)
+    }
+
+    /** [approved] were written; [shown] is how many the person was asked about. */
+    data class Reviewed(val approved: List<ProposedRewrite>, val skipped: Int, val shown: Int)
+
+    /** Shows each rewrite as a diff and writes the approved ones. Call on the EDT. */
+    fun approve(project: Project, rewrites: List<ProposedRewrite>): Reviewed {
+        val approved = mutableListOf<ProposedRewrite>()
+        var skipped = 0
+        val toReview = rewrites.filter { it.originalSentence != it.proposedSentence }
         for ((i, rewrite) in toReview.withIndex()) {
             val dialog = RewriteApprovalDialog(project, rewrite, i + 1, toReview.size)
             if (dialog.showAndGet()) {
                 if (applyRewrite(project, rewrite)) {
-                    approved++
+                    approved += rewrite
                     // ONB1: mark first approval
                     AcadusProjectSettings.getInstance(project).state.onboardingApproved = true
                 } else skipped++
@@ -46,19 +68,7 @@ object RewriteApprovalFlow {
                 }
             }
         }
-
-        val totalArtifactsUpdated = successes.sumOf { r -> r.updatedArtifacts.count { it.changed } }
-        val totalRewriteAttempts = successes.sumOf { it.rewriteAttempts }
-        val totalRewriteFailures = successes.sumOf { it.rewriteFailures }
-        if (successes.isNotEmpty()) {
-            AcadusNotifications.notifyRunSuccess(
-                project, successes.size, totalArtifactsUpdated, toReview.size, totalRewriteAttempts,
-                approvedCount = approved, rewriteFailures = totalRewriteFailures
-            )
-            TextRuleAfterRun.check(project)
-        }
-
-        return FlowSummary(failures.size, approved, skipped)
+        return Reviewed(approved, skipped, toReview.size)
     }
 
     /**

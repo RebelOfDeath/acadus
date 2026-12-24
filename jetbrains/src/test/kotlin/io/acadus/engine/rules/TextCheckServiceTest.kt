@@ -138,7 +138,7 @@ class TextCheckServiceTest : TextCheckTestCase() {
 
         assertEquals(2, check().findings.size)
         edit(main.replace("is the best", "wins"))
-        val error = expectFailure<TextCheckException> { check() }
+        val error = expectFailure<RulesException> { check() }
         assertTrue(error.message, "no text is sent to a model" in error.message.orEmpty())
         assertEquals(1, engine.submitted.size)
     }
@@ -148,6 +148,6 @@ class TextCheckServiceTest : TextCheckTestCase() {
         myFixture.addFileToProject("paper/other.tex", "Only \\acadusvalue{ours} here.\n")
 
         assertEquals(1, check("paper/other.tex").paragraphs)
-        assertEquals("nope.tex is not a .tex file of this project.", expectFailure<TextCheckException> { check("nope.tex") }.message)
+        assertEquals("nope.tex is not a .tex file of this project.", expectFailure<RulesException> { check("nope.tex") }.message)
     }
 }

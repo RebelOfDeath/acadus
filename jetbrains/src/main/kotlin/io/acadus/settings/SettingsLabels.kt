@@ -32,5 +32,10 @@ object SettingsLabels {
         RulesFindClaims.AUTOMATIC -> AcadusBundle.message("settings.rules.findClaims.automatic")
     }
 
+    fun onBroken(mode: RulesOnBroken?): String = when (mode) {
+        RulesOnBroken.FLAG, null -> AcadusBundle.message("settings.rules.onBroken.flag")
+        RulesOnBroken.SUGGEST -> AcadusBundle.message("settings.rules.onBroken.suggest")
+    }
+
     fun <T> renderer(label: (T?) -> String): ListCellRenderer<T?> = SimpleListCellRenderer.create("") { label(it) }
 }

@@ -226,6 +226,7 @@ class CodexCliEngine : AgentEngine {
         private var failure: String? = null
         private var threadSeen = false
         private var input = 0L
+        private var cachedInput = 0L
         private var output = 0L
         private var haveUsage = false
 
@@ -304,19 +305,22 @@ class CodexCliEngine : AgentEngine {
                 .getOrDefault(path).takeUnless { it.startsWith("..") } ?: path
         }
 
-        /** `input_tokens` in a `turn.completed` block includes the cached ones; the cached ones are not counted as input here. */
+        /** `input_tokens` in a `turn.completed` block includes the cached ones; the cached ones are counted apart. */
         private fun onUsage(usage: JsonObject) {
             val total = usage.long("input_tokens") ?: 0L
             val cached = usage.long("cached_input_tokens") ?: 0L
             input += (total - cached).coerceAtLeast(0L)
+            cachedInput += cached
             output += usage.long("output_tokens") ?: 0L
             haveUsage = true
-            handle.emit(AgentEvent.UsageUpdate(AgentUsage(inputTokens = input, outputTokens = output)))
+            handle.emit(AgentEvent.UsageUpdate(usage()))
         }
+
+        private fun usage() = AgentUsage(inputTokens = input, outputTokens = output, cacheReadTokens = cachedInput)
 
         @Synchronized
         fun result(exitCode: Int, stderr: String): AgentResult {
-            val usage = if (haveUsage) AgentUsage(inputTokens = input, outputTokens = output) else null
+            val usage = if (haveUsage) usage() else null
             val files = changed.toList().takeIf { it.isNotEmpty() }
             val text = lastMessage
             if (turnCompleted && text != null) {

@@ -18,8 +18,12 @@ data class EngineStatus(
 enum class AgentStatus { SUCCEEDED, FAILED, TIMED_OUT, CANCELLED, INVALID_OUTPUT }
 
 data class AgentUsage(
+    /** Input that was neither read from a prompt cache nor written to one. */
     val inputTokens: Long? = null,
     val outputTokens: Long? = null,
+    /** Input read from the prompt cache, and input written to it. */
+    val cacheReadTokens: Long? = null,
+    val cacheCreationTokens: Long? = null,
     val costUsd: Double? = null,
     val turns: Int? = null
 )

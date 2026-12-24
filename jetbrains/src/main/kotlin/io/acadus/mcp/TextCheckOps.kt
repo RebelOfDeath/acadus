@@ -3,7 +3,7 @@ package io.acadus.mcp
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
-import io.acadus.engine.rules.TextCheckException
+import io.acadus.engine.rules.RulesException
 import io.acadus.engine.rules.TextCheckService
 import io.acadus.engine.rules.TextFinding
 
@@ -55,7 +55,7 @@ internal class TextCheckOps(private val project: Project) {
 
     private fun <T> translated(block: () -> T): T = try {
         block()
-    } catch (e: TextCheckException) {
+    } catch (e: RulesException) {
         toolError(e.message.orEmpty())
     }
 

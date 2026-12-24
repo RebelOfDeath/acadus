@@ -318,8 +318,8 @@
     {
       "id": "rewrites",
       "group": "more",
-      "title": "Reword sentences when a number changes",
-      "summary": "An AI model proposes the new wording and you approve or discard it.",
+      "title": "Reword claims that are no longer true",
+      "summary": "When a new number breaks a rule, an AI model proposes new wording and you approve or discard it.",
       "needs": [
         "project",
         "rewriter"
@@ -331,17 +331,17 @@
       "topic": "binding-manuscript",
       "vscode": {
         "start": {
-          "label": "Settings…",
-          "command": "acadus.openSettings"
+          "label": "Suggest wording",
+          "command": "acadus.suggestWording"
         }
       },
       "jetbrains": {
         "start": {
-          "label": "Settings…",
-          "action": "Acadus.OpenSettings"
+          "label": "Suggest wording",
+          "action": "Acadus.SuggestWording"
         }
       },
-      "cli": "acadus regenerate --all-stale --apply-rewrites",
+      "cli": "ACADUS_RULES_ON_BROKEN=suggest acadus regenerate --all-stale",
       "agent": "Follow /acadus:regenerate."
     },
     {

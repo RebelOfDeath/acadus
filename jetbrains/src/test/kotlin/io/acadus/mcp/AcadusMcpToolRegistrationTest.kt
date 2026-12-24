@@ -108,6 +108,7 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
 
         assertTrue(args("acadus_check_rules").isEmpty())
         assertEquals(setOf("file"), args("acadus_check_text"))
+        assertEquals(setOf("rules"), args("acadus_suggest_wording"))
         assertEquals(setOf("ids", "dismissIds"), args("acadus_apply_rules"))
         assertEquals(setOf("rules"), args("acadus_accept_rules"))
         val rules = acadusTools().single { it.descriptor.name == "acadus_accept_rules" }.descriptor.inputSchema.propertiesSchema.getValue("rules").toString()

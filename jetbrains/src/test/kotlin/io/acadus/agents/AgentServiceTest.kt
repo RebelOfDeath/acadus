@@ -237,7 +237,9 @@ class AgentServiceTest : AgentTestCase() {
                 AgentResult(
                     AgentStatus.FAILED,
                     error = "401 for key sk-secret-key-123",
-                    usage = AgentUsage(inputTokens = 10, outputTokens = 20, costUsd = 0.5, turns = 2)
+                    usage = AgentUsage(
+                        inputTokens = 10, outputTokens = 20, cacheReadTokens = 300, cacheCreationTokens = 40, costUsd = 0.5, turns = 2
+                    )
                 )
             )
         }
@@ -267,6 +269,13 @@ class AgentServiceTest : AgentTestCase() {
         assertEquals("1", record["promptTemplateVersion"]!!.jsonPrimitive.content)
         assertEquals("failed", record["status"]!!.jsonPrimitive.content)
         assertEquals("20", record["outputTokens"]!!.jsonPrimitive.content)
+        assertEquals("300", record["cacheReadTokens"]!!.jsonPrimitive.content)
+        assertEquals("40", record["cacheCreationTokens"]!!.jsonPrimitive.content)
+        val keys = record.keys.toList()
+        assertEquals(
+            listOf("outputTokens", "cacheReadTokens", "cacheCreationTokens", "costUsd"),
+            keys.subList(keys.indexOf("outputTokens"), keys.indexOf("costUsd") + 1)
+        )
         assertEquals("0.5", record["costUsd"]!!.jsonPrimitive.content)
         assertEquals("401 for key ***", record["error"]!!.jsonPrimitive.content)
         assertTrue(record["durationMs"]!!.jsonPrimitive.content.toLong() >= 0)

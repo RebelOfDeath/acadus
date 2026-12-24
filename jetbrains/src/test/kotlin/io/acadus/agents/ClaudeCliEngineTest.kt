@@ -48,7 +48,7 @@ class ClaudeCliEngineTest : AgentTestCase() {
     }
 
     fun testSuccessReturnsTextAndUsageAndEmitsEvents() {
-        val exe = script("""echo '{"is_error":false,"result":"Rewritten.","total_cost_usd":0.02,"num_turns":1,"usage":{"input_tokens":7,"output_tokens":9}}'""")
+        val exe = script("""echo '{"is_error":false,"result":"Rewritten.","total_cost_usd":0.02,"num_turns":1,"usage":{"input_tokens":7,"output_tokens":9,"cache_read_input_tokens":500,"cache_creation_input_tokens":60}}'""")
         val engine = AgentEngines.find(ClaudeCliEngine.ID)!!
         val handle = engine.submit(job(exe), null)
         val events = mutableListOf<AgentEvent>()
@@ -57,9 +57,53 @@ class ClaudeCliEngineTest : AgentTestCase() {
 
         assertEquals(result.error, AgentStatus.SUCCEEDED, result.status)
         assertEquals("Rewritten.", result.text)
-        assertEquals(AgentUsage(7, 9, 0.02, 1), result.usage)
+        assertEquals(
+            AgentUsage(inputTokens = 7, outputTokens = 9, cacheReadTokens = 500, cacheCreationTokens = 60, costUsd = 0.02, turns = 1),
+            result.usage
+        )
         assertTrue(events.contains(AgentEvent.Text("Rewritten.")))
         assertTrue(events.any { it is AgentEvent.UsageUpdate })
+    }
+
+    fun testTheAnswerToASchemaComesFromStructuredOutput() {
+        val exe = script("""echo '{"result":"done","structured_output":{"findings":[]}}'""")
+
+        val result = agents.run(job(exe).copy(output = AgentOutput.JsonSchema("{\"type\":\"object\"}")))
+
+        assertEquals(result.error, AgentStatus.SUCCEEDED, result.status)
+        assertEquals("{\"findings\":[]}", result.text)
+    }
+
+    /** A `claude` that refuses the isolation flags as an older one does, and logs each call. */
+    private fun oldClaude(log: File, delay: String = "0") = script(
+        """echo "${'$'}*" >> ${log.absolutePath}
+for a in "${'$'}@"; do case "${'$'}a" in --safe-mode|--bare) sleep $delay; echo "error: unknown option '--safe-mode'" >&2; exit 1;; esac; done
+echo '{"result":"ok"}'"""
+    )
+
+    fun testAClaudeWithoutTheLeanFlagsIsCalledWithoutThemAndRemembered() {
+        val log = File.createTempFile("calls", ".log").also { scripts += it }
+        val exe = oldClaude(log)
+        val asked = job(exe).copy(prompt = "--effort", effort = "low")
+
+        repeat(2) { assertEquals(AgentStatus.SUCCEEDED, agents.run(asked).status) }
+
+        val calls = log.readLines()
+        assertEquals(3, calls.size)
+        assertEquals(calls[1], calls[2])
+        assertTrue(calls[1], calls[1].startsWith("-p --effort --output-format"))
+        assertEquals(1, Regex("--effort").findAll(calls[1]).count())
+        assertFalse("--max-turns" !in calls[1])
+    }
+
+    fun testCallsThatStartedTogetherAreAllMadeAgain() {
+        val log = File.createTempFile("calls", ".log").also { scripts += it }
+        val exe = oldClaude(log, delay = "1")
+        val engine = AgentEngines.find(ClaudeCliEngine.ID)!!
+
+        val handles = List(3) { engine.submit(job(exe), null) }
+
+        handles.forEach { assertEquals(AgentStatus.SUCCEEDED, it.await(null, 30_000).status) }
     }
 
     fun testRunThroughTheServiceWritesARecordWithUsage() {

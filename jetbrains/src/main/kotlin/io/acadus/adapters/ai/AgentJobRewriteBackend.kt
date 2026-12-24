@@ -61,6 +61,7 @@ class AgentJobRewriteBackend(
                     systemPrompt = systemPrompt.text,
                     promptTemplate = systemPrompt.ref,
                     limits = AgentLimits(timeoutMs = timeoutSeconds * 1000L, maxOutputTokens = maxOutputTokens),
+                    effort = "low",
                     executable = executable
                 )
             )

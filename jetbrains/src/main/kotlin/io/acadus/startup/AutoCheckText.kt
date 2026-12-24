@@ -16,7 +16,7 @@ import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.util.Alarm
 import io.acadus.engine.AcadusProjectDetector
-import io.acadus.engine.rules.TextCheckException
+import io.acadus.engine.rules.RulesException
 import io.acadus.engine.rules.TextCheckService
 import io.acadus.settings.AcadusSettings
 import io.acadus.settings.RulesFindClaims
@@ -73,7 +73,7 @@ class AutoCheckText(private val project: Project) : Disposable {
     private fun check(file: String, indicator: ProgressIndicator) {
         val report = try {
             project.service<TextCheckService>().check(file, indicator)
-        } catch (e: TextCheckException) {
+        } catch (e: RulesException) {
             thisLogger().warn("Check text on save failed: ${e.message}")
             return
         }

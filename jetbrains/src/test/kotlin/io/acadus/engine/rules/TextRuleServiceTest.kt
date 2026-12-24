@@ -90,7 +90,7 @@ class TextRuleServiceTest : TextRuleTestCase() {
         val notification = notifications.single()
         assertEquals("1 claim in the text no longer holds", notification.title)
         assertEquals("paper/main.tex:1  a &gt; c", notification.content)
-        assertEquals(listOf("Show"), notification.actions.map { it.templateText })
+        assertEquals(listOf("Show", "Suggest Wording"), notification.actions.map { it.templateText })
     }
 
     fun testTheReviewDialogStartsWithNothingTicked() {

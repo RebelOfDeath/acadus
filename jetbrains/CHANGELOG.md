@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Suggested wording.** For a sentence whose rule is broken, a model proposes a corrected sentence with the rules that state its new claims, about 15 sentences in one call. Acadus tests each proposal: its rules must hold, and it may add no number, command or citation. You approve each one as a diff, and approving accepts its rules. Use **Suggest Wording** in the warning after a run, the quick fix of a broken rule, or **Suggest Wording for Broken Claims** in the Acadus menu. The setting **When new values break a claim** can ask right after a run, and `acadus_suggest_wording` does the same for agents.
 - **Check Text.** A model reads the paragraphs that use tracked values and proposes a text rule for each claim it finds. Each rule is tested on the current values, and you tick the ones to write above their sentences. It is in the Acadus menu (the whole manuscript) and in the editor's popup menu of a `.tex` file. A paragraph is read again only when its text or its values changed. The setting **Find claims in the text** can run it after a save. The MCP tools `acadus_check_text` and `acadus_apply_rules` cover the same for agents, the agent role `text-check` picks the engine and model, and `.acadus/text-check.json` is a local cache that git ignores.
 - **One first question.** The Overview tab of a project without a manifest asks **What do you want to do?** with six jobs: keep numbers current, check references, draw a figure, ask your papers, run experiments, and sync with Overleaf. Each job sets up only itself. **Also available** lists every other feature with what it still needs. In an Acadus project the list shows the features you do not use yet.
 - The actions **Set Up Experiments**, which offers to install acadus-exp and writes a manifest without a manuscript, and **Compile Manuscript**.
@@ -21,6 +22,9 @@
 
 - The Initialize dialog asks one question, with the rest under **More options**.
 - Approving a rewrite and compiling are optional steps of the checklist, and Check Citations finds a `.bib` file in a project without settings.
+- **The per-paragraph rewrite after a regeneration is off by default.** It called a model once for each paragraph that uses a changed value. Text rules find the claims that need a new wording without a model. **Rewrite paragraphs after every regeneration** in the AI Rewrite settings turns it on again. With the backend **None**, text that repeats an old number is still proposed.
+- **Leaner Claude Code calls.** A call without tools leaves your hooks, skills, plugins, MCP servers and CLAUDE.md files out, takes a set number of turns, asks for less thinking and passes its JSON Schema to Claude Code. An older Claude Code without these flags is called without them.
+- **Cache tokens** read and written are recorded with each agent job and returned by `acadus_agent_jobs`.
 
 ### Removed
 

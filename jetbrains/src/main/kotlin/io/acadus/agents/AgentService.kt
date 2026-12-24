@@ -137,6 +137,8 @@ class AgentService(private val project: Project) {
                 durationMs = finishedAt.toEpochMilli() - startedAt.toEpochMilli(),
                 inputTokens = result.usage?.inputTokens,
                 outputTokens = result.usage?.outputTokens,
+                cacheReadTokens = result.usage?.cacheReadTokens,
+                cacheCreationTokens = result.usage?.cacheCreationTokens,
                 costUsd = result.usage?.costUsd,
                 turns = result.usage?.turns,
                 changedFiles = result.changedFiles,

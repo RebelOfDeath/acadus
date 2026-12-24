@@ -75,7 +75,7 @@ class CodexCliEngineTest : AgentTestCase() {
 
         assertEquals(result.error, AgentStatus.SUCCEEDED, result.status)
         assertEquals("Done.", result.text)
-        assertEquals(AgentUsage(inputTokens = 60, outputTokens = 9), result.usage)
+        assertEquals(AgentUsage(inputTokens = 60, outputTokens = 9, cacheReadTokens = 40), result.usage)
         assertEquals(listOf("main.tex"), result.changedFiles)
         assertEquals(1, events.count { it is AgentEvent.ToolCall && it.tool == "shell" })
         assertTrue(events.contains(AgentEvent.ToolCall("kb.search", "")))

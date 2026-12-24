@@ -30,6 +30,8 @@ data class AgentJobRecord(
     val durationMs: Long,
     val inputTokens: Long? = null,
     val outputTokens: Long? = null,
+    val cacheReadTokens: Long? = null,
+    val cacheCreationTokens: Long? = null,
     val costUsd: Double? = null,
     val turns: Int? = null,
     val changedFiles: List<String>? = null,

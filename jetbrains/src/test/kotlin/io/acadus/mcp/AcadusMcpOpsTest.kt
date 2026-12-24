@@ -66,6 +66,20 @@ class AcadusMcpOpsTest : BasePlatformTestCase() {
         assertToolError("true or false") { ops.update("autoRegenOnSave", "yes") }
         assertEquals("true", ops.update("autoRegenOnSave", "true").value)
         val claims = io.acadus.settings.AcadusSettings.getInstance().state
+        val broken = claims.rulesOnBroken
+        val rewrite = claims.rewriteOnRegenerate
+        try {
+            assertEquals("SUGGEST", ops.update("rulesOnBroken", "suggest").value)
+            assertEquals("true", ops.update("rewriteOnRegenerate", "true").value)
+            val keys = ops.report().settings.map { it.key }
+            assertEquals(
+                listOf("rulesFindClaims", "rulesOnBroken", "rewriteOnRegenerate", "agentDefaultEngine"),
+                keys.subList(keys.indexOf("rulesFindClaims"), keys.indexOf("agentDefaultEngine") + 1)
+            )
+        } finally {
+            claims.rulesOnBroken = broken
+            claims.rewriteOnRegenerate = rewrite
+        }
         val before = claims.rulesFindClaims
         try {
             assertEquals("AUTOMATIC", ops.update("rulesFindClaims", "automatic").value)

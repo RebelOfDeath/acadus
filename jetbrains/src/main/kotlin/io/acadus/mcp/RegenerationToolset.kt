@@ -4,12 +4,21 @@ import com.intellij.mcpserver.McpToolset
 import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import io.acadus.engine.PropagationService
 import io.acadus.engine.ProvenanceGraphService
 import io.acadus.model.PropagationResult
 import io.acadus.model.ProposedRewrite
+import io.acadus.engine.rules.ModelCall
+import io.acadus.engine.rules.RuleState
+import io.acadus.engine.rules.RulesException
+import io.acadus.engine.rules.TextRuleService
+import io.acadus.engine.rules.WordingService
+import io.acadus.settings.AcadusSettings
+import io.acadus.settings.RulesOnBroken
 import io.acadus.settings.AcadusProjectSettings
 import io.acadus.ui.RewriteApprovalFlow
 import kotlinx.serialization.Serializable
@@ -59,6 +68,10 @@ data class RegenerationReport(
 @Serializable
 data class PendingRewrites(val rewrites: List<RewriteInfo>)
 
+/** Proposals of acadus_suggest_wording. [failures] are sentences without one, as `file:line: why`. */
+@Serializable
+data class SuggestedWordingInfo(val rewrites: List<RewriteInfo>, val failures: List<String>)
+
 @Serializable
 data class RewriteDecision(val rewriteId: String, val applied: Boolean, val reason: String?)
 
@@ -92,13 +105,13 @@ internal class RegenerationOps(private val project: Project) {
      */
     fun regenerate(producerId: String, indicator: ProgressIndicator, target: String? = null, params: Map<String, String>? = null): RegenerationReport {
         requireRunnerFor(target, params)
-        return report(listOf(propagation.regenerateProducer(producerId, indicator, target?.takeIf { it.isNotBlank() }, params.orEmpty())))
+        return report(listOf(propagation.regenerateProducer(producerId, indicator, target?.takeIf { it.isNotBlank() }, params.orEmpty())), indicator)
     }
 
     fun regenerateAllStale(indicator: ProgressIndicator, target: String? = null): RegenerationReport {
         project.requireAcadusProject()
         requireRunnerFor(target, null)
-        return report(propagation.regenerateAllStale(indicator, target?.takeIf { it.isNotBlank() }))
+        return report(propagation.regenerateAllStale(indicator, target?.takeIf { it.isNotBlank() }), indicator)
     }
 
     fun checkRunnerFor(target: String?, params: Map<String, String>?) = requireRunnerFor(target, params)
@@ -111,7 +124,55 @@ internal class RegenerationOps(private val project: Project) {
     }
 
     fun propagateFromOutputs(producerId: String, indicator: ProgressIndicator): RegenerationReport =
-        report(listOf(propagation.propagateOnly(producerId, indicator)))
+        report(listOf(propagation.propagateOnly(producerId, indicator)), indicator)
+
+    /** Suggest wording for the broken rules [refs] name, or for all of them, and park the proposals for a decision. */
+    fun suggestWording(refs: List<RuleRef>, indicator: ProgressIndicator?): SuggestedWordingInfo {
+        project.requireAcadusProject()
+        if (refs.isNotEmpty()) {
+            val rules = project.service<TextRuleService>().check().rules
+            for (ref in refs) {
+                val rule = rules.firstOrNull { it.file == ref.file && it.line == ref.line }
+                if (rule?.checked?.state != RuleState.BROKEN) {
+                    toolError("No broken rule at ${ref.file}:${ref.line}. acadus_check_rules lists the rules.")
+                }
+            }
+        }
+        val outcome = try {
+            project.service<WordingService>().suggest(indicator) { rule ->
+                refs.isEmpty() || refs.any { it.file == rule.file && it.line == rule.line }
+            }
+        } catch (e: RulesException) {
+            toolError(e.message.orEmpty())
+        }
+        return SuggestedWordingInfo(park(outcome.rewrites), outcome.failures)
+    }
+
+    /** Keep proposals for a decision. A new proposal for a sentence takes the place of the one that waits. */
+    private fun park(rewrites: List<ProposedRewrite>): List<RewriteInfo> {
+        for ((id, waiting) in session.pendingRewrites()) {
+            val again = rewrites.any {
+                it.manuscriptPath == waiting.manuscriptPath && it.originalSentence == waiting.originalSentence
+            }
+            if (again) session.removeRewrite(id)
+        }
+        return session.addRewrites(rewrites).map { (id, rewrite) -> rewriteInfo(id, rewrite) }
+    }
+
+    /** With the setting `SUGGEST`, wording for the claims that a run broke. A failed call leaves them in `ruleProblems`. */
+    private fun wordingAfterRun(indicator: ProgressIndicator): List<RewriteInfo> {
+        if (AcadusSettings.getInstance().state.rulesOnBroken != RulesOnBroken.SUGGEST || !ModelCall.allowed(project)) {
+            return emptyList()
+        }
+        return try {
+            park(project.service<WordingService>().suggest(indicator).rewrites)
+        } catch (e: ProcessCanceledException) {
+            throw e
+        } catch (e: Exception) {
+            thisLogger().warn("Suggesting wording failed: ${e.message}")
+            emptyList()
+        }
+    }
 
     fun pendingRewrites(): PendingRewrites =
         PendingRewrites(session.pendingRewrites().map { (id, rewrite) -> rewriteInfo(id, rewrite) })
@@ -138,7 +199,7 @@ internal class RegenerationOps(private val project: Project) {
         return RewriteDecision(rewriteId, applied = false, reason = "discarded")
     }
 
-    private fun report(results: List<PropagationResult>): RegenerationReport {
+    private fun report(results: List<PropagationResult>, indicator: ProgressIndicator): RegenerationReport {
         val stored = results.filter { it.executed.succeeded }.flatMap { it.proposedRewrites }
             .let { session.addRewrites(it) }
         return RegenerationReport(
@@ -161,7 +222,8 @@ internal class RegenerationOps(private val project: Project) {
                     failureCode = r.executed.failureCode
                 )
             },
-            proposedRewrites = stored.map { (id, rewrite) -> rewriteInfo(id, rewrite) },
+            proposedRewrites = stored.map { (id, rewrite) -> rewriteInfo(id, rewrite) } +
+                if (results.any { it.executed.succeeded }) wordingAfterRun(indicator) else emptyList(),
             remainingStale = ProvenanceOps(project).staleArtifacts(),
             ruleProblems = TextRulesOps(project).problems()
         )
@@ -184,9 +246,10 @@ class AcadusRegenerationToolset : McpToolset {
     @McpTool(name = "acadus_regenerate")
     @McpDescription(
         "Reruns one producer's script, records the run, propagates its new values into the generated " +
-        "values file, and refreshes staleness. When a bound value changes, the AI rewrite backend " +
-        "proposes an updated version of the surrounding paragraph; proposals are returned with ids " +
-        "and never applied automatically (see acadus_apply_rewrite). Pass producerId or artifactId. " +
+        "values file, and refreshes staleness. ruleProblems lists the text rules that the new values " +
+        "break, which are sentences that are false now (see acadus_suggest_wording). Rewrites, when a " +
+        "setting asks for them, are returned with ids and never applied automatically (see " +
+        "acadus_apply_rewrite). Pass producerId or artifactId. " +
         "The run goes through the runner the project's settings name (acadus-exp, or the built-in " +
         "local runner); each run report says which. With acadus-exp, target names a target from " +
         "acadus_targets and params overrides declared parameters (name to value); both are errors " +
@@ -235,17 +298,18 @@ class AcadusRegenerationToolset : McpToolset {
     }
 
     @McpTool(name = "acadus_list_pending_rewrites")
-    @McpDescription("Lists proposed prose rewrites from earlier regenerations that are not yet applied or discarded.")
+    @McpDescription("Lists proposed prose rewrites from acadus_suggest_wording and earlier regenerations that are not yet applied or discarded.")
     suspend fun listPendingRewrites(): PendingRewrites = acadusCall { RegenerationOps(it).pendingRewrites() }
 
     @McpTool(name = "acadus_apply_rewrite")
     @McpDescription(
         "Applies a proposed prose rewrite to the manuscript, what approving it in the review dialog " +
-        "does. Pass replacementText to apply your own edited version of the passage instead. Skipped, " +
-        "with the reason, if the passage changed since it was proposed."
+        "does. A proposal from acadus_suggest_wording replaces the sentence together with the rules above " +
+        "it, and those rules then wait for acadus_accept_rules. Pass replacementText to apply your own edited " +
+        "version of the passage instead. Skipped, with the reason, if the passage changed since it was proposed."
     )
     suspend fun applyRewrite(
-        @McpDescription("Rewrite id from a regeneration result or acadus_list_pending_rewrites.") rewriteId: String,
+        @McpDescription("Rewrite id from acadus_suggest_wording, a regeneration result or acadus_list_pending_rewrites.") rewriteId: String,
         @McpDescription("Text to write over the original passage instead of the proposal.") replacementText: String? = null
     ): RewriteDecision = acadusCall { RegenerationOps(it).applyRewrite(rewriteId, replacementText) }
 

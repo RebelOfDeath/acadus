@@ -5,8 +5,8 @@
 
 Acadus keeps a research manuscript in step with the code that produced its results. It knows which
 script produced each figure and number in the paper, marks them stale when the script or its inputs
-change, reruns the script, writes the new value into the LaTeX source, and proposes a rewrite of the
-sentence around it for you to approve. Every figure and number traces back to the code, data, and
+change, reruns the script, writes the new value into the LaTeX source, and shows which
+claims in the text no longer hold. Every figure and number traces back to the code, data, and
 commit behind it.
 
 This is the JetBrains plugin of [Acadus](https://github.com/RebelOfDeath/acadus). The same project
@@ -41,7 +41,7 @@ A TeX distribution with `latexmk` compiles the PDF. The Claude Code CLI powers p
    R, Julia, MATLAB or Octave, and Stata scripts. The built-in runner runs Python; the other languages run
    through acadus-exp.
 3. Bind its outputs in the manuscript with `\acadusvalue{acc}` or a `% acadus:figure id=...` comment.
-4. Change the script, run **Regenerate All Stale Artifacts**, approve the rewrite, and compile.
+4. Change the script, run **Regenerate All Stale Artifacts**, check the claims it reports, and compile.
 
 The [quick start](https://acadus.io/docs/quickstart.html) walks through a full example.
 
