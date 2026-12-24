@@ -45,6 +45,22 @@ describe('the comment tools', () => {
     expect(other).toEqual({ threads: [], problems: [] });
   });
 
+  it('give both texts of a comment whose sentence was edited', async () => {
+    const p = project();
+    const started = (
+      await p.call('acadus_comments_start', {
+        file: 'paper/main.tex',
+        quote: 'beats',
+        text: 'Too strong?',
+      })
+    ).json as Thread;
+    await p.platform.fs.writeFile(p.abs('paper/main.tex'), TEX.replace('beats', 'matches'));
+    const listed = (await p.call('acadus_comments_list', { threadId: started.id })).json;
+    expect(listed).toMatchObject({
+      threads: [{ textChanged: true, textRemoved: false, quote: 'beats', currentText: 'matches' }],
+    });
+  });
+
   it('give no way to resolve, reopen, edit or delete', async () => {
     const names = TOOL_SPECS.map((s) => s.name).filter((name) => name.includes('comment'));
     expect(names.sort()).toEqual([

@@ -19,8 +19,8 @@ import java.time.format.DateTimeFormatter
 /** A comment cannot be written as asked; the message is for the person or the agent. */
 class CommentException(message: String) : Exception(message)
 
-/** Where a thread's text is now. Lines are 1-based. */
-data class ThreadPlace(val start: Int, val end: Int, val line: Int, val endLine: Int)
+/** Where a thread's text is now. Lines are 1-based. [current] is what stands there when the text was changed. */
+data class ThreadPlace(val start: Int, val end: Int, val line: Int, val endLine: Int, val current: String? = null)
 
 /** [place] is null when the text was removed, and [lost] then says why: `gone`, `ambiguous` or `no file`. */
 data class LocatedThread(val thread: CommentThread, val place: ThreadPlace?, val lost: String?)
@@ -201,7 +201,8 @@ class CommentService(private val project: Project) {
         val found = CommentAnchoring.locate(thread.anchor, text)
         val place = found.place ?: return LocatedThread(thread, null, found.lost)
         fun line(offset: Int) = 1 + (0 until offset).count { text[it] == '\n' }
-        return LocatedThread(thread, ThreadPlace(place.start, place.end, line(place.start), line(place.end - 1)), null)
+        val current = if (place.changed) text.substring(place.start, place.end) else null
+        return LocatedThread(thread, ThreadPlace(place.start, place.end, line(place.start), line(place.end - 1), current), null)
     }
 
     companion object {

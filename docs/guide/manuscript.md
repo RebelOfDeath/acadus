@@ -83,6 +83,8 @@ Both only propose edits, and leave your numbers, citations and claims as they ar
 
 Select a passage in a `.tex` file and use **Comment on Selection**. Co-authors reply at the same place, and you resolve the thread when it is settled. A comment can point to a run (`@run:`), a tracked value or figure (`@value:`, `@figure:`), a paper (`@paper:`), a commit (`@commit:`), a file (`@file:`) or a web page. Your agent can read the threads and answer them.
 
+A comment stays with its sentence when you edit it, and is marked **text changed** with the old words in the thread.
+
 The comments are small files under `.acadus/comments/`. Commit them with your project, and Git merges the replies of different branches. Names and deleted comments remain in the Git history. Co-authors who only use Overleaf do not see the comments.
 
 The [comments reference](../agents/manuscript/comments.md) has the details.

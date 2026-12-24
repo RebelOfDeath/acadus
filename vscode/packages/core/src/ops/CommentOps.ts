@@ -20,7 +20,11 @@ export interface CommentThreadInfo {
   line: number | null;
   status: string;
   textRemoved: boolean;
+  textChanged: boolean;
+  /** The text as it was commented on. */
   quote: string;
+  /** What stands there now, when the text was changed. */
+  currentText: string | null;
   messages: CommentMessageInfo[];
 }
 
@@ -37,7 +41,9 @@ export function threadInfo(thread: LocatedThread): CommentThreadInfo {
     line: thread.place?.line ?? null,
     status: thread.status,
     textRemoved: thread.place === null,
+    textChanged: (thread.place?.current ?? null) !== null,
     quote: thread.anchor.quote,
+    currentText: thread.place?.current ?? null,
     messages: thread.messages.map((m) => ({
       id: m.id,
       author: m.author.name,

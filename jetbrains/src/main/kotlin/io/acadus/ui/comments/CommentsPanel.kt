@@ -3,6 +3,10 @@ package io.acadus.ui.comments
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.event.DocumentListener
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.ColoredListCellRenderer
@@ -66,6 +70,13 @@ class CommentsPanel(private val project: Project, parent: Disposable) : JPanel(B
         project.messageBus.connect(parent).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
             override fun commentsChanged() = reload()
         })
+        // Lines and changed texts follow the manuscripts as they are typed in.
+        EditorFactory.getInstance().eventMulticaster.addDocumentListener(object : DocumentListener {
+            override fun documentChanged(event: DocumentEvent) {
+                val file = FileDocumentManager.getInstance().getFile(event.document) ?: return
+                if (CommentService.COMMENTABLE.containsMatchIn(file.name)) reload()
+            }
+        }, parent)
         reload()
     }
 
@@ -76,7 +87,7 @@ class CommentsPanel(private val project: Project, parent: Disposable) : JPanel(B
             val found = runCatching { project.service<CommentService>().list() }.getOrNull() ?: return@addRequest
             com.intellij.openapi.application.ApplicationManager.getApplication()
                 .invokeLater({ show(found) }, { project.isDisposed })
-        }, 150)
+        }, 300)
     }
 
     internal fun show(found: CommentList) {
@@ -105,7 +116,8 @@ class CommentsPanel(private val project: Project, parent: Disposable) : JPanel(B
             val thread = located.thread
             val first = thread.messages.firstOrNull { !it.deleted }
             val main = first?.text?.lineSequence()?.first().orEmpty()
-            val place = located.place?.let { "line ${it.line}" } ?: "text removed"
+            val place = located.place?.let { "line ${it.line}" + if (it.current != null) ", text changed" else "" }
+                ?: "text removed"
             val state = if (thread.resolved) ", resolved" else ""
             val who = first?.let { CommentHtml.author(it.author) + ", " }.orEmpty()
             return main to "$who${thread.anchor.file}, $place$state"

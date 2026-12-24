@@ -34,6 +34,7 @@ choose.
 | `zotero` | Add references from Zotero | Call `acadus_zotero_search`, then `acadus_bib_add_references`. |
 | `rewrites` | Reword claims that are no longer true | Follow `$acadus:regenerate`. |
 | `rules` | Check that the text still holds | Follow the rules part of the `acadus` skill. |
+| `comments` | Comment on the paper | Call `acadus_comments_list`, and answer with `acadus_comments_reply`. |
 | `template` | Move to another venue template | Call `acadus_prepare_template_migration`, and `acadus_apply_template_migration` after the person agrees. |
 | `submission` | Check before submitting | Call `acadus_submission_check`. |
 | `ideas` | Work out ideas and plans | Use the `acadus-kb` skill. |

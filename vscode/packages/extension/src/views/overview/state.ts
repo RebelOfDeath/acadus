@@ -56,6 +56,7 @@ const FEATURE_ICONS: Readonly<Record<string, string>> = {
   zotero: 'references',
   rewrites: 'edit',
   rules: 'checklist',
+  comments: 'comment-discussion',
   template: 'layout',
   submission: 'pass',
   ideas: 'lightbulb',

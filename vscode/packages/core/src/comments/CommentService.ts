@@ -28,6 +28,8 @@ export interface ThreadPlace {
   /** 0-based, for editors that place text by line and column. */
   readonly column: number;
   readonly endColumn: number;
+  /** What stands there now when the commented text was changed, else `null`. */
+  readonly current: string | null;
 }
 
 export interface LocatedThread extends CommentThread {
@@ -328,7 +330,9 @@ function placed(thread: CommentThread, text: string | undefined): LocatedThread 
   const found = locate(thread.anchor, text);
   if ('lost' in found) return { ...thread, place: null, lost: found.lost };
   const place = {
-    ...found,
+    start: found.start,
+    end: found.end,
+    current: found.changed ? text.slice(found.start, found.end) : null,
     line: lineOf(text, found.start),
     endLine: lineOf(text, found.end - 1),
     column: columnOf(text, found.start),

@@ -78,7 +78,25 @@ A file that cannot be read, has an unknown kind or a newer format is reported an
 
 The anchor keeps the selected text, up to 48 characters before and after it, and which of the equal passages it was. Line breaks and runs of spaces count as one space, so rewrapping a paragraph or changing line ends changes nothing. The place is computed from the file as it is now, so it also follows a change made outside the editor.
 
-When the text is gone, or several passages fit equally well, the thread is listed as **text removed** and stays readable. Acadus does not pick a place it is unsure of. If the text comes back, so does the mark.
+### Text changed
+
+A comment often asks for its own passage to be edited. When the quote is not found, Acadus looks for the words that stood before and after it. If they still stand, in that order and close together, the thread stays between them and is marked **text changed**. The thread shows the text that was commented on, and the agent tools give both texts. The rule is:
+
+- On each side, 16 characters or more of the kept words must still stand. When the edit also reached the words next to the passage, up to 24 characters of one side may be different.
+- One of the two sides must stand exactly as kept (up to 48 characters).
+- What is now between them is at most twice as long as the old text plus 40 characters.
+- At the start or end of a file, a side shorter than 16 characters counts only there, and the other side must stand as kept.
+- Exactly one place fits. With two or more, the thread has no place.
+
+Nothing is written to the comment files. The same rule places a comment on the right one of two equal passages when the commented one was edited and both of its sides still stand.
+
+### Text removed
+
+When nothing is left between the two sides, or the text cannot be found by this rule, or several places fit equally well, the thread is listed as **text removed** and stays readable. Acadus does not pick a place it is unsure of. If the text comes back, so does the mark.
+
+One limit: when a file had the commented text several times, the commented one is deleted and another one has nearly the same words around it, the thread can move to that other one.
+
+While you type, the mark moves with the text, and it is computed again from the file when you pause.
 
 ## Links
 

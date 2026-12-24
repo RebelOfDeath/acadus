@@ -79,7 +79,7 @@ class CommentCasesTest : TestCase() {
             assertEquals(name, expected, CommentAnchoring.makeAnchor("main.tex", case.string("source"), case.number("start"), case.number("end")))
             for (check in case.getValue("checks").jsonArray.map { it.jsonObject }) {
                 val wanted = check.orNull("lost")?.let { Located(null, it) }
-                    ?: Located(TextPlace(check.number("start"), check.number("end")))
+                    ?: Located(TextPlace(check.number("start"), check.number("end"), "changed" in check))
                 assertEquals("$name: ${check.string("source")}", wanted, CommentAnchoring.locate(expected, check.string("source")))
             }
         }

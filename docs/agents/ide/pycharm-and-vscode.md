@@ -197,6 +197,7 @@ Both read and write the same [comment files](../manuscript/comments.md). They di
 |---|---|---|
 | Threads at the text | A highlight and a gutter icon that opens the thread window | The editor's own comment threads and Comments panel |
 | All threads | The **Comments** tab of the Acadus tool window | **Acadus: Show Comment Threads** |
+| Thread whose text was edited | Highlighted at its new text, with the old and the new text in the thread window | At its new text, with **Text changed** and the old text in the thread title |
 | Thread whose text is gone | Listed in the tab, with no mark in the editor | Attached to the file without a line, and listed |
 | Deleted message | Shown as deleted in the thread window | Shown as deleted in the thread |
 

@@ -115,6 +115,12 @@ describe('CommentService', () => {
     await writeFile(file, `New intro.\n\n${TEX.replace('beats the', 'beats\r\nthe')}`);
     expect((await t.comments.thread(id)).place).toMatchObject({ line: 4 });
     await writeFile(file, TEX.replace('beats', 'matches'));
+    const edited = await t.comments.thread(id);
+    expect(edited.place).toMatchObject({ line: 2, current: 'matches' });
+    expect(edited.anchor.quote).toBe('beats');
+    // Nothing is written for it.
+    expect((await files(t.project.dir)).size).toBe(1);
+    await writeFile(file, TEX.replace(' beats', ''));
     expect(await t.comments.thread(id)).toMatchObject({ place: null, lost: 'gone' });
     await writeFile(file, TEX);
     expect((await t.comments.thread(id)).place).not.toBeNull();

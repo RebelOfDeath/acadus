@@ -144,7 +144,8 @@ internal class CommentGutterIcon(private val project: Project, private val locat
         val messages = located.thread.messages.filter { !it.deleted }
         val first = messages.firstOrNull() ?: return AcadusBundle.message("comments.thread.title")
         val text = "${CommentHtml.author(first.author)}: ${first.text.take(200)}"
-        val tooltip = if (messages.size > 1) "$text (${messages.size} messages)" else text
+        val counted = if (messages.size > 1) "$text (${messages.size} messages)" else text
+        val tooltip = if (located.place?.current != null) "Text changed. $counted" else counted
         return com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(tooltip)
     }
 
@@ -156,7 +157,8 @@ internal class CommentGutterIcon(private val project: Project, private val locat
 
     override fun equals(other: Any?): Boolean =
         other is CommentGutterIcon && other.located.thread.id == located.thread.id &&
-            other.located.thread.updatedAt == located.thread.updatedAt
+            other.located.thread.updatedAt == located.thread.updatedAt &&
+            other.located.place?.current == located.place?.current
 
     override fun hashCode(): Int = located.thread.id.hashCode()
 }

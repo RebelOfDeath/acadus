@@ -39,6 +39,7 @@ const fake = vi.hoisted(() => {
     dispose(): void;
   }
   const threads = new Set<Thread>();
+  const typed: { listener?: (event: unknown) => void } = {};
   const uri = (fsPath: string) => ({ fsPath, path: fsPath, toString: () => `file://${fsPath}` });
   const module = {
     Position,
@@ -86,7 +87,10 @@ const fake = vi.hoisted(() => {
         });
       },
       registerTextDocumentContentProvider: () => new Disposable(),
-      onDidChangeTextDocument: () => new Disposable(),
+      onDidChangeTextDocument: (listener: (event: unknown) => void) => {
+        typed.listener = listener;
+        return new Disposable();
+      },
       createFileSystemWatcher: () => ({
         onDidCreate: () => new Disposable(),
         onDidChange: () => new Disposable(),
@@ -95,7 +99,7 @@ const fake = vi.hoisted(() => {
       }),
     },
   };
-  return { module, threads };
+  return { module, threads, typed };
 });
 
 vi.mock('vscode', () => fake.module);
@@ -184,6 +188,26 @@ describe('the comment threads in the editor', () => {
     await t.controller.refresh();
     expect(t.thread().range).toBeUndefined();
     expect(t.thread().label).toBe('Text removed: “beats”');
+  });
+
+  it('move with the text while it is typed, and say when the text was edited', async () => {
+    const t = await setup();
+    fake.typed.listener!({
+      document: { uri: t.thread().uri },
+      contentChanges: [{ range: new fake.module.Range(1, 0, 1, 0), text: 'So. ' }],
+    });
+    expect(t.thread().range).toMatchObject({
+      start: { line: 1, character: 14 },
+      end: { line: 1, character: 19 },
+    });
+
+    t.platform.fs.setFile('/p/paper/main.tex', TEX.replace('beats', 'matches'));
+    await t.controller.refresh();
+    expect(t.thread().label).toBe('Text changed. The comment was on “beats”');
+    expect(t.thread().range).toMatchObject({
+      start: { line: 1, character: 10 },
+      end: { line: 1, character: 17 },
+    });
   });
 
   it('keep what is being typed while a reply arrives, then save the edit', async () => {

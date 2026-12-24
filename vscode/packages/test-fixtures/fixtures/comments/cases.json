@@ -1502,7 +1502,9 @@
         },
         {
           "source": "We train the model.\nOur model matches the baseline by a wide margin.\nIt is fast.\n",
-          "lost": "gone"
+          "start": 30,
+          "end": 50,
+          "changed": true
         },
         {
           "source": "",
@@ -1659,6 +1661,242 @@
           "source": "Now A 😀 sign 😀 here.",
           "start": 9,
           "end": 13
+        }
+      ]
+    },
+    {
+      "name": "a reworded sentence stays between its neighbours",
+      "source": "\\section{Results}\nWe train every model three times. The accuracy of our method is 0.91 on the held-out test set. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+      "start": 52,
+      "end": 112,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "The accuracy of our method is 0.91 on the held-out test set.",
+        "before": "tion{Results} We train every model three times. ",
+        "after": " Latency stays below the budget of the service. ",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "\\section{Results}\nWe train every model three times. Our method reaches an accuracy of 0.91 on unseen data. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "start": 52,
+          "end": 106,
+          "changed": true
+        },
+        {
+          "source": "\\section{Results}\nWe\ntrain\nevery\nmodel\nthree\ntimes.\nOur\nmethod\nreaches\n0.93\non\nthe\ntest\nset.\nLatency\nstays\nbelow\nthe\nbudget\nof\nthe\nservice.\nThe\nlast\nsentence\ncloses\nthe\nsection\nhere.\n",
+          "start": 52,
+          "end": 92,
+          "changed": true
+        },
+        {
+          "source": "\\section{Results}\nWe train every model three times. Our method reaches\r\n0.93 on unseen data. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "start": 52,
+          "end": 92,
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "an edit that also touches one side",
+      "source": "\\section{Results}\nWe train every model three times. The accuracy of our method is 0.91 on the held-out test set. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+      "start": 52,
+      "end": 112,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "The accuracy of our method is 0.91 on the held-out test set.",
+        "before": "tion{Results} We train every model three times. ",
+        "after": " Latency stays below the budget of the service. ",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "\\section{Results}\nWe train every model five times. Our method scores 0.91. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "start": 39,
+          "end": 74,
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "a deleted sentence is removed, and two places or a long new text are not guessed",
+      "source": "\\section{Results}\nWe train every model three times. The accuracy of our method is 0.91 on the held-out test set. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+      "start": 52,
+      "end": 112,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "The accuracy of our method is 0.91 on the held-out test set.",
+        "before": "tion{Results} We train every model three times. ",
+        "after": " Latency stays below the budget of the service. ",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "\\section{Results}\nWe train every model three times. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "lost": "gone"
+        },
+        {
+          "source": "\\section{Results}\nWe train every model three times. It reaches 1. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n\\section{Results}\nWe train every model three times. It reaches 2. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "lost": "ambiguous"
+        },
+        {
+          "source": "\\section{Results}\nWe train every model three times. We describe the setup of the study first. We describe the setup of the study first. We describe the setup of the study first. We describe the setup of the study first. We describe the setup of the study first. We describe the setup of the study first.  Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "lost": "gone"
+        },
+        {
+          "source": "\\section{Results}\nWe train every model often. It is good. Delay is below the budget of the service.\nThe last sentence closes the section here.\n",
+          "lost": "gone"
+        }
+      ]
+    },
+    {
+      "name": "a changed number in plain text",
+      "source": "\\section{Results}\nWe train every model three times. The accuracy of our method is 0.91 on the held-out test set. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+      "start": 82,
+      "end": 86,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "0.91",
+        "before": "odel three times. The accuracy of our method is ",
+        "after": " on the held-out test set. Latency stays below t",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "\\section{Results}\nWe train every model three times. The accuracy of our method is 0.93 on the held-out test set. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "start": 82,
+          "end": 86,
+          "changed": true
+        },
+        {
+          "source": "\\section{Results}\nWe train every model three times. The accuracy of our method was 0.93 on the held-out test set. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "start": 79,
+          "end": 87,
+          "changed": true
+        },
+        {
+          "source": "\\section{Results}\nWe train every model three times. The accuracy of our method is on the held-out test set. Latency stays below the budget of the service.\nThe last sentence closes the section here.\n",
+          "lost": "gone"
+        }
+      ]
+    },
+    {
+      "name": "a changed value inside acadusvalue",
+      "source": "The mean accuracy of the model is \\acadusvalue{acc_a} on the test set of the study.",
+      "start": 47,
+      "end": 52,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "acc_a",
+        "before": "The mean accuracy of the model is \\acadusvalue{",
+        "after": "} on the test set of the study.",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "The mean accuracy of the model is \\acadusvalue{acc_best} on the test set of the study.",
+          "start": 47,
+          "end": 55,
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "the first sentence of a file",
+      "source": "Our first claim is bold. Then we explain how we measured it in detail. And so it ends with a final remark.",
+      "start": 0,
+      "end": 24,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "Our first claim is bold.",
+        "before": "",
+        "after": " Then we explain how we measured it in detail. A",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "We claim something. Then we explain how we measured it in detail. And so it ends with a final remark.",
+          "start": 0,
+          "end": 19,
+          "changed": true
+        },
+        {
+          "source": "Then we explain how we measured it in detail. And so it ends with a final remark.",
+          "lost": "gone"
+        }
+      ]
+    },
+    {
+      "name": "the last sentence of a file",
+      "source": "Our first claim is bold. Then we explain how we measured it in detail. And so it ends with a final remark.",
+      "start": 71,
+      "end": 106,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "And so it ends with a final remark.",
+        "before": ". Then we explain how we measured it in detail. ",
+        "after": "",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "Our first claim is bold. Then we explain how we measured it in detail. That is all.",
+          "start": 71,
+          "end": 83,
+          "changed": true
+        },
+        {
+          "source": "Our first claim is bold. Then we explain how we measured it in detail.",
+          "lost": "gone"
+        }
+      ]
+    },
+    {
+      "name": "the commented one of two equal numbers was changed",
+      "source": "On the dev set we see this. The accuracy is 0.91 on it. On the test set we see that. The accuracy is 0.91 on it.",
+      "start": 44,
+      "end": 48,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "0.91",
+        "before": "On the dev set we see this. The accuracy is ",
+        "after": " on it. On the test set we see that. The accurac",
+        "occurrence": 1,
+        "occurrences": 2
+      },
+      "checks": [
+        {
+          "source": "On the dev set we see this. The accuracy is 0.93 on it. On the test set we see that. The accuracy is 0.91 on it.",
+          "start": 44,
+          "end": 48,
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "a sentence built like the deleted one does not take its comment",
+      "source": "First run. The accuracy is 0.91 on the test set. Second run. The accuracy is 0.88 on the test set.",
+      "start": 11,
+      "end": 48,
+      "anchor": {
+        "file": "main.tex",
+        "quote": "The accuracy is 0.91 on the test set.",
+        "before": "First run. ",
+        "after": " Second run. The accuracy is 0.88 on the test se",
+        "occurrence": 1,
+        "occurrences": 1
+      },
+      "checks": [
+        {
+          "source": "First run. Second run. The accuracy is 0.88 on the test set.",
+          "lost": "gone"
         }
       ]
     }

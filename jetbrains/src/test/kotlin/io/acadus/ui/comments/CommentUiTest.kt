@@ -1,5 +1,6 @@
 package io.acadus.ui.comments
 
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -10,6 +11,7 @@ import io.acadus.actions.CommentOnSelectionAction
 import io.acadus.engine.comments.CommentList
 import io.acadus.engine.comments.CommentProblem
 import io.acadus.engine.comments.CommentTestCase
+import io.acadus.mcp.CommentOps
 import java.io.File
 
 class CommentUiTest : CommentTestCase() {
@@ -60,6 +62,32 @@ class CommentUiTest : CommentTestCase() {
         // Only the person's own message can be changed; the agent's cannot.
         assertEquals(1, Regex("href='edit:").findAll(html).count())
         assertFalse(CommentHtml.thread(thread, "Grace Hopper").contains("href='edit:"))
+    }
+
+    fun testTheMarkMovesWithTypingAndAnEditedTextSaysSo() {
+        val editor = openManuscript()
+        val started = start()
+        val markers = project.service<CommentMarkers>()
+        markers.draw(comments.list().threads)
+        fun marked() = marks().single().let { editor.document.charsSequence.substring(it.startOffset, it.endOffset) }
+
+        WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(0, "New. ") }
+        assertEquals("beats", marked())
+
+        WriteCommandAction.runWriteCommandAction(project) {
+            val at = editor.document.text.indexOf("beats")
+            editor.document.replaceString(at, at + "beats".length, "matches")
+        }
+        val thread = comments.thread(started.thread.id)
+        assertEquals("matches", thread.place?.current)
+        markers.draw(listOf(thread))
+        assertEquals("matches", marked())
+        val html = CommentHtml.thread(thread, "Ada Lovelace")
+        assertTrue(html.contains("text changed") && html.contains("beats") && html.contains("matches"))
+        assertTrue(CommentsPanel.describe(thread).second.endsWith("line 2, text changed"))
+        val info = CommentOps(project).list("", started.thread.id, false).threads.single()
+        assertEquals(listOf(true, "beats", "matches"), listOf(info.textChanged, info.quote, info.currentText))
+        FileEditorManager.getInstance(project).closeFile(LocalFileSystem.getInstance().findFileByIoFile(tex)!!)
     }
 
     fun testCommentOnSelectionStartsAThreadOnTheSelectedText() {

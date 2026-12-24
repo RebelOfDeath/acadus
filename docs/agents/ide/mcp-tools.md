@@ -1684,7 +1684,7 @@ Every tool except `acadus_read_run_log` and `acadus_set_secret` returns one of t
 | `CheckResult` | `ok`: boolean, `detail`: string |
 | `CitationCheckResult` | `status`: string, `file`: string?, `offline`: boolean, `knowledge_base`: string?, `summary`: JSON object, `entries`: JSON array |
 | `CommentMessageInfo` | `id`: string, `author`: string, `agent`: boolean, `at`: string, `text`: string, `edited`: boolean, `deleted`: boolean |
-| `CommentThreadInfo` | `id`: string, `file`: string, `line`: integer?, `status`: string (`open` or `resolved`), `textRemoved`: boolean, `quote`: string, `messages`: CommentMessageInfo[] |
+| `CommentThreadInfo` | `id`: string, `file`: string, `line`: integer?, `status`: string (`open` or `resolved`), `textRemoved`: boolean, `textChanged`: boolean, `quote`: string (the text as commented on), `currentText`: string? (what stands there now, when changed), `messages`: CommentMessageInfo[] |
 | `CommentThreadList` | `threads`: CommentThreadInfo[], `problems`: string[] |
 | `CompileReport` | `success`: boolean, `exitCode`: integer, `durationMs`: integer, `rootDocument`: string, `pdfPath`: string?, `errors`: LogEntryInfo[], `warnings`: LogEntryInfo[], `warningCount`: integer, `outputTail`: string |
 | `ConflictResolution` | `path`: string, `action`: string, `content`: string? |

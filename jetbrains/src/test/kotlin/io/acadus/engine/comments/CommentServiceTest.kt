@@ -59,6 +59,12 @@ class CommentServiceTest : CommentTestCase() {
         tex.writeText("New intro.\n\n" + TEX.replace("beats the", "beats\r\nthe"))
         assertEquals(4, comments.thread(id).place!!.line)
         tex.writeText(TEX.replace("beats", "matches"))
+        val edited = comments.thread(id)
+        assertEquals("matches", edited.place!!.current)
+        assertEquals("beats", edited.thread.anchor.quote)
+        // Nothing is written for it.
+        assertEquals(1, commentFiles().size)
+        tex.writeText(TEX.replace(" beats", ""))
         assertEquals("gone", comments.thread(id).lost)
         tex.delete()
         assertEquals("no file", comments.list().threads.single().lost)

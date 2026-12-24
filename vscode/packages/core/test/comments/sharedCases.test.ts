@@ -23,7 +23,7 @@ interface Cases {
     start: number;
     end: number;
     anchor: CommentAnchor;
-    checks: { source: string; start?: number; end?: number; lost?: string }[];
+    checks: { source: string; start?: number; end?: number; changed?: boolean; lost?: string }[];
   }[];
   links: { name: string; text: string; links: unknown[] }[];
   authorNames: [string, string][];
@@ -81,8 +81,9 @@ describe('shared comment cases: anchoring', () => {
   it.each(cases.anchors)('$name', ({ source, start, end, anchor, checks }) => {
     expect(makeAnchor('main.tex', source, start, end)).toEqual(anchor);
     for (const check of checks) {
+      const { start: from, end: to, changed, lost } = check;
       const wanted =
-        check.lost === undefined ? { start: check.start, end: check.end } : { lost: check.lost };
+        lost === undefined ? { start: from, end: to, ...(changed ? { changed } : {}) } : { lost };
       expect(locate(anchor, check.source), check.source).toEqual(wanted);
     }
   });

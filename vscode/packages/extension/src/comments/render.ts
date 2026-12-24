@@ -62,6 +62,9 @@ function shorten(text: string, length: number): string {
 export function threadLabel(thread: LocatedThread): string {
   const parts: string[] = [];
   if (thread.place === null) parts.push(`Text removed: “${shorten(thread.anchor.quote, 80)}”`);
+  else if (thread.place.current !== null) {
+    parts.push(`Text changed. The comment was on “${shorten(thread.anchor.quote, 300)}”`);
+  }
   if (thread.resolvedBy) parts.push(`Resolved by ${authorLabel(thread.resolvedBy)}`);
   return parts.length > 0 ? parts.join('. ') : `On “${shorten(thread.anchor.quote, 80)}”`;
 }

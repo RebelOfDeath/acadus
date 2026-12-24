@@ -166,6 +166,7 @@ describe('buildOverviewState', () => {
       'zotero',
       'rewrites',
       'rules',
+      'comments',
       'template',
       'submission',
       'ideas',

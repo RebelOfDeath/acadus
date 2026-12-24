@@ -10,6 +10,7 @@ import {
 import type { AcadusShell } from '../shell/AcadusShell';
 import { openCommentLink } from './openLink';
 import { authorLabel, commentMarkdown, OPEN_LINK_COMMAND, threadLabel } from './render';
+import { shiftRange } from './shift';
 import { linkTargets } from './targets';
 
 /** The read-only pages that stand in for manuscript files that are gone. */
@@ -22,6 +23,8 @@ interface Shown {
   readonly id: string;
   readonly thread: vscode.CommentThread;
   signature: string;
+  /** Where the thread is, moved along with each edit until the files are read again. */
+  range: vscode.Range | undefined;
 }
 
 export interface ThreadComment extends vscode.Comment {
@@ -86,7 +89,9 @@ export class CommentsController implements vscode.Disposable {
       ),
       this.shell.workspaces.onDidChange(() => this.track()),
       vscode.workspace.onDidChangeTextDocument((event) => {
-        if (COMMENTABLE.test(event.document.uri.path)) this.schedule();
+        if (!COMMENTABLE.test(event.document.uri.path)) return;
+        this.follow(event);
+        this.schedule();
       }),
     );
     this.track();
@@ -130,6 +135,18 @@ export class CommentsController implements vscode.Disposable {
       );
     }
     this.schedule();
+  }
+
+  /** Keep the threads at their text while it is typed in. */
+  private follow(event: vscode.TextDocumentChangeEvent): void {
+    const uri = event.document.uri.toString();
+    for (const shown of this.shown.values()) {
+      if (!shown.range || shown.thread.uri.toString() !== uri) continue;
+      const moved = shiftRange(shown.range, event.contentChanges);
+      if (sameRange(moved, shown.range)) continue;
+      shown.range = moved;
+      shown.thread.range = moved;
+    }
   }
 
   private schedule(): void {
@@ -216,12 +233,13 @@ export class CommentsController implements vscode.Disposable {
         [],
       );
       thread.collapsibleState = vscode.CommentThreadCollapsibleState.Collapsed;
-      shown = { workspace, id: located.id, thread, signature: '' };
+      shown = { workspace, id: located.id, thread, signature: '', range };
       this.shown.set(key, shown);
     }
     const thread = shown.thread;
     // A thread whose text is gone belongs to the file as a whole: no line is the right one.
     if (!sameRange(thread.range, range)) thread.range = range;
+    shown.range = range;
     const signature = JSON.stringify([located.messages, located.status, threadLabel(located), me]);
     if (signature === shown.signature) return;
     shown.signature = signature;
@@ -404,7 +422,10 @@ export class CommentsController implements vscode.Disposable {
       unread += problems.length;
       for (const thread of threads) {
         const first = thread.messages.find((m) => !m.deleted);
-        const state = thread.place === null ? 'text removed' : `line ${thread.place.line}`;
+        const state =
+          thread.place === null
+            ? 'text removed'
+            : `line ${thread.place.line}${thread.place.current === null ? '' : ', text changed'}`;
         items.push({
           value: `${workspace.root}\0${thread.id}`,
           label: first?.text.split('\n')[0] ?? '',

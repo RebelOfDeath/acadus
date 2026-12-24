@@ -22,10 +22,12 @@ internal object CommentHtml {
     fun thread(located: LocatedThread, me: String): String = buildString {
         val thread = located.thread
         append("<html><body>")
-        val place = located.place?.let { "${thread.anchor.file}, line ${it.line}" }
+        val current = located.place?.current
+        val place = located.place?.let { "${thread.anchor.file}, line ${it.line}" + if (current != null) ", text changed" else "" }
             ?: "${thread.anchor.file}, text removed"
         append("<p><b>").append(escape(place)).append("</b></p>")
         append("<blockquote><i>").append(escape(thread.anchor.quote)).append("</i></blockquote>")
+        if (current != null) append("<p>Text changed. It now reads:</p><blockquote>").append(escape(current)).append("</blockquote>")
         thread.messages.forEachIndexed { index, message ->
             append("<p><b>").append(escape(author(message.author))).append("</b> <font color='#808080'>")
             append(escape(time(message.at)))
