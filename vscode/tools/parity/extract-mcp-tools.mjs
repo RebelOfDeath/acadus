@@ -322,7 +322,8 @@ const ANNOTATIONS = {
   acadus_check_rules: { mutates: false },
   acadus_check_text: {
     mutates: false,
-    notes: 'Calls the model of the text-check role. Writes only its cache, .acadus/text-check.json.',
+    notes:
+      'Calls the model of the text-check role. Writes only its cache, .acadus/text-check.json.',
   },
   acadus_apply_rules: {
     mutates: true,
