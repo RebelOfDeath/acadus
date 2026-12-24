@@ -33,8 +33,9 @@ cd ~/research/my-project
 acadus-exp doctor
 ```
 
-A project is a folder with an `.acadus/` folder, which the Acadus plugin
-creates when you open a project with it. `doctor` walks up from the current
+A project is a folder with an `.acadus/` folder. **Initialize Research
+Project** in the VS Code extension and the JetBrains plugin creates it, and so
+does `acadus init` in a terminal. Opening a folder in the IDE does not. `doctor` walks up from the current
 directory to find one, and `--project PATH` points it somewhere else. It also
 lists which of `ssh`, `rsync`, `git`, `docker`, `podman`, `apptainer`, and
 `sbatch` are on `PATH`. A missing tool is not an error; it only means the
