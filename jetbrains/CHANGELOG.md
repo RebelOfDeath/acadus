@@ -1,5 +1,13 @@
 # Acadus Changelog
 
+## [Unreleased]
+
+### Added
+
+- Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
+  grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
+  charts are schematic and have no scale.
+
 ## [3.2.0] - 2026-12-23
 
 ### Added

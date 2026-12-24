@@ -2,6 +2,7 @@ export type BlockCategory =
   | 'Groups'
   | 'Connectors and marks'
   | 'Boxes and data'
+  | 'Data and results'
   | 'Machine learning'
   | 'Software and examples'
   | 'Icons and images'

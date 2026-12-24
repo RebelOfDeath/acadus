@@ -45,7 +45,7 @@ With nothing selected, the **Design** tab is about the whole picture: its size a
 
 ## Blocks and starter figures
 
-The **Blocks** tab has groups, connectors, boxes, machine learning and software blocks, icons, and whole starter figures sized for a text block or a column. Search it, click a block to insert it in the middle of the view, or drag it into place. A block brings the styles it needs into the picture's options, and the editor asks before it adds a missing `\usetikzlibrary` line.
+The **Blocks** tab has groups, connectors, boxes, small charts and tables, machine learning and software blocks, icons, and whole starter figures sized for a text block or a column. Search it, click a block to insert it in the middle of the view, or drag it into place. A block brings the styles it needs into the picture's options, and the editor asks before it adds a missing `\usetikzlibrary` line.
 
 ![The block library](../images/vscode/diagrams/diagram-blocks.png)
 
@@ -87,7 +87,7 @@ Claude Code and Codex have the `acadus:tikz-diagrams` skill, which makes and fix
 npm install -g @acadus-io/cli @acadus-io/tikz
 ```
 
-If you do not know yet how a figure should look, ask for options, for example "read the code and show me three options for an overview figure". The `acadus:figure-options` skill lists the parts of your method and asks you to check them. It then draws different layouts and puts them on one PDF at printed size. The figure goes into the paper after you choose one.
+If you do not know yet how a figure should look, ask for options, for example "read the code and show me three options for an overview figure". The `acadus:figure-options` skill lists the parts of your method and asks you to check them. It then draws different layouts with the drawings of the **Blocks** tab, such as networks, tables and search grids, and puts them on one PDF at printed size. The figure goes into the paper after you choose one.
 
 The JetBrains plugin has no diagram tools for agents. See the [tool reference](../agents/ide/mcp-tools.md#diagrams).
 

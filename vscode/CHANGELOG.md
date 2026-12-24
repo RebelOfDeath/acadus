@@ -4,6 +4,14 @@ All notable changes to the extension are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
+  grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
+  charts are schematic and have no scale.
+
 ## [3.2.0] - 2026-12-23
 
 ### Added
