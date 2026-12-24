@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Check Text.** A model reads the paragraphs that use tracked values and proposes a text rule for each claim it finds. Each rule is tested on the current values, and you tick the ones to write above their sentences. It is in the Acadus menu (the whole manuscript) and in the editor's popup menu of a `.tex` file. A paragraph is read again only when its text or its values changed. The setting **Find claims in the text** can run it after a save. The MCP tools `acadus_check_text` and `acadus_apply_rules` cover the same for agents, the agent role `text-check` picks the engine and model, and `.acadus/text-check.json` is a local cache that git ignores.
 - **Text rules.** A comment above a sentence, such as `% acadus:holds mistral_alpha < qwen_alpha`, states a relation the sentence claims between bound values. The rules are tested on the values in the result files, with no model call. The editor marks broken and untestable rules and offers **Accept Rule** on new or changed ones, **Review Text Rules** lists those, and a notification after a run says which claims no longer hold. The MCP tools `acadus_check_rules` and `acadus_accept_rules`, the counts in `acadus_status` and the rule problems in a regeneration report cover the same for agents. Accepted rules are kept in `.acadus/rules.json`.
 - Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
   grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The

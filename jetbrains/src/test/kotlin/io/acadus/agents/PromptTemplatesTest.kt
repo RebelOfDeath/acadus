@@ -10,7 +10,7 @@ class PromptTemplatesTest : TestCase() {
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     fun testEveryIndexedTemplateLoadsAtItsCurrentVersion() {
-        assertTrue(PromptTemplates.ids().containsAll(listOf(PromptTemplates.REWRITE_SYSTEM, PromptTemplates.TEMPLATE_MIGRATION_RECONCILE)))
+        assertTrue(PromptTemplates.ids().containsAll(listOf(PromptTemplates.REWRITE_SYSTEM, PromptTemplates.TEMPLATE_MIGRATION_RECONCILE, PromptTemplates.TEXT_CHECK_SYSTEM)))
         for (id in PromptTemplates.ids()) {
             val template = PromptTemplates.load(id)
             assertEquals(id, template.id)

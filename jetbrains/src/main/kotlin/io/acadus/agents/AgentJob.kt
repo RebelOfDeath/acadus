@@ -14,9 +14,10 @@ object AgentRole {
     const val TEMPLATE_MIGRATION = "template-migration"
     const val PLAN = "plan"
     const val IMPLEMENT = "implement"
+    const val TEXT_CHECK = "text-check"
     const val HEALTH_CHECK = "health-check"
 
-    val ALL: List<String> = listOf(REWRITE, TEMPLATE_MIGRATION, PLAN, IMPLEMENT, HEALTH_CHECK)
+    val ALL: List<String> = listOf(REWRITE, TEMPLATE_MIGRATION, PLAN, IMPLEMENT, TEXT_CHECK, HEALTH_CHECK)
 }
 
 /** What an engine can do. A job's [AgentJob.needs] and its kind are checked against these. */

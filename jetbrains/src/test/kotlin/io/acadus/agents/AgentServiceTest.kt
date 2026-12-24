@@ -314,6 +314,16 @@ class AgentServiceTest : AgentTestCase() {
         assertEquals("claude-opus-legacy", resolved.model)
     }
 
+    fun testTextCheckResolvesLikeRewrite() {
+        val state = AcadusSettings.getInstance().state
+        state.aiBackend = AiBackend.CLAUDE_CLI
+        state.claudeCliModel = "claude-opus-legacy"
+
+        val resolved = agents.resolve(AgentRole.TEXT_CHECK)
+
+        assertEquals("claude-cli" to "claude-opus-legacy", resolved.engineId to resolved.model)
+    }
+
     fun testOtherRolesDoNotInheritTheLegacyRewriteChoice() {
         val state = AcadusSettings.getInstance().state
         state.aiBackend = AiBackend.CLAUDE_CLI

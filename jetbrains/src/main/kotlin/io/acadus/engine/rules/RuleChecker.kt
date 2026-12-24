@@ -20,7 +20,12 @@ enum class RuleState {
 data class AcceptedRule(val rule: String, val sentence: String)
 
 /** What a text's rules are tested against. */
-class RuleContext(val lookup: (String) -> RuleValue, val accepted: List<AcceptedRule>)
+class RuleContext(
+    val lookup: (String) -> RuleValue,
+    val accepted: List<AcceptedRule>,
+    /** The declared ids in manifest order, for a caller that lists them. */
+    val ids: List<String> = emptyList()
+)
 
 data class CheckedRule(
     val comment: RuleComment,

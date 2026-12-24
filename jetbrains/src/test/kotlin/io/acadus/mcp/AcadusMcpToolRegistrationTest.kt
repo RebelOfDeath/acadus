@@ -107,6 +107,8 @@ class AcadusMcpToolRegistrationTest : BasePlatformTestCase() {
         fun args(name: String) = acadusTools().single { it.descriptor.name == name }.descriptor.inputSchema.propertiesSchema.keys - "projectPath"
 
         assertTrue(args("acadus_check_rules").isEmpty())
+        assertEquals(setOf("file"), args("acadus_check_text"))
+        assertEquals(setOf("ids", "dismissIds"), args("acadus_apply_rules"))
         assertEquals(setOf("rules"), args("acadus_accept_rules"))
         val rules = acadusTools().single { it.descriptor.name == "acadus_accept_rules" }.descriptor.inputSchema.propertiesSchema.getValue("rules").toString()
         assertTrue(rules, "The line of the rule comment, from 1." in rules)

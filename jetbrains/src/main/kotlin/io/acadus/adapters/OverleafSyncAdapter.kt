@@ -11,6 +11,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
+import io.acadus.engine.ensureGitignoreEntry
 import io.acadus.engine.ProvenanceGraphService
 import io.acadus.model.ArtifactKind
 import io.acadus.model.OverleafSyncConflict
@@ -239,12 +240,7 @@ open class OverleafSyncAdapter(private val project: Project) {
     /** Appends the shadow clone path to .gitignore so it never lands in the user's real repo. */
     fun ensureShadowIgnored() {
         val baseDir = projectBaseDir() ?: return
-        val entry = ".acadus/overleaf-shadow/"
-        val gitignore = File(baseDir, ".gitignore")
-        val existing = if (gitignore.exists()) gitignore.readText() else ""
-        if (existing.contains(entry)) return
-        gitignore.writeText(if (existing.isBlank()) "$entry\n" else "$existing\n$entry\n")
-        LocalFileSystem.getInstance().refreshIoFiles(listOf(gitignore))
+        ensureGitignoreEntry(baseDir, ".acadus/overleaf-shadow/")
     }
 
     private data class MergeOutcome(val changedFiles: List<String>, val conflicts: List<OverleafSyncConflict>)

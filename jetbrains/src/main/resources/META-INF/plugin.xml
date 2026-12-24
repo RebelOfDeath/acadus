@@ -131,6 +131,8 @@
                   topic="com.intellij.openapi.application.ApplicationActivationListener"/>
         <listener class="io.acadus.startup.AutoRegenOnSaveListener"
                   topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener"/>
+        <listener class="io.acadus.startup.AutoCheckTextListener"
+                  topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener"/>
     </applicationListeners>
 
     <actions>
@@ -173,6 +175,8 @@
                     class="io.acadus.actions.tikz.NewTikzDiagramAction"
                     text="New TikZ Diagram…"
                     description="Create a .tikz file, input it at the caret, and open it on a canvas"/>
+            <action id="Acadus.CheckText"
+                    class="io.acadus.actions.CheckTextAction"/>
             <action id="Acadus.ReviewTextRules"
                     class="io.acadus.actions.ReviewTextRulesAction"/>
             <separator text="Literature"/>
@@ -293,6 +297,7 @@
         <group id="Acadus.EditorPopupGroup" popup="false">
             <reference ref="Acadus.BindFigure"/>
             <reference ref="Acadus.Tikz.Edit"/>
+            <reference ref="Acadus.CheckText"/>
             <separator/>
             <reference ref="Acadus.ToggleBold"/>
             <reference ref="Acadus.ToggleItalic"/>

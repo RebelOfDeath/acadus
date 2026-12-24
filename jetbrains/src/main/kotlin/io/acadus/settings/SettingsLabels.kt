@@ -27,5 +27,10 @@ object SettingsLabels {
         LatexPdfSync.AUTO -> AcadusBundle.message("settings.latex.pdfSync.auto")
     }
 
+    fun findClaims(mode: RulesFindClaims?): String = when (mode) {
+        RulesFindClaims.ON_REQUEST, null -> AcadusBundle.message("settings.rules.findClaims.onRequest")
+        RulesFindClaims.AUTOMATIC -> AcadusBundle.message("settings.rules.findClaims.automatic")
+    }
+
     fun <T> renderer(label: (T?) -> String): ListCellRenderer<T?> = SimpleListCellRenderer.create("") { label(it) }
 }

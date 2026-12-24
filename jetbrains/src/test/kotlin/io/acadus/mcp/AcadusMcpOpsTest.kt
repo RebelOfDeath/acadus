@@ -65,6 +65,14 @@ class AcadusMcpOpsTest : BasePlatformTestCase() {
         assertToolError("integer from") { ops.update("executionTimeoutSeconds", "0") }
         assertToolError("true or false") { ops.update("autoRegenOnSave", "yes") }
         assertEquals("true", ops.update("autoRegenOnSave", "true").value)
+        val claims = io.acadus.settings.AcadusSettings.getInstance().state
+        val before = claims.rulesFindClaims
+        try {
+            assertEquals("AUTOMATIC", ops.update("rulesFindClaims", "automatic").value)
+            assertEquals(io.acadus.settings.RulesFindClaims.AUTOMATIC, claims.rulesFindClaims)
+        } finally {
+            claims.rulesFindClaims = before
+        }
     }
 
     fun testReadOnlyAndUnknownSettingsAreRefused() {

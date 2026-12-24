@@ -17,13 +17,13 @@ data class ResolvedRole(val role: String, val engineId: String, val model: Strin
  * Engine, first match wins:
  * 1. `acadus.agents.roles.<role>.engine` in a `.acadus/acadus.conf` file
  * 2. the role's row in Settings > Tools > Acadus
- * 3. for `rewrite` only, the AI rewrite backend chosen before roles existed (Claude Code CLI maps to
+ * 3. for `rewrite` and `text-check`, the AI rewrite backend chosen before roles existed (Claude Code CLI maps to
  *    `claude-cli`, HTTP endpoint to `openai-compatible`)
  * 4. `acadus.agents.default-engine` in a `.acadus/acadus.conf` file
  * 5. the default engine in Settings
  *
- * Model, first match wins: the same file key (`...model`), the role's row, and for `rewrite` on
- * `claude-cli` the Claude CLI model that the AI rewrite settings already hold.
+ * Model, first match wins: the same file key (`...model`), the role's row, and for `rewrite` and `text-check`
+ * on `claude-cli` the Claude CLI model that the AI rewrite settings already hold.
  */
 object AgentRoleResolver {
 
@@ -44,7 +44,7 @@ object AgentRoleResolver {
 
         val model = config.agentRoleOverride(role, "model")
             ?: row?.model?.trim()?.ifBlank { null }
-            ?: if (role == AgentRole.REWRITE && engine == "claude-cli") {
+            ?: if (followsRewrite(role) && engine == "claude-cli") {
                 config.resolveClaudeCliModel(settings.claudeCliModel).ifBlank { null }
             } else null
 
@@ -69,8 +69,10 @@ object AgentRoleResolver {
         }
     }
 
+    private fun followsRewrite(role: String) = role == AgentRole.REWRITE || role == AgentRole.TEXT_CHECK
+
     private fun legacyEngine(project: Project, role: String): String? {
-        if (role != AgentRole.REWRITE) return null
+        if (!followsRewrite(role)) return null
         return when (rewriteBackend(project)) {
             AiBackend.CLAUDE_CLI -> "claude-cli"
             AiBackend.HTTP -> OPENAI_COMPATIBLE

@@ -40,6 +40,38 @@ data class AcceptedRules(val accepted: List<RuleInfo>)
 @Serializable
 data class RuleCounts(val holds: Int, val broken: Int, val cannotCheck: Int, val needsReview: Int, val invalid: Int)
 
+/** One finding of Check text. [rule] is empty for a claim that no rule can state. */
+@Serializable
+data class TextFindingInfo(
+    val id: String,
+    val file: String,
+    val line: Int,
+    val sentence: String,
+    val rule: String,
+    val claim: String,
+    val state: String,
+    val values: String
+)
+
+@Serializable
+data class TextCheckInfo(
+    val findings: List<TextFindingInfo>,
+    /** Paragraphs that use a tracked value. */
+    val paragraphs: Int,
+    /** Paragraphs a model read in this call. */
+    val read: Int,
+    val calls: Int,
+    /** Proposals that were dropped, because their rule cannot be read or tested. */
+    val unusable: Int,
+    val failures: List<String>
+)
+
+@Serializable
+data class SkippedRule(val id: String, val reason: String)
+
+@Serializable
+data class AppliedRulesInfo(val applied: List<TextFindingInfo>, val skipped: List<SkippedRule>, val dismissed: Int)
+
 internal fun ruleInfo(rule: LocatedRule) = RuleInfo(
     file = rule.file,
     line = rule.line,
@@ -130,5 +162,32 @@ class AcadusTextRulesToolset : McpToolset {
         val question = acadusCall { TextRulesOps(it).acceptQuestion(shown) }
         confirmWithUser("Acadus: accept text rules", question)
         return acadusCall { TextRulesOps(it).accept(shown) }
+    }
+
+    @McpTool(name = "acadus_check_text")
+    @McpDescription(
+        "Has a model read the manuscript for claims about tracked values (\"A had the lowest error\", \"most papers\") " +
+        "and propose a rule for each. It reads about 15 paragraphs in one call, and only paragraphs whose text or " +
+        "values changed since they were last read. Returns every open finding: state holds or broken is what the " +
+        "current values say about the proposed rule, so broken is a claim that is already false; unverified is a " +
+        "claim the model calls false without a rule. Nothing is written to the manuscript. Show the person the " +
+        "findings, then pass the ones they agree with to acadus_apply_rules."
+    )
+    suspend fun checkText(
+        @McpDescription("One .tex file, relative to the project; blank reads the whole manuscript.") file: String = ""
+    ): TextCheckInfo = acadusTask("Acadus: checking text") { project, indicator -> TextCheckOps(project).check(file, indicator) }
+
+    @McpTool(name = "acadus_apply_rules")
+    @McpDescription(
+        "Writes proposed rules as comments above their sentences and records them as accepted, for findings of " +
+        "acadus_check_text that the person agreed with. Asks the person to confirm."
+    )
+    suspend fun applyRules(
+        @McpDescription("Ids of the findings whose rules to write.") ids: List<String>,
+        @McpDescription("Ids of the findings the person turned down; they are not proposed again.") dismissIds: List<String> = emptyList()
+    ): AppliedRulesInfo {
+        val chosen = acadusCall { TextCheckOps(it).toApply(ids, dismissIds) }
+        if (chosen.apply.isNotEmpty()) confirmWithUser("Acadus: add text rules", TextCheckOps.applyQuestion(chosen.apply))
+        return acadusCall { TextCheckOps(it).apply(chosen) }
     }
 }

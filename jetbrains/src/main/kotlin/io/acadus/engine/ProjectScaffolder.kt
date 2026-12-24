@@ -81,7 +81,7 @@ producer (script + inputs)  -->  artifact (id, kind, path)  -->  binding (id ref
   or its inputs, not this file.
 - `.acadus/graph.json`; cached fingerprints (input/output hashes, git commit). Never hand-edit;
   it is rebuilt from `manifest.yaml` and the filesystem.
-- `.acadus/latex-state.json`, `.acadus/runs/`, `.acadus/exports/`, `.acadus/agent-jobs/`; local caches; safe to ignore, already gitignored.
+- `.acadus/latex-state.json`, `.acadus/text-check.json`, `.acadus/runs/`, `.acadus/exports/`, `.acadus/agent-jobs/`; local caches; safe to ignore, already gitignored.
 
 ## Declaring a producer + artifact (`.acadus/manifest.yaml`)
 
@@ -176,6 +176,21 @@ The `fig_loss` id must match an artifact id of `kind: figure` in `manifest.yaml`
 delete a `% acadus:figure id=` comment away from its `\includegraphics` call, and never strip it
 when refactoring the surrounding LaTeX; doing so silently drops the binding and Acadus can no
 longer keep that figure in sync.
+
+## Rules that keep a claim true
+
+When a sentence relates tracked values ("A had the lowest error", "most papers"), state the relation as a rule
+in a comment above it. Acadus tests the rules after every regenerate:
+
+```latex
+% acadus:holds err_a < min(err_b, err_c)
+System A had the lowest error (\acadusvalue{err_a}).
+```
+
+Names are artifact ids, read before the display format. Use `< <= > >= == !=`, `a ~ b within 0.02`,
+`+ - * /`, `min(...)`, `max(...)`, `and`, `or` and `not`. Say exactly what the sentence says, and never bend a
+rule to make it hold. The person accepts each new rule (`acadus_check_rules`, `acadus_accept_rules`). Never
+hand-edit `.acadus/rules.json`.
 
 ## Adding a new tracked value or figure: end to end
 
@@ -382,6 +397,7 @@ print("Done.")
 .acadus/agent-jobs/
 .acadus/graph.json
 .acadus/latex-state.json
+.acadus/text-check.json
 .acadus/migration-shadow/
 """.trimIndent())
 

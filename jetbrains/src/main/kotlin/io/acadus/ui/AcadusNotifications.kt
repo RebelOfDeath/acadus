@@ -81,6 +81,52 @@ object AcadusNotifications {
             ?.notify(project)
     }
 
+    fun notifyTextCheck(project: Project, message: String, type: NotificationType) {
+        NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+            ?.createNotification(AcadusBundle.message("action.checkText"), StringUtil.escapeXmlEntities(message), type)
+            ?.notify(project)
+    }
+
+    fun notifyTextCheckFailed(project: Project, reason: String, title: String = AcadusBundle.message("textCheck.failed")) {
+        NotificationGroupManager.getInstance().getNotificationGroup("Acadus")
+            ?.createNotification(title, StringUtil.escapeXmlEntities(reason).replace("\n", "<br>"), NotificationType.ERROR)
+            ?.notify(project)
+    }
+
+    /** One line per claim, the first five, escaped for a notification. */
+    private fun listed(claims: List<io.acadus.engine.rules.TextFinding>): String {
+        val lines = claims.take(5).map { StringUtil.escapeXmlEntities("${it.file}:${it.line}  ${it.claim}") }
+        val more = claims.size - lines.size
+        return (if (more > 0) lines + "and $more more" else lines).joinToString("<br>")
+    }
+
+    /** Claims that the model calls false and that no rule can state. Show opens the first. */
+    fun notifyClaimsDoubted(project: Project, claims: List<io.acadus.engine.rules.TextFinding>, dismiss: () -> Unit) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        val title = if (claims.size == 1) AcadusBundle.message("textCheck.doubted.one")
+        else AcadusBundle.message("textCheck.doubted.many", claims.size)
+        val notification = group.createNotification(title, listed(claims), NotificationType.WARNING)
+        notification.addAction(object : AnAction(AcadusBundle.message("textRules.broken.show")) {
+            override fun actionPerformed(e: AnActionEvent) {
+                val first = claims.first()
+                val file = project.guessProjectDir()?.findFileByRelativePath(first.file) ?: return
+                OpenFileDescriptor(project, file, first.line - 1, 0).navigate(true)
+            }
+        })
+        notification.addAction(com.intellij.notification.NotificationAction.createSimpleExpiring(AcadusBundle.message("textCheck.dismiss")) { dismiss() })
+        notification.notify(project)
+    }
+
+    /** Check Text on save found something new. */
+    fun notifyRulesProposed(project: Project, findings: List<io.acadus.engine.rules.TextFinding>, review: () -> Unit) {
+        val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
+        val title = if (findings.size == 1) AcadusBundle.message("textCheck.proposed.one")
+        else AcadusBundle.message("textCheck.proposed.many", findings.size)
+        val notification = group.createNotification(title, listed(findings), NotificationType.INFORMATION)
+        notification.addAction(com.intellij.notification.NotificationAction.createSimpleExpiring(AcadusBundle.message("textCheck.review")) { review() })
+        notification.notify(project)
+    }
+
     fun notifyRunFailure(project: Project, result: PropagationResult) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
         val producerId = result.producerId

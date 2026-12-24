@@ -50,6 +50,17 @@ class ProjectScaffolderTest : BasePlatformTestCase() {
         }
     }
 
+    fun testTheCacheOfCheckTextIsIgnoredAndTheSkillStatesTheRules() {
+        val dir = kotlin.io.path.createTempDirectory("scaffold").toFile()
+        try {
+            ProjectScaffolder.scaffold(dir, "paper/", ProjectScaffolder.ScaffoldOptions())
+            assertTrue(java.io.File(dir, ".gitignore").readText().lines().contains(".acadus/text-check.json"))
+            assertTrue("## Rules that keep a claim true" in java.io.File(dir, ".claude/skills/acadus/SKILL.md").readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     fun testScaffoldIsIdempotent() {
         val dir = scaffoldInTempDir(PaperTemplate.ACM.id)
         val mainTexBefore = File(dir, "paper/main.tex").readText()

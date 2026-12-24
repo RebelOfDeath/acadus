@@ -8,6 +8,9 @@ import com.intellij.openapi.components.Storage
 
 /** Kept for serialization compatibility; JETBRAINS_AI is hidden from the settings UI. */
 enum class AiBackend { NONE, JETBRAINS_AI, HTTP, CLAUDE_CLI }
+/** When a model looks for claims in the text that a rule can keep true. */
+enum class RulesFindClaims { ON_REQUEST, AUTOMATIC }
+
 enum class LaTeXEngine { LATEXMK, PDFLATEX, XELATEX, LUALATEX }
 
 /**
@@ -44,6 +47,8 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         // Q3: auto-regenerate on save; only for fast producers (< autoRegenMaxSeconds).
         var autoRegenOnSave: Boolean = false,
         var autoRegenMaxSeconds: Int = 30,
+        // Text rules: whether a saved .tex file is read by a model without a request (Check Text).
+        var rulesFindClaims: RulesFindClaims = RulesFindClaims.ON_REQUEST,
         // First-install setup wizard; app-level so it only ever fires once, not once per project.
         var setupWizardShown: Boolean = false,
         // acadus-kb (literature knowledge base): a bare name is looked up on PATH and in ~/.local/bin.

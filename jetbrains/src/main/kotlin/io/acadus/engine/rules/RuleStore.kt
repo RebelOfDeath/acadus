@@ -42,23 +42,7 @@ class RuleStore(root: File) {
         val touched = added.map { it.rule }.toSet()
         val next = LinkedHashSet(stored.accepted.filter { it.rule !in touched || it in used })
         next.addAll(added)
-        write(format(next))
-    }
-
-    private fun write(text: String) {
-        val folder = file.parentFile
-        folder.mkdirs()
-        val temp = File.createTempFile("rules", ".tmp", folder)
-        try {
-            temp.writeText(text, Charsets.UTF_8)
-            try {
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-        } finally {
-            temp.delete()
-        }
+        writeAtomically(file, format(next))
     }
 
     companion object {
@@ -89,7 +73,7 @@ class RuleStore(root: File) {
         private fun string(element: JsonElement?): String? = (element as? JsonPrimitive)?.takeIf { it.isString }?.content
 
         /** A JSON string as `JSON.stringify` writes it, so that both IDEs write the same bytes. */
-        private fun quote(text: String): String = buildString {
+        internal fun quote(text: String): String = buildString {
             append('"')
             text.forEachIndexed { i, c ->
                 when {
@@ -108,5 +92,22 @@ class RuleStore(root: File) {
             }
             append('"')
         }
+    }
+}
+
+/** Writes [text] over [file] in one step, creating its folder. */
+internal fun writeAtomically(file: File, text: String) {
+    val folder = file.parentFile
+    folder.mkdirs()
+    val temp = File.createTempFile(file.nameWithoutExtension, ".tmp", folder)
+    try {
+        temp.writeText(text, Charsets.UTF_8)
+        try {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    } finally {
+        temp.delete()
     }
 }

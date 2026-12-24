@@ -62,7 +62,7 @@ class TextRuleService(private val project: Project) {
             }
         }
         val stored = store?.read() ?: StoredRules(emptyList(), null)
-        return RuleContext({ values[it] ?: RuleValue.Unknown }, stored.accepted) to stored.problem
+        return RuleContext({ values[it] ?: RuleValue.Unknown }, stored.accepted, values.keys.toList()) to stored.problem
     }
 
     private fun <T> orNull(block: () -> T?): T? = try {
@@ -115,7 +115,7 @@ class TextRuleService(private val project: Project) {
      * Takes in what changed on disk in the manuscript and the result files, since a script or an agent may have
      * written them while the IDE had no focus. Only from a background thread that holds no read lock.
      */
-    private fun refresh() {
+    internal fun refresh() {
         val application = ApplicationManager.getApplication()
         if (application.isDispatchThread || application.isReadAccessAllowed) return
         val root = project.guessProjectDir()?.takeIf { it.isInLocalFileSystem } ?: return
@@ -127,13 +127,19 @@ class TextRuleService(private val project: Project) {
     }
 
     /** The `.tex` files that state rules, with their text. */
-    private fun texts(): List<Pair<String, String>> = ReadAction.compute<List<Pair<String, String>>, RuntimeException> {
-        val root = project.guessProjectDir() ?: return@compute emptyList()
-        TexFiles.getInstance(project).all().mapNotNull { file ->
-            val text = FileDocumentManager.getInstance().getCachedDocument(file)?.text
-                ?: orNull { VfsUtilCore.loadText(file) }
-                ?: return@mapNotNull null
-            if ("acadus:holds" !in text) null else (VfsUtilCore.getRelativePath(file, root) ?: file.path) to text
+    private fun texts(): List<Pair<String, String>> = texts { true }.filter { "acadus:holds" in it.second }
+
+    /** The `.tex` files whose path relative to the project [wanted] takes, with their text as the editor has it. */
+    internal fun texts(wanted: (String) -> Boolean): List<Pair<String, String>> =
+        ReadAction.compute<List<Pair<String, String>>, RuntimeException> {
+            val root = project.guessProjectDir() ?: return@compute emptyList()
+            TexFiles.getInstance(project).all().mapNotNull { file ->
+                val path = VfsUtilCore.getRelativePath(file, root) ?: file.path
+                if (!wanted(path)) return@mapNotNull null
+                val text = FileDocumentManager.getInstance().getCachedDocument(file)?.text
+                    ?: orNull { VfsUtilCore.loadText(file) }
+                    ?: ""
+                path to text
+            }
         }
-    }
 }

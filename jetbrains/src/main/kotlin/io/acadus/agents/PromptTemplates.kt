@@ -31,6 +31,7 @@ object PromptTemplates {
 
     const val REWRITE_SYSTEM = "rewrite.system"
     const val TEMPLATE_MIGRATION_RECONCILE = "template-migration.reconcile"
+    const val TEXT_CHECK_SYSTEM = "text-check.system"
 
     private val current: Properties by lazy {
         Properties().also { props ->

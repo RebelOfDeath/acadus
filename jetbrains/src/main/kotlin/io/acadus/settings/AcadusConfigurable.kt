@@ -62,6 +62,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
     private var latexPdfSync = LatexPdfSync.NOTIFY
     private var autoRegenOnSave = false
     private var autoRegenMaxSeconds = 30
+    private var rulesFindClaims = RulesFindClaims.ON_REQUEST
     private var overleafRemoteUrl = ""
     private var overleafAutoPullMinutes = 0
     private var zoteroLocalApiBaseUrl = "http://127.0.0.1:23119"
@@ -168,6 +169,14 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
                     comboBox(LatexPdfSync.entries, SettingsLabels.renderer(SettingsLabels::pdfSync))
                         .bindItem(::latexPdfSync.toNullableProperty())
                         .comment("What happens to the PDF when regenerated values make it out of date.")
+                }
+            }
+
+            group("Text Rules") {
+                row("Find claims in the text:") {
+                    comboBox(RulesFindClaims.entries, SettingsLabels.renderer(SettingsLabels::findClaims))
+                        .bindItem(::rulesFindClaims.toNullableProperty())
+                        .comment("A model reads paragraphs that use tracked values and proposes rules. You approve each one.")
                 }
             }
 
@@ -482,6 +491,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
             generatedValuesPath = generatedValuesPath,
             autoRegenOnSave = autoRegenOnSave,
             autoRegenMaxSeconds = autoRegenMaxSeconds,
+            rulesFindClaims = rulesFindClaims,
             agentDefaultEngine = agentDefaultEngine.trim().ifBlank { io.acadus.agents.AgentRoleResolver.FALLBACK_ENGINE },
             acadusKbExecutablePath = acadusKbExecutablePath.trim().ifBlank { "acadus-kb" },
             knowledgeBaseBudgetUsd = knowledgeBaseBudget.trim().toDoubleOrNull()?.takeIf { it > 0 } ?: 5.0,
@@ -593,6 +603,7 @@ class AcadusConfigurable(openedFor: Project) : Configurable {
         latexEngine = s.latexEngine
         autoRegenOnSave = s.autoRegenOnSave
         autoRegenMaxSeconds = s.autoRegenMaxSeconds
+        rulesFindClaims = s.rulesFindClaims
         latexPdfSync = ps?.latexPdfSync ?: LatexPdfSync.NOTIFY
         latexRootDocument = ps?.latexRootDocument ?: s.latexRootDocument
         generatedValuesPath = ps?.generatedValuesPath ?: s.generatedValuesPath

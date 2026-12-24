@@ -43,6 +43,7 @@ class AcadusVfsListener(private val project: Project) : BulkFileListener {
             val rel = normalPath.removePrefix(normalBase).removePrefix("/")
             if (rel == ".acadus/graph.json" ||
                 rel == ".acadus/latex-state.json" ||
+                rel == ".acadus/text-check.json" ||
                 rel.startsWith(".acadus/runs/") ||
                 rel.startsWith(".acadus/exports/") ||
                 rel.startsWith(".acadus/agent-jobs/")

@@ -74,5 +74,8 @@ private fun isJsSpace(char: Char): Boolean = when (char) {
     else -> char in '\u2000'..'\u200A'
 }
 
+/** A regex class for the same characters as JavaScript's `\s`. */
+internal const val JS_SPACE = "[ \\t\\n\\x0B\\f\\r\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]"
+
 /** `String.prototype.trim`, so that this port and the TypeScript one cut the same characters. */
 internal fun jsTrim(text: String): String = text.trim(::isJsSpace)
