@@ -57,6 +57,7 @@ const FEATURE_ICONS: Readonly<Record<string, string>> = {
   rewrites: 'edit',
   rules: 'checklist',
   template: 'layout',
+  submission: 'pass',
   ideas: 'lightbulb',
   agents: 'sparkle',
 };

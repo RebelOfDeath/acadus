@@ -35,6 +35,7 @@ choose.
 | `rewrites` | Reword claims that are no longer true | Follow `$acadus:regenerate`. |
 | `rules` | Check that the text still holds | Follow the rules part of the `acadus` skill. |
 | `template` | Move to another venue template | Call `acadus_prepare_template_migration`, and `acadus_apply_template_migration` after the person agrees. |
+| `submission` | Check before submitting | Call `acadus_submission_check`. |
 | `ideas` | Work out ideas and plans | Use the `acadus-kb` skill. |
 | `agents` | Let coding agents use Acadus | The tools are connected when `acadus_status` answers. |
 

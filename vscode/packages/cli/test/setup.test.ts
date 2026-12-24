@@ -55,7 +55,7 @@ describe('acadus setup', () => {
     const list = JSON.parse((await run('--json')).stdout) as Listed;
     const find = (name: string) => list.features.find((each) => each.name === name);
     expect(list.project).toBe(project.dir);
-    expect(list.features).toHaveLength(13);
+    expect(list.features).toHaveLength(14);
     expect(find('numbers')).toMatchObject({ group: 'job', state: 'ready' });
     expect(find('references')).toMatchObject({
       state: 'needs',

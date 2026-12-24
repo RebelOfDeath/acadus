@@ -398,6 +398,32 @@
       "agent": "Call `acadus_prepare_template_migration`, and `acadus_apply_template_migration` after the person agrees."
     },
     {
+      "id": "submission",
+      "group": "more",
+      "title": "Check before submitting",
+      "summary": "Test the manuscript against a venue's rules: pages, margins, anonymity, references and leftovers.",
+      "needs": [
+        "project",
+        "acadus-kb"
+      ],
+      "inUse": [],
+      "topic": "binding-manuscript",
+      "vscode": {
+        "start": {
+          "label": "Check\u2026",
+          "command": "acadus.checkBeforeSubmission"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Check\u2026",
+          "action": "Acadus.CheckSubmission"
+        }
+      },
+      "cli": "acadus submit-check",
+      "agent": "Call `acadus_submission_check`."
+    },
+    {
       "id": "ideas",
       "group": "more",
       "title": "Work out ideas and plans",

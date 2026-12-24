@@ -167,6 +167,7 @@ describe('buildOverviewState', () => {
       'rewrites',
       'rules',
       'template',
+      'submission',
       'ideas',
       'agents',
     ]);

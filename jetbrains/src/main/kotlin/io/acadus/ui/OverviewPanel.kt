@@ -387,6 +387,7 @@ internal class OverviewPanel(
             "rewrites" to AllIcons.FileTypes.Text,
             "rules" to AllIcons.Actions.Checked,
             "template" to AllIcons.Nodes.Template,
+            "submission" to AllIcons.General.InspectionsOK,
             "ideas" to AllIcons.Actions.IntentionBulb,
             "agents" to AllIcons.Actions.Lightning
         )
