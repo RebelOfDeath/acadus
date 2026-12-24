@@ -22,4 +22,6 @@ interface AcadusEvents {
     fun compilationFailed(log: String) {}
     /** A person accepted text rules; `.acadus/rules.json` changed. */
     fun rulesChanged() {}
+    /** A comment on the manuscript was written. */
+    fun commentsChanged() {}
 }
