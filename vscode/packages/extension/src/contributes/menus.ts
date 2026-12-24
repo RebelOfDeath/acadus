@@ -31,6 +31,54 @@ export const SUBMENUS: readonly SubmenuSpec[] = [
 
 const HAS_DIR = 'acadus.hasAcadusDir';
 const LATEX = 'editorLangId == latex';
+const COMMENTABLE_FILE = 'resourceExtname =~ /^\\.(tex|ltx|tikz)$/i';
+const OUR_THREADS = 'commentController == acadus.comments';
+
+/** The buttons of the comment threads: under the comment box, on the thread and on each message. */
+const COMMENT_MENUS: Readonly<Record<string, readonly MenuItem[]>> = {
+  'comments/commentThread/context': [
+    { command: 'acadus.comments.reply', when: OUR_THREADS, group: 'inline@1' },
+    {
+      command: 'acadus.comments.resolve',
+      when: `${OUR_THREADS} && commentThread == open`,
+      group: 'inline@2',
+    },
+    {
+      command: 'acadus.comments.reopen',
+      when: `${OUR_THREADS} && commentThread == resolved`,
+      group: 'inline@2',
+    },
+  ],
+  'comments/commentThread/title': [
+    {
+      command: 'acadus.comments.resolve',
+      when: `${OUR_THREADS} && commentThread == open`,
+      group: 'navigation@1',
+    },
+    {
+      command: 'acadus.comments.reopen',
+      when: `${OUR_THREADS} && commentThread == resolved`,
+      group: 'navigation@1',
+    },
+  ],
+  'comments/comment/title': [
+    {
+      command: 'acadus.comments.edit',
+      when: `${OUR_THREADS} && comment == own`,
+      group: 'inline@1',
+    },
+    {
+      command: 'acadus.comments.delete',
+      when: `${OUR_THREADS} && comment == own`,
+      group: 'inline@2',
+    },
+  ],
+  'comments/comment/context': [
+    { command: 'acadus.comments.save', when: OUR_THREADS, group: 'inline@1' },
+    { command: 'acadus.comments.cancel', when: OUR_THREADS, group: 'inline@2' },
+  ],
+};
+
 const PLAN_FILE =
   'resourcePath =~ /[\\\\/]\\.acadus[\\\\/](plans[\\\\/][^\\\\/]+\\.md|implementations[\\\\/][^\\\\/]+\\.json|experiments[\\\\/][^\\\\/]+\\.yaml)$/';
 
@@ -59,6 +107,7 @@ const ACADUS_MENU: MenuItem[] = [
   { command: 'acadus.checkCitations', group: '3_manuscript@3' },
   { command: 'acadus.checkBeforeSubmission', group: '3_manuscript@3', when: 'acadus.hasManifest' },
   { command: 'acadus.checkText', group: '3_manuscript@4', when: 'acadus.hasManifest' },
+  { command: 'acadus.comments.show', group: '3_manuscript@5', when: 'acadus.hasManifest' },
   { command: 'acadus.reviewRules', group: '3_manuscript@5', when: 'acadus.hasManifest' },
   { command: 'acadus.searchZoteroLibrary', group: '4_literature@1' },
   { submenu: 'acadus.knowledgeBaseMenu', group: '4_literature@2' },
@@ -180,7 +229,13 @@ export const MENUS: Readonly<Record<string, readonly MenuItem[]>> = {
   commandPalette: commandPalette(),
   'view/title': viewTitle(),
   'view/item/context': viewItemContext(),
+  ...COMMENT_MENUS,
   'editor/context': [
+    {
+      command: 'acadus.comments.add',
+      when: `${COMMENTABLE_FILE} && acadus.hasManifest && editorHasSelection`,
+      group: 'acadus@0',
+    },
     {
       command: 'acadus.regenerateElement',
       when: `${LATEX} && acadus.caretOnBinding`,

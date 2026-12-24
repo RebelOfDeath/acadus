@@ -26,5 +26,19 @@ export const area: Area = {
       ['acadus.checkText'],
       async () => (await import('../editor/textCheckCommands')).textCheckHandlers,
     ),
+    lazyHandlers<AcadusShell>(
+      [
+        'acadus.comments.add',
+        'acadus.comments.show',
+        'acadus.comments.reply',
+        'acadus.comments.resolve',
+        'acadus.comments.reopen',
+        'acadus.comments.edit',
+        'acadus.comments.save',
+        'acadus.comments.cancel',
+        'acadus.comments.delete',
+      ],
+      async () => (await import('../comments/handlers')).commentHandlers,
+    ),
   ],
 };

@@ -25,6 +25,9 @@ export interface ThreadPlace {
   readonly end: number;
   readonly line: number;
   readonly endLine: number;
+  /** 0-based, for editors that place text by line and column. */
+  readonly column: number;
+  readonly endColumn: number;
 }
 
 export interface LocatedThread extends CommentThread {
@@ -66,6 +69,10 @@ export function authorName(raw: string): string {
     .replace(/\p{Cc}+/gu, ' ')
     .trim();
   return name.slice(0, MAX_NAME).trim();
+}
+
+function columnOf(text: string, offset: number): number {
+  return offset - (text.lastIndexOf('\n', offset - 1) + 1);
 }
 
 /** 1-based line of `offset`. */
@@ -324,6 +331,8 @@ function placed(thread: CommentThread, text: string | undefined): LocatedThread 
     ...found,
     line: lineOf(text, found.start),
     endLine: lineOf(text, found.end - 1),
+    column: columnOf(text, found.start),
+    endColumn: columnOf(text, found.end - 1) + 1,
   };
   return { ...thread, place, lost: null };
 }

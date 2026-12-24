@@ -10,6 +10,8 @@ import { BindingHoverProvider } from './hover';
 import { BindingInlayHints } from './inlay';
 import { registerInternalCommands } from './internalCommands';
 import { editorRuntime } from './startupTask';
+import { CommentsController } from '../comments/controller';
+import { commentsRuntime } from '../comments/runtime';
 import { ManifestCompletion, ManifestDiagnostics, MANIFEST_SELECTOR } from './manifestFeatures';
 import { BindingDiagnostics } from './problems';
 import { PYTHON_SELECTOR, PythonDeclareActions } from './pythonActions';
@@ -28,6 +30,8 @@ export function activateEditor(shell: AcadusShell): vscode.Disposable {
   const lenses = new BindingCodeLenses(env);
   const hints = new BindingInlayHints(env);
   const manifestCompletion = new ManifestCompletion(env);
+  const comments = new CommentsController(shell);
+  commentsRuntime.current = comments;
 
   const disposables: vscode.Disposable[] = [
     env,
@@ -40,6 +44,7 @@ export function activateEditor(shell: AcadusShell): vscode.Disposable {
     new ManifestDiagnostics(env),
     new AutoRegenOnSave(shell),
     new AutoCheckText(shell),
+    comments,
     vscode.languages.registerHoverProvider(TEX_SELECTOR, new BindingHoverProvider(env)),
     vscode.languages.registerInlayHintsProvider(TEX_SELECTOR, hints),
     vscode.languages.registerCodeLensProvider(TEX_SELECTOR, lenses),
@@ -59,6 +64,7 @@ export function activateEditor(shell: AcadusShell): vscode.Disposable {
   ];
   return new vscode.Disposable(() => {
     editorRuntime.start = undefined;
+    commentsRuntime.current = undefined;
     for (const disposable of disposables.reverse()) disposable.dispose();
   });
 }

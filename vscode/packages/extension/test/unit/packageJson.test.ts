@@ -285,8 +285,11 @@ describe('extension package.json', () => {
       ].filter((clause): clause is string => typeof clause === 'string');
       const unknown = new Set<string>();
       for (const clause of clauses) {
-        // A webview panel id is not a context key.
-        const withoutPanels = clause.replace(/activeWebviewPanelId == \S+/g, '');
+        // A webview panel id or a comment controller id is not a context key.
+        const withoutPanels = clause.replace(
+          /(activeWebviewPanelId|commentController) == \S+/g,
+          '',
+        );
         for (const [key] of withoutPanels.matchAll(/\bacadus\.[A-Za-z]+\b/g)) {
           if (!CONTEXT_KEYS.has(key) && !(VIEW_IDS as readonly string[]).includes(key)) {
             unknown.add(key);

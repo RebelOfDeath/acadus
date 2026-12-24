@@ -35,6 +35,66 @@ export function helpCommandOf(viewId: string): string {
 }
 
 export const COMMANDS: readonly CommandSpec[] = [
+  // Comments on the manuscript
+  {
+    id: 'acadus.comments.add',
+    title: 'Comment on Selection',
+    icon: '$(comment)',
+    palette: `editorLangId == latex && ${HAS_MANIFEST}`,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
+    id: 'acadus.comments.show',
+    title: 'Show Comment Threads',
+    palette: HAS_MANIFEST,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
+    id: 'acadus.comments.reply',
+    title: 'Reply',
+    palette: false,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
+    id: 'acadus.comments.resolve',
+    title: 'Resolve Thread',
+    icon: '$(check)',
+    palette: false,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
+    id: 'acadus.comments.reopen',
+    title: 'Reopen Thread',
+    icon: '$(debug-restart)',
+    palette: false,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
+    id: 'acadus.comments.edit',
+    title: 'Edit Comment',
+    icon: '$(edit)',
+    palette: false,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
+    id: 'acadus.comments.save',
+    title: 'Save Comment',
+    palette: false,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
+    id: 'acadus.comments.cancel',
+    title: 'Cancel Editing',
+    palette: false,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
+    id: 'acadus.comments.delete',
+    title: 'Delete Comment',
+    icon: '$(trash)',
+    palette: false,
+    act: 'docs/agents/manuscript/comments.md',
+  },
   // Project
   {
     id: 'acadus.initializeProject',
