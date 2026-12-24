@@ -310,6 +310,11 @@ export class ProjectScaffolder {
     const { fs } = this.workspace.platform;
     const tmp = await fs.makeTempDir('acadus-scaffold');
     try {
+      // A manuscript that is already there keeps its root document, so the preview has to know it.
+      const parts = manuscriptRoot.split('/').filter((part) => part !== '');
+      const existing = await rootDocumentIn(fs, this.workspace.resolve(...parts));
+      if (existing !== undefined)
+        await fs.writeFile(path.join(tmp, ...parts, existing), '\\documentclass{article}\n');
       return await scaffoldProject(this.workspace.platform, tmp, manuscriptRoot, options);
     } finally {
       await fs.remove(tmp, { recursive: true, force: true });

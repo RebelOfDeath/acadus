@@ -609,6 +609,16 @@ describe('ProjectScaffolder as a service', () => {
     const real = await scaffolder.scaffold('paper', { paperTemplate: 'neurips' });
     expect(real.created).toEqual(dry.created);
   });
+
+  it('the dry run knows the root document that is already there', async () => {
+    const p = await projects.create();
+    await writeFile(path.join(p.dir, 'article.tex'), '\\documentclass{article}\n');
+    const { scaffolder } = await service(p.dir);
+    const dry = await scaffolder.dryRun('.');
+    expect(dry.skipped).toContain('article.tex');
+    expect(dry.created).not.toContain('main.tex');
+    expect(await readdir(p.dir)).toEqual(['article.tex']);
+  });
 });
 
 describe('initialize texts', () => {

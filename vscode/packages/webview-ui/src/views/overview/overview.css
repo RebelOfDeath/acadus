@@ -203,3 +203,9 @@ button.ov-job:focus-visible {
   display: flex;
   gap: 8px;
 }
+
+/* The state wraps in a narrow sidebar, the link stays on one line. */
+.ov-available__end > :last-child:not(:first-child) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

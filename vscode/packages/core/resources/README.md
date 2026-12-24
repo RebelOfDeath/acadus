@@ -10,6 +10,7 @@ Files that `packages/core` reads at run time and that the Kotlin plugin bundles 
 | `templates/` (`<id>/...`)                        | project scaffolder, template migration |
 | `skills/`                                        | skill registry, scaffolder             |
 | `schemas/` (manifest JSON Schema)                | manifest validation                    |
+| `setup/features.json`                            | setup catalogue (features and states)  |
 | `python/` (two WebAssembly files from npm)       | Python artifact detection              |
 
 The plugin's `META-INF`, `icons`, `intentionDescriptions` and `messages` folders have no counterpart in core and are not copied here.
