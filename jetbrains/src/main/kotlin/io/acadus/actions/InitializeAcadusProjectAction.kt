@@ -10,8 +10,8 @@ import io.acadus.adapters.OverleafSyncAdapter
 import io.acadus.engine.ProjectScaffolder
 import io.acadus.engine.ProvenanceGraphService
 import io.acadus.engine.latex.LaTeXPdfSyncService
+import io.acadus.engine.setup.SetupService
 import io.acadus.settings.AcadusProjectSettings
-import io.acadus.settings.OverleafCredentials
 import io.acadus.ui.AcadusNotifications
 import io.acadus.ui.InitializeProjectDialog
 import io.acadus.ui.OverleafConnectDialog
@@ -27,7 +27,7 @@ class InitializeAcadusProjectAction : AnAction("Initialize Research Project…",
         val baseVf = project.guessProjectDir() ?: return
         val baseDir = File(baseVf.path)
 
-        val dialog = InitializeProjectDialog(project, baseDir)
+        val dialog = InitializeProjectDialog(project, baseDir, SetupService.getInstance(project).findManuscript())
         if (!dialog.showAndGet()) return
 
         val opts = ProjectScaffolder.ScaffoldOptions(
@@ -49,7 +49,7 @@ class InitializeAcadusProjectAction : AnAction("Initialize Research Project…",
             val overleafDialog = OverleafConnectDialog(project)
             if (overleafDialog.showAndGet() && overleafDialog.remoteUrl.isNotBlank()) {
                 ps.overleafRemoteUrl = overleafDialog.remoteUrl.trim()
-                OverleafCredentials.storeToken(ps.overleafRemoteUrl, overleafDialog.token().ifBlank { null })
+                overleafDialog.storeToken()
                 project.service<OverleafSyncAdapter>().ensureShadowIgnored()
             }
         }

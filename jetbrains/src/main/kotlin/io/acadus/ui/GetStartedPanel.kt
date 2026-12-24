@@ -20,7 +20,6 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import io.acadus.engine.AcadusEvents
 import io.acadus.engine.ProvenanceGraphService
-import io.acadus.engine.kb.KnowledgeBaseService
 import io.acadus.settings.AcadusProjectSettings
 import java.awt.*
 import java.io.File
@@ -30,9 +29,9 @@ import javax.swing.border.CompoundBorder
 /**
  * ONB1: Get Started checklist shown at the top of the Acadus tool window for new projects.
  *
- * Six steps, each with a live checkmark, action link, and dismiss control, plus an optional
- * seventh (a literature knowledge base) that never keeps the checklist open by itself.
- * Steps 1 to 3 are derived from the live graph; steps 4 to 6 are event-recorded.
+ * The four steps to the first tracked number, each with a live check mark and an action link, plus two
+ * optional ones (approving a rewrite, compiling) that never keep the checklist open: a value can change
+ * without either. Steps 1 to 3 are derived from the live graph; the others are event-recorded.
  */
 class GetStartedPanel(private val project: Project, parent: com.intellij.openapi.Disposable) : JPanel() {
 
@@ -74,22 +73,17 @@ class GetStartedPanel(private val project: Project, parent: com.intellij.openapi
             isDone = { AcadusProjectSettings.getInstance(project).state.onboardingPropagated }
         ),
         Step(
-            label = "Approve a rewrite",
+            label = "Approve a rewrite (optional)",
             actionId = null,
             actionLabel = "",
-            isDone = { AcadusProjectSettings.getInstance(project).state.onboardingApproved }
+            isDone = { AcadusProjectSettings.getInstance(project).state.onboardingApproved },
+            optional = true
         ),
         Step(
-            label = "Compile the PDF (LaTeX projects)",
-            actionId = null,
-            actionLabel = "",
-            isDone = { AcadusProjectSettings.getInstance(project).state.onboardingCompiled }
-        ),
-        Step(
-            label = "Start a literature knowledge base (optional)",
-            actionId = "Acadus.KnowledgeBase.SetUp",
-            actionLabel = "Set up…",
-            isDone = { KnowledgeBaseService.getInstance(project).isPresent() },
+            label = "Compile the PDF (optional)",
+            actionId = "Acadus.CompileManuscript",
+            actionLabel = "Compile",
+            isDone = { AcadusProjectSettings.getInstance(project).state.onboardingCompiled },
             optional = true
         )
     )
@@ -221,6 +215,9 @@ class GetStartedPanel(private val project: Project, parent: com.intellij.openapi
 
     /** The labels of the step links on show, for tests. */
     internal fun shownLinks(): List<String> = links.filterNotNull().filter { it.isVisible }.map { it.text }
+
+    /** The labels of the steps that never keep the checklist open, for tests. */
+    internal fun optionalSteps(): List<String> = steps.filter { it.optional }.map { it.label }
 
     private companion object {
         val DONE_COLOR = com.intellij.ui.JBColor(0x208A3C, 0x5FB865)

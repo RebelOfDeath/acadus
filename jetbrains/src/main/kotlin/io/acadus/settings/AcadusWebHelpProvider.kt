@@ -59,6 +59,7 @@ class AcadusWebHelpProvider : WebHelpProvider() {
             "io.acadus.agents" to "ai-agents",
             "io.acadus.ideation" to "ideas",
             "io.acadus.experiments" to "experiments",
+            "io.acadus.diagrams" to "diagrams",
             "io.acadus.templates" to "quickstart"
         )
     }

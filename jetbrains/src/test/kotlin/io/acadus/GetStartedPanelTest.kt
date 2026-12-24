@@ -1,7 +1,9 @@
 package io.acadus
 
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.components.service
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import io.acadus.engine.ProvenanceGraphService
 import io.acadus.ui.GetStartedPanel
 import javax.swing.JLabel
 
@@ -34,9 +36,19 @@ class GetStartedPanelTest : BasePlatformTestCase() {
 
         val shown = panel.shownLinks()
         assertFalse(shown.toString(), "Initialize…" in shown)
-        // The light test project is shared between tests, so other steps may be done by now; the
-        // knowledge base step is not (the project has none) and keeps its link.
-        assertTrue(shown.toString(), "Set up…" in shown)
+        // The light test project is shared between tests, so its graph may hold producers of another one.
+        val registered = project.service<ProvenanceGraphService>().graph().producers.isNotEmpty()
+        assertEquals(shown.toString(), !registered, "Register…" in shown)
+        // The knowledge base is a feature of its own, not a step to the first tracked number.
+        assertFalse(shown.toString(), "Set up…" in shown)
+    }
+
+    /** Someone who never rewrites a sentence or compiles in the IDE still finishes the list. */
+    fun testRewritesAndCompilingAreOptional() {
+        assertEquals(
+            listOf("Approve a rewrite (optional)", "Compile the PDF (optional)"),
+            GetStartedPanel(project, testRootDisposable).optionalSteps()
+        )
     }
 
     /** The checks read the disk at the project's base path, which a light test project does not write to. */

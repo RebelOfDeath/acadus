@@ -5,6 +5,10 @@
 ### Added
 
 - **Check Text.** A model reads the paragraphs that use tracked values and proposes a text rule for each claim it finds. Each rule is tested on the current values, and you tick the ones to write above their sentences. It is in the Acadus menu (the whole manuscript) and in the editor's popup menu of a `.tex` file. A paragraph is read again only when its text or its values changed. The setting **Find claims in the text** can run it after a save. The MCP tools `acadus_check_text` and `acadus_apply_rules` cover the same for agents, the agent role `text-check` picks the engine and model, and `.acadus/text-check.json` is a local cache that git ignores.
+- **One first question.** The Overview tab of a project without a manifest asks **What do you want to do?** with six jobs: keep numbers current, check references, draw a figure, ask your papers, run experiments, and sync with Overleaf. Each job sets up only itself. **Also available** lists every other feature with what it still needs. In an Acadus project the list shows the features you do not use yet.
+- The actions **Set Up Experiments**, which offers to install acadus-exp and writes a manifest without a manuscript, and **Compile Manuscript**.
+- Initialize finds a manuscript that is already in the project and keeps its root document. It also adds the Acadus section to `AGENTS.md`.
+- The Overleaf dialog can keep the token for your other Overleaf projects.
 - **Text rules.** A comment above a sentence, such as `% acadus:holds mistral_alpha < qwen_alpha`, states a relation the sentence claims between bound values. The rules are tested on the values in the result files, with no model call. The editor marks broken and untestable rules and offers **Accept Rule** on new or changed ones, **Review Text Rules** lists those, and a notification after a run says which claims no longer hold. The MCP tools `acadus_check_rules` and `acadus_accept_rules`, the counts in `acadus_status` and the rule problems in a regeneration report cover the same for agents. Accepted rules are kept in `.acadus/rules.json`.
 - An **Icons** tab in the diagram editor. It searches open icon sets, with more than 75,000 icons and logos, and inserts an
   icon as TikZ paths with a comment that names its license. Online search is off until you turn it on, and offline packs can
@@ -12,6 +16,15 @@
 - Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
   grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
   charts are schematic and have no scale.
+
+### Changed
+
+- The Initialize dialog asks one question, with the rest under **More options**.
+- Approving a rewrite and compiling are optional steps of the checklist, and Check Citations finds a `.bib` file in a project without settings.
+
+### Removed
+
+- The **Welcome to Acadus** wizard. Its settings are in **Settings > Tools > Acadus**.
 
 ### Fixed
 

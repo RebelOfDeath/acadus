@@ -2,6 +2,7 @@ package io.acadus.ui
 
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationActivationListener
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -20,6 +21,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.JBPopupMenu
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.wm.IdeFrame
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.ColoredTableCellRenderer
@@ -47,6 +49,7 @@ import io.acadus.settings.AcadusWorkspaceSettings
 import io.acadus.settings.AcadusWebHelpProvider
 import kotlinx.serialization.json.Json
 import java.awt.BorderLayout
+import java.awt.event.HierarchyEvent
 import java.awt.Point
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
@@ -81,7 +84,9 @@ internal val HELP_TOPIC: Key<String> = Key.create("acadus.helpTopic")
 class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
 
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val overview = OverviewPanel(project, toolWindow.disposable)
+        // Set below, once everything that a refresh needs exists.
+        var recompute: () -> Unit = {}
+        val overview = OverviewPanel(project, toolWindow.disposable) { recompute() }
         val provenance = ProvenancePanel(project)
         val issues = IssuesPanel(project, toolWindow.disposable)
         val runs = RunsPanel(project, toolWindow.disposable)
@@ -151,6 +156,17 @@ class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
             override fun pdfStateChanged() = refreshAll()
             override fun knowledgeBaseChanged() = refreshAll()
         })
+        recompute = ::refreshAll
+        // A program may have been installed, or a file added, while the tool window was hidden or the IDE in the back.
+        overview.addHierarchyListener { event ->
+            if (event.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L && overview.isShowing) refreshAll()
+        }
+        ApplicationManager.getApplication().messageBus.connect(toolWindow.disposable)
+            .subscribe(ApplicationActivationListener.TOPIC, object : ApplicationActivationListener {
+                override fun applicationActivated(ideFrame: IdeFrame) {
+                    if (overview.isShowing) refreshAll()
+                }
+            })
         // The last snapshot right away, then the live result.
         show(project.service<StalenessDetector>().lastKnownStale(), OverviewPanel.Facts.UNKNOWN)
         refreshAll()

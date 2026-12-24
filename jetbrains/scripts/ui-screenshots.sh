@@ -54,8 +54,8 @@ docker build --platform "$platform" -f "$here/docker/ui.Dockerfile" --build-cont
   -t acadus-jetbrains-ui "$here"
 rm -rf "$kb_dir"
 
-# One container, and so one fresh IDE configuration, per scenario: the setup wizard shows once per
-# configuration, and a second project would open next to the first. The docs walk photographs the IDE
+# One container, and so one fresh IDE configuration, per scenario: the first start differs from later
+# ones, and a second project would open next to the first. The docs walk photographs the IDE
 # at twice the size on a screen of 2160 by 1302 pixels.
 start_container() {
   local scr=$screen scl=$scale docs=0

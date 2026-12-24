@@ -1,8 +1,10 @@
 package io.acadus.ui
 
 import com.intellij.openapi.ui.DialogPanel
+import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
+import io.acadus.AcadusBundle
 import io.acadus.adapters.OverleafUrlNormalizer
 import io.acadus.settings.OverleafCredentials
 import javax.swing.JPasswordField
@@ -11,6 +13,9 @@ import javax.swing.JPasswordField
 class OverleafConnectPanel {
 
     var remoteUrl: String = ""
+
+    /** Keep the token as the account default, which later connections start with. */
+    var useTokenForAll: Boolean = false
     private val tokenField = JPasswordField(30)
 
     val component: DialogPanel = panel {
@@ -24,6 +29,9 @@ class OverleafConnectPanel {
         row("Git token:") {
             cell(tokenField)
                 .comment("Overleaf's account-level git token. Stored in the system keychain, never written to a project file.")
+        }
+        row("") {
+            checkBox(AcadusBundle.message("overleaf.connect.token.forAll")).bindSelected(::useTokenForAll)
         }
     }
 

@@ -2,6 +2,8 @@ package io.acadus.ui
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.ui.UIUtil
+import io.acadus.engine.setup.SetupCatalogue
+import io.acadus.engine.setup.SetupFact
 import java.awt.Component
 import javax.swing.AbstractButton
 import javax.swing.JLabel
@@ -17,33 +19,49 @@ class OverviewPanelTest : BasePlatformTestCase() {
             }
         }.filter { it.isNotBlank() }
 
-    /** Before initialization the Overview offered Register producer and Regenerate, which cannot work yet. */
-    fun testNotSetUpShowsInitializeOnly() {
-        val shown = texts(OverviewPanel(project, testRootDisposable))
-        assertTrue(shown.toString(), shown.any { it.startsWith("Initialize Research Project") })
-        assertFalse(shown.toString(), shown.any { it.startsWith("Register producer") })
-        assertFalse(shown.toString(), shown.any { it == "Regenerate stale" })
+    private fun facts(vararg facts: SetupFact) =
+        OverviewPanel.Facts(stale = 0, pdfCurrent = null, kb = null, features = SetupCatalogue.instance.status(facts.toSet()))
+
+    private fun shown(facts: OverviewPanel.Facts): List<String> =
+        texts(OverviewPanel(project, testRootDisposable).apply { refresh(facts) })
+
+    fun testWithoutAProjectItAsksOneQuestionAndListsTheRest() {
+        val shown = shown(facts())
+        assertTrue(shown.toString(), "What do you want to do?" in shown)
+        for (job in SetupCatalogue.instance.features.filter { it.isJob }) assertTrue(job.title, job.title in shown)
+        assertTrue(shown.toString(), "Also available" in shown)
+        assertTrue(shown.toString(), "Needs a .tex file" in shown)
+        assertFalse(shown.toString(), "Regenerate stale" in shown)
     }
 
     /** Linking a knowledge base creates `.acadus/acadus.conf`, which does not make the project an Acadus project. */
-    fun testAnAcadusFolderWithoutAManifestStillOffersInitializeAndTheKnowledgeBase() {
+    fun testAnAcadusFolderWithoutAManifestStillAsksAndShowsTheKnowledgeBase() {
         val dir = java.io.File(project.basePath!!, ".acadus").apply { mkdirs() }
         com.intellij.openapi.util.Disposer.register(testRootDisposable) { dir.deleteRecursively() }
-        val shown = texts(OverviewPanel(project, testRootDisposable))
-        assertTrue(shown.toString(), shown.any { it.startsWith("Initialize Research Project") })
-        assertTrue(shown.toString(), shown.any { it.startsWith("Set up or open a knowledge base") })
+        val shown = shown(facts(SetupFact.KNOWLEDGE_BASE))
+        assertTrue(shown.toString(), "What do you want to do?" in shown)
+        assertTrue(shown.toString(), "In use" in shown)
+        assertTrue(shown.toString(), "Knowledge base" in shown)
+        assertFalse(shown.toString(), "Ask my papers" in shown)
     }
 
-    fun testFeaturesAreOneLineEachWithAState() {
+    fun testAProjectShowsWhatIsInUseAndEveryOtherFeatureOnce() {
         writeManifestOnDisk()
-        val shown = texts(OverviewPanel(project, testRootDisposable))
-        assertTrue(shown.toString(), "Features" in shown)
-        // The light project is shared between tests (one may have connected Overleaf); the knowledge base
-        // state is not known yet when the panel is first built.
-        assertTrue(shown.toString(), "Not set up" in shown)
+        val shown = shown(facts(SetupFact.PROJECT, SetupFact.TRACKED_MANUSCRIPT))
+        assertFalse(shown.toString(), "What do you want to do?" in shown)
         assertTrue(shown.toString(), "Register producer…" in shown)
-        // The long descriptions are tooltips now, not text on the page.
+        assertEquals(1, shown.count { it == "Sync with Overleaf" })
+        assertEquals(1, shown.count { it == "Ask my papers" })
+        // The long descriptions are tooltips, not text on the page.
         assertFalse(shown.toString(), shown.any { it.startsWith("Declare which script produces") })
+    }
+
+    fun testAProjectForExperimentsSaysNothingAboutAManuscript() {
+        writeManifestOnDisk()
+        val shown = shown(facts(SetupFact.PROJECT, SetupFact.EXPERIMENTS))
+        assertFalse(shown.toString(), "No results declared yet" in shown)
+        assertFalse(shown.toString(), "Track results" in shown)
+        assertTrue(shown.toString(), "Keep the numbers in my paper current" in shown)
     }
 
     /** The checks read the disk at the project's base path, which a light test project does not write to. */

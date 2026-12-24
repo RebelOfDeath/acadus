@@ -163,6 +163,8 @@
             <action id="Acadus.RegisterProducer"
                     class="io.acadus.actions.RegisterProducerAction"
                     text="Register as Producer"/>
+            <action id="Acadus.SetUpExperiments"
+                    class="io.acadus.actions.SetUpExperimentsAction"/>
             <separator text="Manuscript"/>
             <action id="Acadus.BindFigure"
                     class="io.acadus.actions.BindFigureAction"
@@ -177,6 +179,8 @@
                     description="Create a .tikz file, input it at the caret, and open it on a canvas"/>
             <action id="Acadus.CheckText"
                     class="io.acadus.actions.CheckTextAction"/>
+            <action id="Acadus.CompileManuscript"
+                    class="io.acadus.actions.CompileManuscriptAction"/>
             <action id="Acadus.ReviewTextRules"
                     class="io.acadus.actions.ReviewTextRulesAction"/>
             <separator text="Literature"/>

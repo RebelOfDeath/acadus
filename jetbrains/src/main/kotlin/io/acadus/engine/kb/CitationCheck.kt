@@ -5,6 +5,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import io.acadus.adapters.BibSyncService
 import io.acadus.adapters.kb.CiteCheckReport
+import io.acadus.engine.latex.projectBibFiles
 import java.io.File
 
 /** What the Check Citations action and the `acadus_check_citations` tool share: which `.bib` file to check, and where an entry is in it. */
@@ -12,8 +13,9 @@ object CitationCheck {
 
     const val NO_BIBLIOGRAPHY = "No bibliography found. Declare the .bib file with \\bibliography{} or \\addbibresource{} in the root document."
 
-    /** The `.bib` file the manuscript's root document declares first, else the Zotero bibliography file; null when neither exists. */
-    fun bibliography(project: Project): File? = project.service<BibSyncService>().bibliographyFiles().firstOrNull()
+    /** The `.bib` file the manuscript's root document declares first, else the Zotero bibliography file, else the first `.bib` file of the project; null when there is none. */
+    fun bibliography(project: Project): File? =
+        project.service<BibSyncService>().bibliographyFiles().firstOrNull() ?: projectBibFiles(project).firstOrNull()
 
     /** Checks the project's bibliography, or [bib] when given. Throws [KnowledgeBaseException] with a message to show as it is. */
     fun run(project: Project, bib: File? = null, offline: Boolean = false, only: List<String> = emptyList(), indicator: ProgressIndicator? = null): Pair<File, CiteCheckReport> {

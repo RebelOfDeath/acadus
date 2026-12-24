@@ -129,4 +129,35 @@ class ProjectScaffolderTest : BasePlatformTestCase() {
         assertNull(ProjectScaffolder.requirementName("-r other.txt"))
         assertNull(ProjectScaffolder.requirementName(""))
     }
+
+    fun testAProjectForExperimentsHasNoManuscript() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val result = ProjectScaffolder.scaffold(dir, "paper", ProjectScaffolder.ScaffoldOptions(manuscript = false))
+
+        assertEquals(listOf(".acadus/manifest.yaml", ".acadus/acadus.conf", ".gitignore"), result.created)
+        assertFalse(File(dir, "paper").exists())
+        assertFalse(File(dir, "CLAUDE.md").exists())
+    }
+
+    fun testAManuscriptThatIsAlreadyThereKeepsItsRootDocument() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        File(dir, "article.tex").writeText("% a paper\n\\documentclass{article}\n")
+
+        val preview = ProjectScaffolder.dryRun(dir, ".", ProjectScaffolder.ScaffoldOptions())
+        assertTrue(preview.skipped.toString(), "article.tex" in preview.skipped)
+        assertFalse(File(dir, ".acadus").exists())
+
+        ProjectScaffolder.scaffold(dir, ".", ProjectScaffolder.ScaffoldOptions())
+        assertFalse(File(dir, "main.tex").exists())
+        assertTrue(File(dir, "acadus.sty").exists())
+        assertEquals("% a paper\n\\documentclass{article}\n", File(dir, "article.tex").readText())
+    }
+
+    fun testAgentsMdGetsTheSectionOnce() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        File(dir, "AGENTS.md").writeText("# Rules\n")
+        assertTrue("AGENTS.md (appended)" in ProjectScaffolder.scaffold(dir, "paper", ProjectScaffolder.ScaffoldOptions()).created)
+        assertTrue("AGENTS.md" in ProjectScaffolder.scaffold(dir, "paper", ProjectScaffolder.ScaffoldOptions()).skipped)
+        assertTrue(File(dir, "AGENTS.md").readText().startsWith("# Rules\n\n## Acadus"))
+    }
 }

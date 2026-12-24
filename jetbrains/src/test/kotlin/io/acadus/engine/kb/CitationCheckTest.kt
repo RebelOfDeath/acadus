@@ -6,6 +6,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.acadus.adapters.kb.AcadusKbCli
 import io.acadus.adapters.kb.FakeCiteKb
 import io.acadus.settings.AcadusProjectSettings
+import io.acadus.engine.latex.projectBibFiles
 import io.acadus.settings.AcadusSettings
 import java.io.File
 import java.nio.file.Files
@@ -151,6 +152,16 @@ class CitationCheckTest : BasePlatformTestCase() {
         val error = thrown<KnowledgeBaseException> { CitationCheck.run(project) }
 
         assertEquals(CitationCheck.NO_BIBLIOGRAPHY, error.message)
+    }
+
+    /** A folder that is not set up for Acadus names no bibliography. */
+    fun testWithoutADeclaredBibliographyTheProjectsOwnBibFileIsUsed() {
+        File(base, "references.bib").delete()
+        File(base, "refs.bib").delete()
+        val own = myFixture.addFileToProject("sources/library.bib", "@article{a, title={A}}").virtualFile
+
+        assertEquals(own.path, projectBibFiles(project).single().path)
+        assertEquals(own.path, CitationCheck.bibliography(project)?.path)
     }
 
     fun testCancellingStopsTheProcess() {

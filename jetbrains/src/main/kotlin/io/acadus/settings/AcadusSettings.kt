@@ -49,7 +49,7 @@ class AcadusSettings : PersistentStateComponent<AcadusSettings.State> {
         var autoRegenMaxSeconds: Int = 30,
         // Text rules: whether a saved .tex file is read by a model without a request (Check Text).
         var rulesFindClaims: RulesFindClaims = RulesFindClaims.ON_REQUEST,
-        // First-install setup wizard; app-level so it only ever fires once, not once per project.
+        // Written by versions that showed a setup wizard; kept so their settings file still loads.
         var setupWizardShown: Boolean = false,
         // acadus-kb (literature knowledge base): a bare name is looked up on PATH and in ~/.local/bin.
         var acadusKbExecutablePath: String = "acadus-kb",

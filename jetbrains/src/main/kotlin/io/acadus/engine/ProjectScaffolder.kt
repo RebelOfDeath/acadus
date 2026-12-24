@@ -258,18 +258,52 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
         return text.takeWhile { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }.lowercase().replace('_', '-').ifEmpty { null }
     }
 
+    // Runs and caches are always ignored; produced artifacts are committed.
+    private val GITIGNORE_BLOCK = """
+# Acadus plugin caches
+.acadus/runs/
+.acadus/exports/
+.acadus/agent-jobs/
+.acadus/graph.json
+.acadus/latex-state.json
+.acadus/migration-shadow/
+""".trimIndent()
+
     data class ScaffoldOptions(
         val createExampleProducer: Boolean = false,
         val initGitIfAbsent: Boolean = false,
         val appendRequirements: Boolean = true,
         val gitignoreArtifacts: Boolean = false,   // produced artifacts committed by default
-        val paperTemplate: String = PaperTemplate.PLAIN.id
+        val paperTemplate: String = PaperTemplate.PLAIN.id,
+        /** False for a project without a paper: only the manifest, `acadus.conf` and the `.gitignore` lines. */
+        val manuscript: Boolean = true
     )
+
+    /** The root document in [dir]: `main.tex`, else the first `.tex` file by name with `\documentclass`. */
+    private fun rootDocumentIn(dir: File): String? {
+        val names = dir.listFiles { f -> f.isFile && f.name.endsWith(".tex") }.orEmpty().map { it.name }.sorted()
+        if ("main.tex" in names) return "main.tex"
+        return names.firstOrNull { Regex("(?m)^[^%\\n]*\\\\documentclass").containsMatchIn(File(dir, it).readText()) }
+    }
 
     data class ScaffoldResult(
         val created: List<String>,
         val skipped: List<String>
     )
+
+    /** What [scaffold] would do in [baseDir], found by scaffolding into a throwaway folder. */
+    fun dryRun(baseDir: File, manuscriptRoot: String, options: ScaffoldOptions): ScaffoldResult {
+        val tmp = kotlin.io.path.createTempDirectory("acadus-scaffold").toFile()
+        try {
+            // A manuscript that is already there keeps its root document, so the preview has to know it.
+            if (".." !in manuscriptRoot) rootDocumentIn(File(baseDir, manuscriptRoot))?.let { name ->
+                File(tmp, "$manuscriptRoot/$name").apply { parentFile.mkdirs() }.writeText("\\documentclass{article}\n")
+            }
+            return scaffold(tmp, manuscriptRoot, options)
+        } finally {
+            tmp.deleteRecursively()
+        }
+    }
 
     fun scaffold(baseDir: File, manuscriptRoot: String, options: ScaffoldOptions): ScaffoldResult {
         val created = mutableListOf<String>()
@@ -307,11 +341,17 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
             }
         }
 
-        createDir("data")
-        createDir("scripts")
-        createDir("results")
-        createDir("figures")
-        createDir(manuscriptRoot.trimEnd('/'))
+        // `.` is the project folder itself: its files have no folder in front of them.
+        val folder = manuscriptRoot.trimEnd('/')
+        fun inManuscript(name: String) = if (folder == ".") name else "$folder/$name"
+
+        if (options.manuscript) {
+            createDir("data")
+            createDir("scripts")
+            createDir("results")
+            createDir("figures")
+            if (folder != ".") createDir(folder)
+        }
 
         // .acadus/manifest.yaml skeleton
         createFile(".acadus/manifest.yaml", """
@@ -348,18 +388,29 @@ acadus {
 }
 """.trimIndent())
 
+        if (!options.manuscript) {
+            appendFile(".gitignore", GITIGNORE_BLOCK)
+            LocalFileSystem.getInstance().refreshIoFiles(listOf(File(baseDir, ".acadus"), File(baseDir, ".gitignore")))
+            return ScaffoldResult(created, skipped)
+        }
+
         // .claude/skills/acadus/SKILL.md; teaches coding agents the annotation syntax so their
-        // edits keep provenance tracking coherent; CLAUDE.md points them at it.
+        // edits keep provenance tracking coherent; CLAUDE.md, and AGENTS.md for the agents that read
+        // that file, point them at it.
         createFile(".claude/skills/acadus/SKILL.md", ACADUS_SKILL_MD)
         appendFile("CLAUDE.md", ACADUS_CLAUDE_MD_SNIPPET)
+        appendFile("AGENTS.md", ACADUS_CLAUDE_MD_SNIPPET)
 
         // Manuscript file(s); either the plain skeleton or a bundled venue template.
         val template = PaperTemplate.fromId(options.paperTemplate)
         if (template == PaperTemplate.PLAIN) {
-            createFile("$manuscriptRoot/main.tex", "\\documentclass{article}\n\\usepackage{acadus}\n\\begin{document}\n\\title{My Paper}\n\\maketitle\n\\end{document}\n")
+            // A manuscript that is already there under another name is kept, and gets no second main.tex.
+            val existing = rootDocumentIn(File(baseDir, folder))
+            if (existing != null) skipped.add(inManuscript(existing))
+            else createFile(inManuscript("main.tex"), "\\documentclass{article}\n\\usepackage{acadus}\n\\begin{document}\n\\title{My Paper}\n\\maketitle\n\\end{document}\n")
         } else {
             template.manuscriptFiles.forEach { file ->
-                templateResource(template.id, file)?.let { createFile("$manuscriptRoot/$file", it) }
+                templateResource(template.id, file)?.let { createFile(inManuscript(file), it) }
             }
             // CLAUDE.md do's/don'ts snippet and the style-adherence skill for this template.
             templateResource(template.id, "claude-md-snippet.md")?.let { appendFile("CLAUDE.md", it) }
@@ -368,7 +419,7 @@ acadus {
 
         // acadus.sty; copied from plugin resources so `\usepackage{acadus}` resolves even
         // before the first IDE-triggered compile (which also self-heals it into the workdir).
-        acadusStyContent()?.let { createFile("$manuscriptRoot/acadus.sty", it) }
+        acadusStyContent()?.let { createFile(inManuscript("acadus.sty"), it) }
 
         // Example producer script (optional)
         if (options.createExampleProducer) {
@@ -389,17 +440,7 @@ print("Done.")
 """.trimIndent())
         }
 
-        // .gitignore; runs and caches always ignored; produced artifacts committed.
-        appendFile(".gitignore", """
-# Acadus plugin caches
-.acadus/runs/
-.acadus/exports/
-.acadus/agent-jobs/
-.acadus/graph.json
-.acadus/latex-state.json
-.acadus/text-check.json
-.acadus/migration-shadow/
-""".trimIndent())
+        appendFile(".gitignore", GITIGNORE_BLOCK)
 
         if (options.gitignoreArtifacts) {
             appendFile(".gitignore", "results/\nfigures/\n")

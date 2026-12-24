@@ -76,13 +76,8 @@ internal class ProjectSetupOps(private val project: Project) {
 
         if (dryRun) {
             // Same preview the Initialize dialog shows: scaffold into a throwaway directory.
-            val tmp = kotlin.io.path.createTempDirectory("acadus-scaffold").toFile()
-            try {
-                val result = ProjectScaffolder.scaffold(tmp, root, opts)
-                return ScaffoldReport(true, "$root/", template.id, result.created, result.skipped)
-            } finally {
-                tmp.deleteRecursively()
-            }
+            val result = ProjectScaffolder.dryRun(project.baseDirFile(), root, opts)
+            return ScaffoldReport(true, "$root/", template.id, result.created, result.skipped)
         }
 
         val result = ProjectScaffolder.scaffold(project.baseDirFile(), root, opts)

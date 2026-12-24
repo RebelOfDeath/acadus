@@ -3,7 +3,7 @@
 # Writes /shots/<view>-$SUFFIX.png. Coordinates are those of PyCharm 2025.3 (New UI, Islands theme)
 # on that screen; a change to the layout can need new ones (take a `shot` and read it).
 #
-#   scenario.sh iris     the iris example: wizard, tool window tabs, missing acadus-exp, regeneration,
+#   scenario.sh iris     the iris example: tool window tabs, missing acadus-exp, regeneration,
 #                        the .tex editor, a stale state, the rewrite review, the PDF, Settings
 #   scenario.sh empty    an empty folder: the tool window before setup, Initialize Research Project
 #   scenario.sh tikz     the TikZ diagram editor beside its source
@@ -43,19 +43,11 @@ iris() {
   project iris >/dev/null
   ide /work/iris
   wait_for_window "^iris"
-  # Two dialogs come up in an order that varies: PyCharm's offer of a virtual environment (cancelled) and
-  # the Acadus setup wizard (photographed, then skipped). The walk goes on once both were handled.
-  local venv=0 wizard=0
+  # PyCharm offers a virtual environment, which is cancelled.
   for _ in $(seq 90); do
-    if [ $venv = 0 ] && w=$(xdotool search --onlyvisible --name "Creating Virtual Environment" | head -1) && [ -n "$w" ]; then
-      xdotool windowactivate --sync "$w"; key Escape; venv=1; sleep 2
+    if w=$(xdotool search --onlyvisible --name "Creating Virtual Environment" | head -1) && [ -n "$w" ]; then
+      xdotool windowactivate --sync "$w"; key Escape; sleep 2; break
     fi
-    if [ $wizard = 0 ] && xdotool search --onlyvisible --name "Welcome to Acadus" >/dev/null 2>&1; then
-      sleep 2; s wizard-welcome
-      click_from_corner "Welcome to Acadus" 52 28; s wizard-defaults
-      w=$(xdotool search --onlyvisible --name "Welcome to Acadus" | head -1); xdotool windowactivate --sync "$w"; key Escape; wizard=1; sleep 2
-    fi
-    [ $venv = 1 ] && [ $wizard = 1 ] && break
     sleep 2
   done
   for _ in 1 2 3; do maximize; sleep 2; done
@@ -115,21 +107,20 @@ empty() {
   key Escape; sleep 1
   for _ in 1 2 3; do maximize empty; sleep 3; done
   acadus_open; sleep 3; s empty-overview
-  click 1148 226 4; s initialize-dialog
+  # Find Action, so that the walk does not depend on where the first screen puts its rows.
+  key ctrl+shift+a; sleep 3; xdotool type --delay 40 "Initialize Research Project"; sleep 3; key Return; sleep 4; s initialize-dialog
   key Return; sleep 12; s initialized
 }
 
 # The documentation screenshots: the iris example after a change to train.py, main.tex next to its PDF on
 # the left and the Acadus tool window on the right. Coordinates are screen pixels on the 2160x1302 screen
-# (twice the IDE's own). The setup wizard, the runner prompt and the onboarding checklist are settled in
+# (twice the IDE's own). The runner prompt and the onboarding checklist are settled in
 # the configuration beforehand, and a stand-in Zotero serves the paper's references.
 docs() {
   local out=/shots
   cat > /ide/config/options/acadus.xml <<'XML'
 <application>
-  <component name="AcadusSettings">
-    <option name="setupWizardShown" value="true" />
-  </component>
+  <component name="AcadusSettings" />
 </application>
 XML
   cat > /ide/config/options/acadus-runner.xml <<'XML'
@@ -208,9 +199,7 @@ tikz() {
   project tikz >/dev/null
   cat > /ide/config/options/acadus.xml <<'XML'
 <application>
-  <component name="AcadusSettings">
-    <option name="setupWizardShown" value="true" />
-  </component>
+  <component name="AcadusSettings" />
 </application>
 XML
   ide /work/tikz

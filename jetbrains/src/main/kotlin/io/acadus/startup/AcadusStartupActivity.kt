@@ -17,11 +17,7 @@ import io.acadus.engine.AcadusProjectDetector
 import io.acadus.engine.ProvenanceGraphService
 import io.acadus.engine.StalenessDetector
 import io.acadus.settings.AcadusProjectSettings
-import io.acadus.settings.AcadusSettings
 import java.io.File
-
-/** The first-run wizard shows once per install, in the first project that has an Acadus manifest. */
-internal fun shouldShowSetupWizard(hasManifest: Boolean, alreadyShown: Boolean): Boolean = hasManifest && !alreadyShown
 
 class AcadusStartupActivity : ProjectActivity {
 
@@ -37,8 +33,7 @@ class AcadusStartupActivity : ProjectActivity {
         if (!AcadusProjectDetector.hasManifest(project)) {
             maybePromptInit(project)
             maybeSuggestTexify(project)
-            // No setup wizard here: a modal on opening any project after installing the plugin is in the way
-            // of work that has nothing to do with Acadus. It waits for a project that uses Acadus.
+            // No setup wizard: the Overview asks what to do, and each feature asks for what it needs.
             return
         }
 
@@ -68,8 +63,6 @@ class AcadusStartupActivity : ProjectActivity {
 
         maybeScheduleOverleafAutoPull(project)
 
-        maybeShowSetupWizard(project)
-
         // Invariant: a project with a LaTeX manuscript should always have a compiled PDF next to
         // it (e.g. a teammate cloning the repo fresh, where the PDF was gitignored or never built
         // locally). Silent; no dialog, no dismissible flag, just keeps the invariant true.
@@ -81,25 +74,6 @@ class AcadusStartupActivity : ProjectActivity {
         if (application.isUnitTestMode || application.isHeadlessEnvironment) return
 
         project.service<io.acadus.engine.latex.LaTeXPdfSyncService>().compileIfPdfMissing()
-    }
-
-    /**
-     * Shows the first-run setup wizard at most once per install (app-level flag, not per-project)
-     * so re-opening or switching projects never re-prompts.
-     */
-    private fun maybeShowSetupWizard(project: Project) {
-        val application = com.intellij.openapi.application.ApplicationManager.getApplication()
-        if (application.isUnitTestMode || application.isHeadlessEnvironment) return
-
-        val settings = AcadusSettings.getInstance()
-        if (!shouldShowSetupWizard(AcadusProjectDetector.hasManifest(project), settings.state.setupWizardShown)) return
-        settings.state.setupWizardShown = true
-
-        application.invokeLater {
-            if (!project.isDisposed) {
-                io.acadus.ui.AcadusSetupWizardDialog(project).show()
-            }
-        }
     }
 
     /** Arms a periodic background pull if the project is connected to Overleaf and opted in. */
