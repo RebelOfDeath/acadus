@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-76 tools exist in both IDEs with the same names, arguments and result fields. The 5 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 70 of the 81 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+76 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 71 of the 82 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -461,7 +461,7 @@ Result: `pictures`, each with `file`, `picture` (from 0), `lines`, `caption` and
 | `picture` | integer | no |  | Which picture, from 0. Needed when the file has several. |
 | `columnWidthCm` | number | no |  | The printed width, when the preamble does not tell. |
 
-Result: `hash` of the file, `widthCm`, `heightCm`, `columnWidthCm`, `printScale` (of a `\resizebox` or `\scalebox` around the picture), `elements` (id, kind, `name`, `text`, `x`, `y`, `width`, `height`, `style`, `from`, `to`, `via`, `line`, `group`, `members` of a loop), `findings` and `engineProblems`.
+Result: `hash` of the file, `widthCm`, `heightCm`, `columnWidthCm`, `icons` (name and id of each placed icon), `printScale` (of a `\resizebox` or `\scalebox` around the picture), `elements` (id, kind, `name`, `text`, `x`, `y`, `width`, `height`, `style`, `from`, `to`, `via`, `line`, `group`, `members` of a loop), `findings` and `engineProblems`.
 
 A finding has `check`, `severity` (`problem`, `warning` or `note`), `message`, `elements`, `amount` and, when one operation removes it, `fix`.
 
@@ -505,6 +505,7 @@ Applies operations in order as one change, which is one undo step in an open edi
 | `connect` | `from`, `to`, `arrow`, `route`, `bend`, `label`, `labelSide`, `options` | An arrow between nodes. |
 | `addNode` | `text`, `name`, `options`, `position` or `relativeTo` with `side` and `gap`, `width`, `height` | A new node. |
 | `addImage` | `image`, `width`, `height` and the arguments of `addNode` | A node with `\includegraphics`. |
+| `addIcon` | `icon`, `width` (default 1), `color` (default black), `name`, `position` or `relativeTo` with `side` and `gap` | An icon that `acadus_tikz_search_icons` found, drawn as TikZ paths. `move`, `place`, `align`, `distribute`, `connect` and `delete` take its name, and `setStyle` takes its `color`. |
 | `addRaw` | `tikz`, `before` | Statements as written. Statements that read or write files are refused. |
 | `delete` | `element` or `elements`, `withConnections` | Refused while other statements refer to a deleted node, unless `withConnections`. |
 | `duplicate` | `element`, `by`, `name` | A copy, moved down 1 cm by default. |
@@ -513,7 +514,7 @@ Applies operations in order as one change, which is one undo step in an open edi
 
 Result: `changed`, `hash`, `widthCm`, `heightCm`, `changes` (line, removed and added), `elements` that changed, `newFindings`, `fixedFindings`, `remainingFindings` and `notes` (for example a library the preamble needs).
 
-Behavior: no confirmation; changes the project.
+Behavior: changes the project. No confirmation, except for `addIcon` with an icon that is in no downloaded pack while online icons are off.
 
 #### `acadus_tikz_render`
 
@@ -525,6 +526,20 @@ Compiles one picture with the paper's preamble and returns a PNG.
 | `picture` | integer | no |  | Which picture, from 0. |
 
 Result: `ok`, `compiledWith` (`TeX` or `engine`), `png`, and the image as MCP image content when it is at most 2 MB. A TeX error gives `ok: false` with `errors` (message and line) and `logTail`. Without TeX, or without `pdftocairo`, the answer is the engine's approximation, says so in `approximate`, and has a PNG only when `rsvg-convert` is installed. TeX runs without shell escape.
+
+#### `acadus_tikz_search_icons`
+
+Searches open icon sets for icons and logos ([where they come from](../diagrams/overview.md#icons)).
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `query` | string | yes |  | One or two common English words. |
+| `set` | string | no |  | Only this set, such as `lucide` or `healthicons`. |
+| `limit` | integer | no | 20 | The most icons to return, up to 64. |
+
+Result: `icons`, each with `icon` (the id for `addIcon`), `set`, `license` and `ownColors` when `color` does not change all of it, `problem` when Iconify could not be reached, and `next`.
+
+Behavior: read only. Downloaded packs are searched first. When online icons are off and no pack has a match, it asks before it sends the words to `api.iconify.design`, unless brave mode is on.
 
 #### `acadus_tikz_import_image`
 

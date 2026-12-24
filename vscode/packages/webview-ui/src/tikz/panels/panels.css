@@ -323,3 +323,58 @@
   max-height: 100%;
   padding: 3px;
 }
+
+.tikz-icons__offer {
+  margin: 8px 0;
+}
+
+.tikz-icons__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+/* On white, as the blocks are: the icon is drawn for paper. */
+.tikz-icons__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.tikz-icons__icon:hover {
+  border-color: var(--vscode-focusBorder);
+}
+
+.tikz-icons__icon img {
+  width: 28px;
+  height: 28px;
+}
+
+.tikz-icons__packs {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+
+.tikz-icons__packs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.tikz-icons__packs .tikz-fact {
+  display: block;
+  margin: 0;
+}

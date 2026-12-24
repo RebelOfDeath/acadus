@@ -7,6 +7,7 @@ import type { AcadusWorkspace } from '../../contracts/workspace';
 import { shouldEnterDirectory } from '../../latex/TexFiles';
 import { relativize, resolveInProject } from '../../ops/support';
 import { MAX_IMAGE_BYTES, TikzGraphicsServiceKey } from '../TikzGraphicsService';
+import { type FoundIcon, TikzIconServiceKey } from '../TikzIconService';
 import { TikzContextServiceKey, type TikzContext } from '../TikzContextService';
 import { TikzPreviewServiceKey } from '../TikzPreviewService';
 import {
@@ -18,6 +19,7 @@ import {
 } from '../tex';
 import { lineChanges } from './diff';
 import { TikzEngineKey, type TikzEngine } from './engine';
+import { findIcons } from './icons';
 import { Editing, type Operation, Refused } from './operations';
 import { findingKey, findingsOf, measures, Picture, reported, toCm } from './picture';
 
@@ -204,6 +206,7 @@ export class TikzTools {
         ? { preamble: await relativize(this.workspace, context.rootFile) }
         : {}),
       elements: description.elements.map(reported),
+      ...iconsOf(opened),
       findings: findingsOf(picture, m),
       ...(snapshot.diagnostics.length > 0
         ? {
@@ -223,6 +226,7 @@ export class TikzTools {
     index: number | null,
     operations: Operation[],
     options: { dryRun: boolean; expectedHash: string | null; columnWidthCm: number | null },
+    confirmOnline: () => Promise<void>,
   ): Promise<Record<string, unknown>> {
     if (operations.length === 0) throw new ToolError('Give at least one operation.');
     if (operations.length > MAX_OPERATIONS) {
@@ -250,7 +254,7 @@ export class TikzTools {
     const elementsBefore = new Map(picture.description.elements.map((e) => [e.id, reported(e)]));
     const librariesBefore = new Set(picture.snapshot.semantic.scene.requiredTikzLibraries);
 
-    const editing = new Editing(picture);
+    const editing = new Editing(picture, await this.icons(operations, confirmOnline));
     for (const [position, operation] of operations.entries()) {
       try {
         await editing.apply(operation);
@@ -314,6 +318,86 @@ export class TikzTools {
       fixedFindings: before.filter((f) => !left.has(findingKey(f))).length,
       remainingFindings: after.length,
       ...(notes.length > 0 ? { notes } : {}),
+    };
+  }
+
+  /** The icons that operations name. One that is not known here is fetched when the person allows it. */
+  private async icons(
+    operations: readonly Operation[],
+    confirmOnline: () => Promise<void>,
+  ): Promise<Map<string, FoundIcon>> {
+    const service = this.workspace.get(TikzIconServiceKey);
+    const out = new Map<string, FoundIcon>();
+    const wanted = operations.flatMap((o) =>
+      o.op === 'addIcon' && typeof o.icon === 'string' ? [o.icon.trim()] : [],
+    );
+    let online: boolean | undefined;
+    for (const id of new Set(wanted)) {
+      let icon = await service.get(id, { online: false });
+      if (!icon) {
+        if (online === undefined) {
+          online = await service.isOnline();
+          if (!online) await confirmOnline();
+          online = true;
+        }
+        icon = await service.get(id, { online }).catch((error: unknown) => {
+          throw new ToolError(
+            `The icon ${id} could not be loaded: ${error instanceof Error ? error.message : String(error)}. Nothing was changed.`,
+          );
+        });
+      }
+      if (icon) out.set(id, icon);
+    }
+    return out;
+  }
+
+  async searchIcons(
+    query: string,
+    iconSet: string | null,
+    limit: number | null,
+    confirmOnline: () => Promise<void>,
+  ): Promise<Record<string, unknown>> {
+    const service = this.workspace.get(TikzIconServiceKey);
+    if (query.trim() === '') throw new ToolError('Give words to search for, such as "database".');
+    const engine = await this.engine();
+    const search = async (online: boolean) => {
+      try {
+        return await service.search(query, {
+          online,
+          ...(iconSet === null ? {} : { set: iconSet }),
+          limit: limit ?? 20,
+        });
+      } catch (error) {
+        throw new ToolError(error instanceof Error ? error.message : String(error));
+      }
+    };
+    let result = await search(await service.isOnline());
+    if (result.offlineOnly && result.icons.length === 0) {
+      await confirmOnline();
+      result = await search(true);
+    }
+    const icons = result.icons.flatMap((icon) => {
+      try {
+        engine.iconToTikz(icon.shape);
+        return [
+          {
+            icon: icon.id,
+            set: icon.set,
+            license: icon.license,
+            ...(engine.hasOwnColors(icon.shape) ? { ownColors: true } : {}),
+          },
+        ];
+      } catch {
+        return [];
+      }
+    });
+    return {
+      icons,
+      ...(result.problem === undefined ? {} : { problem: result.problem }),
+      next:
+        icons.length > 0
+          ? 'Place one with the operation {"op": "addIcon", "icon": "<icon>", "width": 1, "name": "..."} of acadus_tikz_edit. Keep to one set in a figure, so that the icons look alike. Logos can be trademarks of their owners.'
+          : 'Try one common word, such as "robot" or "server".',
     };
   }
 
@@ -463,6 +547,15 @@ export class TikzTools {
       next: `Place it with the operation {"op": "addImage", "image": "${result.image.path}", "width": 3} of acadus_tikz_edit.`,
     };
   }
+}
+
+/** Icons by name: the engine lists the paths they are made of, and the edit tool moves them as a whole. */
+function iconsOf(opened: Opened): { icons?: Record<string, unknown>[] } {
+  const span = opened.pictures[opened.index]!;
+  const icons = findIcons(opened.source, span.from, span.to).flatMap((icon) =>
+    icon.name === undefined ? [] : [{ name: icon.name, icon: icon.icon }],
+  );
+  return icons.length > 0 ? { icons } : {};
 }
 
 function loadsLibrary(text: string, library: string): boolean {

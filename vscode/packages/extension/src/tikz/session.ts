@@ -12,6 +12,8 @@ import {
   type TikzContext,
   TikzContextServiceKey,
   TikzGraphicsServiceKey,
+  type TikzIconService,
+  TikzIconServiceKey,
   type TikzImportResult,
   TikzPreviewServiceKey,
 } from '@acadus/core';
@@ -22,6 +24,8 @@ import type {
   ImportResult,
   OpenState,
   PreviewResult,
+  FoundIcon,
+  IconStatus,
   TikzProtocol,
 } from '@acadus/webview-ui/tikz/protocol';
 import type { EventName, EventPayload, PayloadArgs, WithCommon } from '@acadus/webview-ui/protocol';
@@ -134,6 +138,10 @@ export class TikzEditorSession implements vscode.Disposable {
         importUris: ({ uris }) => this.importUris(uris),
         renderPreview: () => this.renderPreview(),
         addLibraries: ({ libraries }) => this.addLibraries(libraries),
+        iconStatus: () => this.icons.status(),
+        searchIcons: ({ query }) => this.searchIcons(query),
+        setOnlineIcons: ({ online }) => this.setOnlineIcons(online),
+        changeIconPack: ({ id, installed }) => this.changeIconPack(id, installed),
         exportPicture: ({ format }) => this.exportPicture(format),
         command: commandHandler((id, args) => vscode.commands.executeCommand(id, ...args)),
       },
@@ -283,6 +291,7 @@ export class TikzEditorSession implements vscode.Disposable {
         editable,
         settings: this.ctx.settings(),
         paperWidths: [...context.paperWidths],
+        icons: true,
       };
       this.opened = true;
       this.emit('open', state);
@@ -570,6 +579,28 @@ export class TikzEditorSession implements vscode.Disposable {
       );
     }
     return await this.importBytes(name, Buffer.from(dataBase64, 'base64'));
+  }
+
+  private get icons(): TikzIconService {
+    return this.workspace.get(TikzIconServiceKey);
+  }
+
+  private async searchIcons(query: string): Promise<{ icons: FoundIcon[]; problem?: string }> {
+    const { icons, problem } = await this.icons.search(String(query).slice(0, 200), {
+      online: await this.icons.isOnline(),
+    });
+    return { icons, ...(problem === undefined ? {} : { problem }) };
+  }
+
+  private async setOnlineIcons(online: boolean): Promise<IconStatus> {
+    await this.icons.setOnline(online === true);
+    return await this.icons.status();
+  }
+
+  private async changeIconPack(id: string, installed: boolean): Promise<IconStatus> {
+    if (installed) await this.icons.install(String(id));
+    else await this.icons.remove(String(id));
+    return await this.icons.status();
   }
 
   private async pickImages(): Promise<ImportResult[]> {

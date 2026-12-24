@@ -4,6 +4,13 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `acadus_tikz_search_icons` finds icons and logos in open icon sets, and the operation `addIcon` of `acadus_tikz_edit` draws
+  one as TikZ paths. The search words are sent to api.iconify.design.
+
 ## [3.2.0] - 2026-12-23
 
 ### Added

@@ -1,6 +1,7 @@
 import * as engine from '@acadus/tikz-engine';
 import type { EditAction, SessionSnapshot } from '@acadus/tikz-engine';
-import type { Editor, EditorState } from '../../src/tikz/editor';
+import type { Editor, EditorState, IconSource } from '../../src/tikz/editor';
+import { fakeIcons } from './fakeIcons';
 
 /** An `Editor` on a real session: `run` applies the action to its own copy of the document. */
 export class FakeEditor implements Editor {
@@ -10,6 +11,7 @@ export class FakeEditor implements Editor {
   readonly previews: (EditAction | null)[] = [];
   readonly inserted: { statements: string; label: string }[] = [];
   readonly messages: string[] = [];
+  readonly icons: IconSource & { searches: string[] } = fakeIcons();
   source = '';
   #context = '';
   #listeners = new Set<() => void>();

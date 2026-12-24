@@ -42,6 +42,10 @@ const REWORDING: readonly (readonly [RegExp, string])[] = [
     / ?Copying a file from outside the project asks the user first unless MCP brave mode is on\./g,
     '',
   ],
+  [
+    /, and api\.iconify\.design when the user turned online icons on; otherwise it asks the user first unless MCP brave mode is on\./g,
+    ', and api.iconify.design, which gets the search words. Keep names of unpublished work out of them.',
+  ],
   [/ unless MCP brave mode is on/g, ''],
   [/ of the Acadus research project open in the IDE:/g, ' of the Acadus research project:'],
   [/, as Register Producer does\./g, '.'],

@@ -8,7 +8,7 @@ import type {
 } from '@acadus/tikz-engine';
 import { createClient, type ProtocolClient, type WithCommon } from '../protocol';
 import type { MessageTransport } from '../protocol';
-import type { Editor, EditorState, Tool } from './editor';
+import type { Editor, EditorState, Tool, IconSource } from './editor';
 import type { EngineModule } from './engine';
 import { imageType, rasterizeSvg, toBase64 } from './images';
 import { PT_PER_CM, type Point } from './model/geometry';
@@ -682,6 +682,13 @@ export class Store implements Editor {
   async renderScratch(source: string): Promise<SceneIndex> {
     return new SceneIndex(await this.#scratch.update(this.#input(source)));
   }
+
+  readonly icons: IconSource = {
+    status: () => this.client.request('iconStatus', {}),
+    search: (query) => this.client.request('searchIcons', { query }),
+    setOnline: (online) => this.client.request('setOnlineIcons', { online }),
+    changePack: (id, installed) => this.client.request('changeIconPack', { id, installed }),
+  };
 
   insert(
     snippet: { statements: string; styles?: Readonly<Record<string, string>> },

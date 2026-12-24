@@ -195,7 +195,8 @@ Both IDEs show the same page with the same engine, blocks and protocol (see [Dia
 | Settings | Snap, grid and automatic preview for the whole IDE, changed in the editor | `acadus.tikz.*`, also in the Settings editor |
 | Images dragged from the IDE | Not supported: a file dragged from the Project view opens in a tab. Use the image button | Files of the folders of the window, with Shift held while dropping from the Explorer |
 | Theme | Follows the IDE theme | Follows the VS Code theme |
-| Agent tools | None | The five `acadus_tikz_*` tools |
+| Icons | None | The **Icons** tab, with online search and offline packs |
+| Agent tools | None | The six `acadus_tikz_*` tools |
 
 ## Using both IDEs on one project
 

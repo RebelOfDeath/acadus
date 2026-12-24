@@ -198,6 +198,23 @@ describe('edits that must keep the picture', () => {
     }
   });
 
+  it('keeps the braces of a shift when it copies a scope, which TeX needs', async () => {
+    const scope = String.raw`\begin{scope}[shift={(1,2)}, red]
+  \draw (0,0) -- (1,1);
+\end{scope}`;
+    const { session, snapshot } = await open(picture(scope));
+    const delta = worldPoint(pt(10), pt(-10));
+    const id = snapshot.parse.figure.body[0]!.id;
+    for (const action of [
+      { kind: 'duplicateElements', elementIds: [id], delta },
+      { kind: 'pasteStatements', snippets: [scope], delta },
+    ] satisfies EditAction[]) {
+      const outcome = session.apply(action);
+      expect(outcome.ok && outcome.source.match(/shift=\{\([^()]*\)\}/g)).toHaveLength(2);
+      expect(outcome.ok && outcome.source).not.toContain('shift=(');
+    }
+  });
+
   it('deletes a macro call, which only its position cannot be edited', async () => {
     const source = picture(
       String.raw`\newcommand{\mark}[1]{\node at (#1,0) {X};}` + '\n' + String.raw`\mark{2}`,

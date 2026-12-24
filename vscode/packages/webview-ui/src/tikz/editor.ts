@@ -1,5 +1,20 @@
 import type { EditAction, SessionSnapshot, WorldPoint } from '@acadus/tikz-engine';
-import type { EditorSettings, ImportResult, OpenState, PreviewResult } from './protocol';
+import type {
+  EditorSettings,
+  FoundIcon,
+  IconStatus,
+  ImportResult,
+  OpenState,
+  PreviewResult,
+} from './protocol';
+
+/** Icon search and the packs, which live with the host. */
+export interface IconSource {
+  status(): Promise<IconStatus>;
+  search(query: string): Promise<{ icons: FoundIcon[]; problem?: string }>;
+  setOnline(online: boolean): Promise<IconStatus>;
+  changePack(id: string, installed: boolean): Promise<IconStatus>;
+}
 
 /** What the pointer does on the canvas. */
 export type Tool =
@@ -37,6 +52,7 @@ export interface EditorState {
  */
 export interface Editor {
   readonly state: EditorState;
+  readonly icons: IconSource;
   subscribe(listener: () => void): () => void;
   /** Apply one engine action as one undo step. Resolves to false, with `state.message` set, when it was refused. */
   run(action: EditAction, label: string): Promise<boolean>;

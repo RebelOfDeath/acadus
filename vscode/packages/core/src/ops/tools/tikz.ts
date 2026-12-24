@@ -6,8 +6,14 @@ function tools(context: ToolContext): TikzTools {
   return new TikzTools(context.workspace);
 }
 
+/** Online icon search is off until the person turns it on, so an agent asks for each use before that. */
+const ICONS_ONLINE = [
+  'Acadus: search icons online',
+  'An AI agent wants to look up icons at api.iconify.design. The search words are sent there. Turn on online icons in the Icons tab of the diagram editor to stop being asked.',
+] as const;
+
 /**
- * Handlers of the diagram toolset (5 tools). VS Code and `acadus mcp` only: the JetBrains plugin does not have
+ * Handlers of the diagram toolset (6 tools). VS Code and `acadus mcp` only: the JetBrains plugin does not have
  * them, so they are listed in `tools/parity/mcp-tools-vscode.json` and not in the catalogue of the plugin.
  */
 export const tikzTools: ToolHandlers = {
@@ -30,6 +36,12 @@ export const tikzTools: ToolHandlers = {
         expectedHash: optStr(args, 'expectedHash'),
         columnWidthCm: optNum(args, 'columnWidthCm'),
       },
+      () => context.confirm(...ICONS_ONLINE),
+    ),
+
+  acadus_tikz_search_icons: (context, args) =>
+    tools(context).searchIcons(str(args, 'query'), optStr(args, 'set'), optNum(args, 'limit'), () =>
+      context.confirm(...ICONS_ONLINE),
     ),
 
   async acadus_tikz_render(context, args) {

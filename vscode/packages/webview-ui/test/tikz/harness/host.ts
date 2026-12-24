@@ -1,4 +1,5 @@
 // An in-memory host for the diagram editor, for the dev harness and the end-to-end script. Not shipped.
+import { fakeIcons } from '../fakeIcons';
 import type { GraphicAsset } from '@acadus/tikz-engine';
 import type { ImportedImage, OpenState, TikzProtocol } from '../../../src/tikz/protocol';
 
@@ -53,6 +54,7 @@ class FakeHost {
         { label: 'Column width', widthPt: 234 },
         { label: 'Text width', widthPt: 487 },
       ],
+      icons: true,
       ...extra,
     } satisfies OpenState);
   }
@@ -105,6 +107,7 @@ class FakeHost {
     }
   }
 
+  readonly icons = fakeIcons();
   onReady: (() => void) | undefined;
 
   async answer(message: Message): Promise<unknown> {
@@ -141,6 +144,16 @@ class FakeHost {
         const image: ImportedImage = { path: `figures/${p.name}`, asset };
         this.images.set(image.path, asset);
         return { ok: true, image };
+      }
+      case 'iconStatus':
+        return this.icons.status();
+      case 'searchIcons':
+        return this.icons.search((message.params as { query: string }).query);
+      case 'setOnlineIcons':
+        return this.icons.setOnline((message.params as { online: boolean }).online);
+      case 'changeIconPack': {
+        const { id, installed } = message.params as { id: string; installed: boolean };
+        return this.icons.changePack(id, installed);
       }
       case 'pickImages':
       case 'importUris':

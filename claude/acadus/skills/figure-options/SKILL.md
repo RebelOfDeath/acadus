@@ -60,6 +60,7 @@ prompts, messages, icons. Read it, and write next to each part of step 1 the com
 | Classification results | `confusion-matrix`, `scatter` |
 | A language model, a developer, a repository | `icon-model`, `icon-user`, `icon-repository` |
 | Code, prompts, tool calls | `code-card`, `marked-code`, `prompt-card`, `messages` |
+| Anything else with a known symbol, or software the paper names | `acadus_tikz_search_icons`, then `addIcon` |
 
 - A plain box is for a part that nothing depicts, such as a filter rule. When more than about a third of the parts are plain
   boxes, look again.

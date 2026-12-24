@@ -914,6 +914,42 @@ const tests = {
     await h.open(FIGURE);
     assert.equal(await panel.count(), 0);
   },
+
+  async 'icons: search, insert twice and drag as one'() {
+    await h.open(FIGURE);
+    await page.getByRole('tab', { name: 'Icons' }).click();
+    await page.getByRole('button', { name: 'Turn on online search' }).waitFor();
+    await h.shot('icons-off');
+    await page.getByRole('button', { name: 'Turn on online search' }).click();
+    await page.getByRole('searchbox', { name: 'Search icons' }).fill('mail');
+    const mail = page.getByRole('button', { name: 'Insert lucide:mail' });
+    await mail.click({ timeout: 5000 });
+    await h.settle();
+    const source = () => page.evaluate(() => window.fakeHost.source);
+    const icons = async () => [
+      ...(await source()).matchAll(
+        /shift=\{\([^()]*\)\}[^\n]*% Icon lucide:mail \(Lucide, ISC license\)/g,
+      ),
+    ];
+    assert.equal((await icons()).length, 1);
+    await h.shot('icons');
+    await mail.click({ timeout: 5000 });
+    await h.settle();
+    assert.equal((await icons()).length, 2);
+    // The second one, still selected, is on top: a drag moves its scope and nothing else.
+    const before = await source();
+    const selected = await page.evaluate(() => [...window.__tikz.store.state.selection]);
+    assert.equal(selected.length, 1);
+    const from = await h.on(selected[0], 0, -0.5);
+    await h.drag(from, { x: from.x + 40, y: from.y + 60 });
+    await h.settle();
+    const after = await source();
+    await h.shot('icons-dragged');
+    assert.equal((await icons()).length, 2);
+    const strip = (text) => text.replace(/shift=\{[^}]*\}/g, '');
+    assert.equal(strip(after), strip(before));
+    assert.notEqual(after, before);
+  },
 };
 
 let failed = 0;

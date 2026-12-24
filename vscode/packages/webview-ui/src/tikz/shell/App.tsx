@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { PageStateStore } from '../../kit/host';
 import { CanvasController } from '../canvas/controller';
-import { Inspector, Layers, Palette } from '../panels';
+import { Icons, Inspector, Layers, Palette } from '../panels';
 import type { Store } from '../store';
 import { ContextMenu } from './ContextMenu';
 import { Header, type ViewMode } from './Header';
@@ -10,11 +10,12 @@ import { Notices } from './Notices';
 import { Preview } from './Preview';
 import { Rail } from './Rail';
 
-type Tab = 'design' | 'layers' | 'blocks';
+type Tab = 'design' | 'layers' | 'blocks' | 'icons';
 const TABS: [Tab, string][] = [
   ['design', 'Design'],
   ['layers', 'Layers'],
   ['blocks', 'Blocks'],
+  ['icons', 'Icons'],
 ];
 
 const HINTS: Record<string, string> = {
@@ -58,7 +59,7 @@ export function App(props: { store: Store; page: PageStateStore }) {
   const [view, setView] = usePersisted<ViewMode>(page, 'view', 'canvas');
   // Not persisted: the blocks and colors live here, so each opened diagram starts with the panel shown.
   const [panel, setPanel] = useState(true);
-  const [tab, setTab] = usePersisted<Tab>(page, 'tab', 'design');
+  const [wantedTab, setTab] = usePersisted<Tab>(page, 'tab', 'design');
   const [paper, setPaper] = usePersisted(page, 'paper', '');
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const closeMenu = useCallback(() => setMenu(undefined), []);
@@ -94,6 +95,8 @@ export function App(props: { store: Store; page: PageStateStore }) {
       : undefined;
   const blank = snapshot && !nothing && !broken && store.index?.items.size === 0;
   const count = selection.length;
+  const tabs = TABS.filter(([id]) => id !== 'icons' || open?.icons);
+  const tab = tabs.some(([id]) => id === wantedTab) ? wantedTab : 'design';
 
   return (
     <div class="tz-app" data-view={view}>
@@ -153,7 +156,7 @@ export function App(props: { store: Store; page: PageStateStore }) {
         {panel ? (
           <aside class="tz-panel" aria-label="Side panel">
             <div class="tz-tabs" role="tablist">
-              {TABS.map(([id, label]) => (
+              {tabs.map(([id, label]) => (
                 <button
                   type="button"
                   role="tab"
@@ -167,8 +170,8 @@ export function App(props: { store: Store; page: PageStateStore }) {
                     if (!step) return;
                     event.preventDefault();
                     const next =
-                      TABS[
-                        (TABS.findIndex(([t]) => t === id) + step + TABS.length) % TABS.length
+                      tabs[
+                        (tabs.findIndex(([t]) => t === id) + step + tabs.length) % tabs.length
                       ]![0];
                     setTab(next);
                     document.getElementById(`tz-tab-${next}`)?.focus();
@@ -182,6 +185,7 @@ export function App(props: { store: Store; page: PageStateStore }) {
               {tab === 'design' ? <Inspector editor={store} /> : null}
               {tab === 'layers' ? <Layers editor={store} /> : null}
               {tab === 'blocks' ? <Palette editor={store} /> : null}
+              {tab === 'icons' ? <Icons editor={store} /> : null}
             </div>
           </aside>
         ) : null}

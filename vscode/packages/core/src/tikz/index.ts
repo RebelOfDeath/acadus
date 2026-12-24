@@ -4,5 +4,6 @@ export * from './register';
 export * from './tex';
 export * from './TikzContextService';
 export * from './TikzGraphicsService';
+export * from './TikzIconService';
 export * from './TikzPreviewService';
 export * from './values';

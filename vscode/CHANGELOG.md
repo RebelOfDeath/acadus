@@ -8,9 +8,18 @@ All notable changes to the extension are listed here. The format follows
 
 ### Added
 
+- An **Icons** tab in the diagram editor. It searches open icon sets, with more than 75,000 icons and logos, and inserts an
+  icon as TikZ paths with a comment that names its license. Online search is off until you turn it on, and offline packs for
+  a field can be downloaded.
+- MCP tool `acadus_tikz_search_icons`, and the operation `addIcon` of `acadus_tikz_edit`.
 - Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
   grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
   charts are schematic and have no scale.
+
+### Fixed
+
+- Copying or pasting a `scope` with a `shift` in the diagram editor lost the braces of the shift, and the paper no longer
+  compiled.
 
 ## [3.2.0] - 2026-12-23
 

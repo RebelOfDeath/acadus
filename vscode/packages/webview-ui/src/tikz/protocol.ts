@@ -1,4 +1,4 @@
-import type { GraphicAsset, TextRange } from '@acadus/tikz-engine';
+import type { GraphicAsset, IconShape, TextRange } from '@acadus/tikz-engine';
 import type { ProtocolSpec } from '../protocol';
 
 /**
@@ -37,6 +37,8 @@ export interface OpenState extends DocumentState {
   editable: boolean;
   settings: EditorSettings;
   paperWidths: PaperWidth[];
+  /** The host answers the icon requests. The page has no Icons tab otherwise. */
+  icons?: boolean;
 }
 
 export type ApplyResult =
@@ -75,6 +77,32 @@ export type PreviewResult =
       version: number;
     };
 
+/** An icon of an open icon set, which the page turns into TikZ paths. */
+export interface FoundIcon {
+  /** `set:name`. */
+  id: string;
+  set: string;
+  license: string;
+  /** From a downloaded pack. */
+  offline: boolean;
+  shape: IconShape;
+}
+
+export interface IconPackState {
+  id: string;
+  name: string;
+  description: string;
+  icons: number;
+  sizeMb: number;
+  installed: boolean;
+}
+
+export interface IconStatus {
+  /** Whether the person lets searches go to Iconify. Off at first. */
+  online: boolean;
+  packs: IconPackState[];
+}
+
 export type ExportFormat = 'pdf' | 'svg' | 'png' | 'tex';
 
 export interface TikzProtocol extends ProtocolSpec {
@@ -96,6 +124,11 @@ export interface TikzProtocol extends ProtocolSpec {
     renderPreview: { params: { version: number }; result: PreviewResult };
     /** Add `\usetikzlibrary` lines where the preamble is, after asking. False when declined. */
     addLibraries: { params: { libraries: string[] }; result: boolean };
+    iconStatus: { params: Record<string, never>; result: IconStatus };
+    searchIcons: { params: { query: string }; result: { icons: FoundIcon[]; problem?: string } };
+    setOnlineIcons: { params: { online: boolean }; result: IconStatus };
+    /** Download a pack for use without a connection, or delete it. */
+    changeIconPack: { params: { id: string; installed: boolean }; result: IconStatus };
     /** Write the compiled picture where the person chooses. False when cancelled. */
     exportPicture: { params: { format: ExportFormat }; result: boolean };
   };

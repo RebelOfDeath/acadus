@@ -28,9 +28,10 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       'acadus_tikz_inspect',
       'acadus_tikz_edit',
       'acadus_tikz_render',
+      'acadus_tikz_search_icons',
       'acadus_tikz_import_image',
     ]);
-    expect(names).toHaveLength(81);
+    expect(names).toHaveLength(82);
     expect(new Set(names).size).toBe(names.length);
     for (const name of names) expect(name.startsWith('acadus_')).toBe(true);
   });
@@ -57,7 +58,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
     }
   });
 
-  it('has exactly one handler for every one of the 81 tools (declared names equal handled names)', () => {
+  it('has exactly one handler for every one of the 82 tools (declared names equal handled names)', () => {
     const declared = TOOL_SPECS.map((s) => s.name).sort();
     expect(Object.keys(TOOL_HANDLERS).sort()).toEqual(declared);
   });
@@ -81,7 +82,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       Agents: 2,
       Implementation: 7,
       Trajectory: 2,
-      Tikz: 5,
+      Tikz: 6,
     });
   });
 });

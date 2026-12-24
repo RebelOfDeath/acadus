@@ -65,6 +65,9 @@ Add what is missing to the preamble.
 - Change a named style with `setStyle` on `picture` instead of repeating options on each node.
 - A `\foreach` moves and is deleted as a whole. Change its body in the file.
 - For a plot, photo or rendering inside a diagram, call `acadus_tikz_import_image`, then `addImage`.
+- For an icon or a logo, call `acadus_tikz_search_icons` with one common word, then `addIcon` with a `name`. Use an icon
+  where it says what a part is, such as a database, a user or a tool the paper names, and leave it out as decoration. Keep to
+  one set in a figure and to the figure's colors. Arrows attach to the icon's name.
 
 ## A readable paper figure
 

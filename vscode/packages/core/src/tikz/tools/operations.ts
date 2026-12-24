@@ -2,6 +2,8 @@
 // again after every one, so later operations see the sizes the earlier ones made.
 import type { Box, DescribedElement, EditAction } from '@acadus/tikz-engine';
 import { graphicsNames, groupEnd } from '../tex';
+import { findIcons, type PlacedIcon } from './icons';
+import type { FoundIcon } from '../TikzIconService';
 import { balanced, editOptions, optionGroups, optionKeys, type Range } from './options';
 import { type Picture, toCm } from './picture';
 
@@ -31,6 +33,8 @@ export interface Operation {
   options?: string;
   name?: string;
   image?: string;
+  icon?: string;
+  color?: string;
   tikz?: string;
   before?: string;
   direction?: string;
@@ -38,6 +42,17 @@ export interface Operation {
 }
 
 export class Refused extends Error {}
+
+/** A color as xcolor names or mixes it. */
+const COLOR = /^[A-Za-z][\w!.-]*$/;
+
+const unitPt = (icon: PlacedIcon): number => (icon.shift.unit === 'pt' ? 1 : CM);
+
+const iconId = (icon: PlacedIcon): string => `icon:${icon.from}`;
+
+/** What stands next to an icon in the source: where it is from and its license. */
+export const iconComment = (icon: FoundIcon): string =>
+  `Icon ${icon.id} (${icon.set}, ${icon.license} license)`;
 
 const refuse: (reason: string) => never = (reason) => {
   throw new Refused(reason);
@@ -92,7 +107,11 @@ export class Editing {
   private tracked: Tracked[];
   readonly notes = new Set<string>();
 
-  constructor(private readonly picture: Picture) {
+  constructor(
+    private readonly picture: Picture,
+    /** The icons that addIcon may use, loaded before the first operation. */
+    private readonly icons: ReadonlyMap<string, FoundIcon> = new Map(),
+  ) {
     this.tracked = picture.description.elements.map((e) => this.track(e, e.id));
   }
 
@@ -173,6 +192,8 @@ export class Editing {
     const elements = this.picture.description.elements;
     const named = elements.find((e) => e.name === wanted);
     if (named) return named;
+    const icon = this.placedIcons().find((i) => i.name === wanted);
+    if (icon) return this.iconElement(icon);
     const tracked = this.tracked.find((t) => t.start === wanted);
     const byId = tracked ? elements.find((e) => e.id === tracked.current) : undefined;
     if (byId) return byId;
@@ -184,7 +205,10 @@ export class Editing {
     }
     const scope = this.picture.description.elements.some((e) => e.group === wanted);
     if (scope) return refuse(`${wanted} is a group. Name the elements in it.`);
-    const known = elements.map((e) => e.name ?? e.id).join(', ');
+    const known = [
+      ...elements.map((e) => e.name ?? e.id),
+      ...this.placedIcons().flatMap((i) => i.name ?? []),
+    ].join(', ');
     return refuse(`there is no element ${wanted}. The elements are: ${known}.`);
   }
 
@@ -216,6 +240,8 @@ export class Editing {
         return this.addNode(op, op.text ?? '');
       case 'addImage':
         return this.addImage(op);
+      case 'addIcon':
+        return this.addIcon(op);
       case 'addRaw':
         return this.addRaw(op);
       case 'delete':
@@ -237,6 +263,8 @@ export class Editing {
 
   private async moveBy(ref: DescribedElement, dx: number, dy: number): Promise<void> {
     if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) return;
+    const icon = this.placedIcons().find((i) => iconId(i) === ref.id);
+    if (icon) return this.moveIcon(icon, dx, dy);
     const before = center(ref.box);
     const track = this.tracked.find((t) => t.current === ref.id);
     const { engine } = this.picture;
@@ -559,6 +587,14 @@ export class Editing {
       if (/[[\]{},%]/.test(key) || key.trim() === '') refuse(`"${key}" is not an option key.`);
       if (!balanced(value)) refuse(`the value of ${key} has unbalanced braces or a %.`);
     }
+    const icon = this.placedIcons().find((i) => i.name === op.element?.trim());
+    if (icon) {
+      const color = set.color?.trim();
+      if (color === undefined || Object.keys(set).length > 1 || remove.length > 0)
+        refuse('an icon takes only `color`. For another size, delete it and add it again.');
+      if (!COLOR.test(color)) refuse('`color` is a color name or a mix such as blue!60!black.');
+      return this.splice(icon.color.from, icon.color.to, color);
+    }
     if (op.element === 'picture') {
       const options = this.picture.snapshot.parse.figure.options?.span;
       if (options) return this.editList(this.local(options), set, remove);
@@ -735,6 +771,97 @@ export class Editing {
     ) {
       this.notes.add(`${image} was not found, so its size is a guess.`);
     }
+  }
+
+  // Icons: one scope each, which the engine sees as loose paths
+
+  private placedIcons(): PlacedIcon[] {
+    const span = this.picture.snapshot.parse.figures.find(
+      (f) => f.id === this.picture.snapshot.parse.activeFigureId,
+    )?.span;
+    if (!span) return [];
+    const { from, to } = this.local(span);
+    return findIcons(this.picture.source, from, to);
+  }
+
+  /** A point in the units of the picture, in pt of the page, and back. */
+  private get frame(): { scale: { x: number; y: number }; shift: { x: number; y: number } } {
+    const t = this.picture.snapshot.semantic.scene.rootTransform;
+    return {
+      scale: { x: t?.a || 1, y: t?.d || 1 },
+      shift: { x: t?.e ?? 0, y: t?.f ?? 0 },
+    };
+  }
+
+  private iconElement(icon: PlacedIcon): DescribedElement {
+    const { scale, shift } = this.frame;
+    const x = icon.shift.x * unitPt(icon) * scale.x + shift.x;
+    const y = icon.shift.y * unitPt(icon) * scale.y + shift.y;
+    const half = {
+      x: (icon.widthCm * CM * Math.abs(scale.x)) / 2,
+      y: (icon.heightCm * CM * Math.abs(scale.y)) / 2,
+    };
+    return {
+      id: iconId(icon),
+      kind: 'shape',
+      ...(icon.name === undefined ? {} : { name: icon.name }),
+      line: this.picture.source.slice(0, icon.from).split('\n').length,
+      range: { from: icon.from, to: icon.to },
+      box: { minX: x - half.x, maxX: x + half.x, minY: y - half.y, maxY: y + half.y },
+      style: {},
+    };
+  }
+
+  private moveIcon(icon: PlacedIcon, dx: number, dy: number): Promise<void> {
+    const { scale } = this.frame;
+    const { from, to, x, y } = icon.shift;
+    const unit = this.ownsUnits() ? 'cm' : '';
+    const pt = unitPt(icon);
+    return this.splice(
+      from,
+      to,
+      `${toCm(x * pt + dx / scale.x)}${unit},${toCm(y * pt + dy / scale.y)}${unit}`,
+    );
+  }
+
+  private async addIcon(op: Operation): Promise<void> {
+    const id = op.icon?.trim() ?? refuse('it needs `icon`, an id of acadus_tikz_search_icons.');
+    const icon =
+      this.icons.get(id) ??
+      refuse(`there is no icon ${id}. Find one with acadus_tikz_search_icons.`);
+    const size = op.width ?? 1;
+    if (!(size > 0 && size <= 30)) refuse('`width` is the size of the icon in cm.');
+    const color = (op.color ?? 'black').trim();
+    if (!COLOR.test(color)) refuse('`color` is a color name or a mix such as blue!60!black.');
+    const taken = this.names;
+    let number = 1;
+    while (taken.has(`icon${number}`)) number++;
+    const name = op.name === undefined ? `icon${number}` : this.checkName(op.name);
+    const { scale, shift } = this.frame;
+    const local = (cm: number, by: number, add: number) => (cm * CM - add) / by / CM;
+    let tikz: string;
+    try {
+      tikz = this.picture.engine.iconToTikz(icon.shape, {
+        size: size / Math.abs(scale.x),
+        at: {
+          x: local(op.position?.x ?? 0, scale.x, shift.x),
+          y: local(op.position?.y ?? 0, scale.y, shift.y),
+        },
+        color,
+        name,
+        ownUnits: this.ownsUnits(),
+        comment: iconComment(icon),
+      });
+    } catch (error) {
+      return refuse(error instanceof Error ? error.message : String(error));
+    }
+    if (op.color !== undefined && this.picture.engine.hasOwnColors(icon.shape)) {
+      this.notes.add(
+        `${id} has colors of its own, so \`color\` changes only part of it or nothing.`,
+      );
+    }
+    await this.insert(tikz);
+    if (op.relativeTo !== undefined) await this.place(this.find(name), op);
   }
 
   private nodeEnd(ref: string | undefined, what: string): string {

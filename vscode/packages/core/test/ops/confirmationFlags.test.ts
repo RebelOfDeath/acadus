@@ -48,6 +48,9 @@ const CONDITIONAL = [
   'acadus_discuss_result',
   // Asks only for a file outside the project.
   'acadus_tikz_import_image',
+  // Ask only for a look-up online before the person turned that on.
+  'acadus_tikz_edit',
+  'acadus_tikz_search_icons',
 ];
 
 describe('AGT-24 the tools that confirm match the per-tool flag table', () => {
@@ -71,7 +74,7 @@ describe('AGT-24 the tools that confirm match the per-tool flag table', () => {
     expect(others).toEqual([]);
   });
 
-  it('sees all 81 tools or the 79 with handlers in the files scanned', () => {
+  it('sees all 82 tools or the 80 with handlers in the files scanned', () => {
     expect(calls.size).toBeGreaterThanOrEqual(70);
   });
 });

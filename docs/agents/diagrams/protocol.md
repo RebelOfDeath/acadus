@@ -18,6 +18,10 @@ The page and the host talk through the messages of `vscode/packages/webview-ui/s
 | `importUris` | `uris` | One result per file |
 | `renderPreview` | `version` | SVG and duration, or `no-tex`, `cancelled` or `failed` with problems |
 | `addLibraries` | `libraries` | False when the person declines |
+| `iconStatus` | none | `online` and the packs with `installed`. The icon requests are sent only when `open` had `icons: true` |
+| `searchIcons` | `query` | `icons` (id, set, license, shape) and `problem` when the search was not complete |
+| `setOnlineIcons` | `online` | The new status |
+| `changeIconPack` | `id`, `installed` | Downloads or deletes a pack. The new status |
 | `exportPicture` | `format` (`pdf`, `svg`, `png`, `tex`) | False when cancelled |
 
 ## Events from the host

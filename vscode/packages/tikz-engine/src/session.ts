@@ -461,7 +461,8 @@ export class TikzSession {
         ok: false,
         reason: 'These are in different braces of a macro, so grouping them would break it.',
       };
-    const change = smallestChange(full, result.newSource);
+    const newSource = withBracedVectors(full, result.newSource);
+    const change = smallestChange(full, newSource);
     const changed = change.text !== '' || change.range.to > change.range.from;
     if (changed && change.range.from < snapshot.contextLength) {
       return {
@@ -472,7 +473,7 @@ export class TikzSession {
     const offset = snapshot.contextLength;
     return {
       ok: true,
-      source: result.newSource.slice(offset),
+      source: newSource.slice(offset),
       change: {
         range: { from: change.range.from - offset, to: change.range.to - offset },
         text: change.text,
@@ -626,6 +627,19 @@ function breaksPicture(
         : [];
   if (actions.some((a) => a.level !== 'command')) return false;
   return !after.startsWith(before.slice(0, figure.span.from) + begin);
+}
+
+const BARE_SHIFT = /\bshift\s*=\s*(\([^()]*,[^()]*\))/g;
+
+/**
+ * The engine drops the braces of `shift={(x,y)}` when it moves a scope that it copies. TeX ends the option at the
+ * comma then and does not compile, so the braces are put back. What the person wrote is left alone.
+ */
+function withBracedVectors(before: string, after: string): string {
+  const written = new Set(before.match(BARE_SHIFT));
+  return after.replace(BARE_SHIFT, (all: string, vector: string) =>
+    written.has(all) ? all : `shift={${vector}}`,
+  );
 }
 
 /**

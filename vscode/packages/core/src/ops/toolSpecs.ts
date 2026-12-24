@@ -2871,7 +2871,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_tikz_edit',
     toolset: 'Tikz',
     description:
-      'Edits one TikZ picture with a list of operations, applied in order as one change (one undo step in an open editor). Operations: move, place (next to another element with a gap), align, distribute, resize, setText, setStyle, connect, addNode, addImage, addRaw, delete, duplicate, reorder, group, ungroup. Name elements by node name or by the id inspect gave; ids are read against the picture as it was when the call began. All or nothing: when an operation is refused, nothing is written and the answer names it and says why. Only the parts of the source that an operation needs are changed. Returns the changed lines, the new position and size of the elements that changed, and new findings. Use dryRun to see them without writing. Pass the hash of inspect as expectedHash to refuse the edit when the file changed meanwhile.',
+      'Edits one TikZ picture with a list of operations, applied in order as one change (one undo step in an open editor). Operations: move, place (next to another element with a gap), align, distribute, resize, setText, setStyle, connect, addNode, addImage, addIcon, addRaw, delete, duplicate, reorder, group, ungroup. Name elements by node name or by the id inspect gave; ids are read against the picture as it was when the call began. All or nothing: when an operation is refused, nothing is written and the answer names it and says why. Only the parts of the source that an operation needs are changed. Returns the changed lines, the new position and size of the elements that changed, and new findings. Use dryRun to see them without writing. Pass the hash of inspect as expectedHash to refuse the edit when the file changed meanwhile.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -2888,7 +2888,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
               op: {
                 type: 'string',
                 description:
-                  'move, place, align, distribute, resize, setText, setStyle, connect, addNode, addImage, addRaw, delete, duplicate, reorder, group or ungroup.',
+                  'move, place, align, distribute, resize, setText, setStyle, connect, addNode, addImage, addIcon, addRaw, delete, duplicate, reorder, group or ungroup.',
               },
               element: {
                 type: 'string',
@@ -2918,7 +2918,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
               position: {
                 type: 'object',
                 description:
-                  'move and addNode and addImage: the centre to put it at, in cm, as inspect reports it.',
+                  'move, addNode, addImage and addIcon: the centre to put it at, in cm, as inspect reports it.',
                 properties: {
                   x: {
                     type: 'number',
@@ -2931,7 +2931,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
               relativeTo: {
                 type: 'string',
                 description:
-                  'place, addNode and addImage: the element to stand next to. align: what to line up with.',
+                  'place, addNode, addImage and addIcon: the element to stand next to. align: what to line up with.',
               },
               side: {
                 type: 'string',
@@ -2954,7 +2954,8 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
               },
               width: {
                 type: 'number',
-                description: 'resize, addNode: width in cm. addImage: width of the image in cm.',
+                description:
+                  'resize, addNode: width in cm. addImage: width of the image in cm. addIcon: size of the icon in cm, default 1.',
               },
               height: {
                 type: 'number',
@@ -3016,11 +3017,22 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
               },
               name: {
                 type: 'string',
-                description: 'addNode, addImage and duplicate: the node name of the new element.',
+                description:
+                  'addNode, addImage, addIcon and duplicate: the node name of the new element. Arrows attach to an icon by it, and move, place, align and delete take it.',
               },
               image: {
                 type: 'string',
                 description: 'addImage: the includePath that acadus_tikz_import_image returned.',
+              },
+              icon: {
+                type: 'string',
+                description:
+                  'addIcon: an icon id that acadus_tikz_search_icons returned, such as lucide:database.',
+              },
+              color: {
+                type: 'string',
+                description:
+                  'addIcon: a color name or mix, such as blue!60!black. Default black. Logos with colors of their own keep them.',
               },
               tikz: {
                 type: 'string',
@@ -3141,6 +3153,56 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
       },
       {
         name: 'picture',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+    ],
+  },
+  {
+    name: 'acadus_tikz_search_icons',
+    toolset: 'Tikz',
+    description:
+      'Searches open icon sets for an icon or a logo to use in a TikZ picture: people, documents, servers, models, medical and map symbols, and logos of software. Returns icon ids with their set and license. Place one with the addIcon operation of acadus_tikz_edit, which draws it as plain TikZ paths, so the paper needs no image file and no package. Searches the icon packs the user downloaded, and api.iconify.design when the user turned online icons on; otherwise it asks the user first unless MCP brave mode is on. Use one or two common words.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'What the icon shows, in English, such as "database" or "pytorch".',
+        },
+        set: {
+          type: 'string',
+          description:
+            'Only this set, such as lucide or tabler (line icons), healthicons (medicine) or simple-icons (logos).',
+        },
+        limit: {
+          type: 'integer',
+          description: 'The most icons to return, up to 64. Default 20.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: ['query'],
+    },
+    params: [
+      {
+        name: 'query',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'set',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'limit',
         optional: true,
         nullable: true,
         default: null,
