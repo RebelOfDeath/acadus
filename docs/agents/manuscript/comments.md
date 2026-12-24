@@ -9,7 +9,7 @@ People comment on the text of a manuscript and reply to each other in the editor
 
 Two things to know before you write:
 
-- **Names and deleted comments stay in the Git history.** A comment carries your Git user name. Deleting a comment hides it in the editor, and its text stays in the earlier file, which stays in the repository.
+- **Names and deleted comments stay in the Git history.** A comment carries your Git user name. Deleting a comment hides it in the editor, and its text stays in the earlier file, which stays in the repository. If you share the repository with a submission, remove or anonymise `.acadus/comments/`, as Check Before Submission reminds you. The history still has the names.
 - **Co-authors who only use Overleaf do not see the comments.** The [Overleaf sync](overleaf-git-sync.md) leaves out `.acadus/`.
 
 ## In the editor

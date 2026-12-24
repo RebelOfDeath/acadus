@@ -388,6 +388,7 @@ internal class OverviewPanel(
             "rules" to AllIcons.Actions.Checked,
             "template" to AllIcons.Nodes.Template,
             "submission" to AllIcons.General.InspectionsOK,
+            "comments" to AllIcons.General.Balloon,
             "ideas" to AllIcons.Actions.IntentionBulb,
             "agents" to AllIcons.Actions.Lightning
         )

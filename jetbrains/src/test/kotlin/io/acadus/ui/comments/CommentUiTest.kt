@@ -3,6 +3,7 @@ package io.acadus.ui.comments
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -16,7 +17,28 @@ import java.io.File
 
 class CommentUiTest : CommentTestCase() {
 
+    /**
+     * The light project is shared between tests, so a document of this path can still be in memory, with the
+     * text of an earlier test.
+     */
+    private fun forgetDocument() {
+        val file = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tex) ?: return
+        FileEditorManager.getInstance(project).closeFile(file)
+        file.refresh(false, false)
+        val documents = FileDocumentManager.getInstance()
+        documents.getCachedDocument(file)?.let { WriteCommandAction.runWriteCommandAction(project) { documents.reloadFromDisk(it) } }
+    }
+
+    override fun tearDown() {
+        try {
+            if (tex.exists()) forgetDocument()
+        } finally {
+            super.tearDown()
+        }
+    }
+
     private fun openManuscript() = run {
+        forgetDocument()
         val file = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tex)!!
         myFixture.openFileInEditor(file)
         myFixture.editor
@@ -40,9 +62,6 @@ class CommentUiTest : CommentTestCase() {
         assertEquals(
             "By how much?" to "Ada Lovelace, paper/main.tex, text removed",
             CommentsPanel.describe(gone.single { it.thread.id == started.thread.id })
-        )
-        FileEditorManager.getInstance(project).closeFile(
-            LocalFileSystem.getInstance().findFileByIoFile(tex)!!
         )
     }
 
@@ -87,7 +106,6 @@ class CommentUiTest : CommentTestCase() {
         assertTrue(CommentsPanel.describe(thread).second.endsWith("line 2, text changed"))
         val info = CommentOps(project).list("", started.thread.id, false).threads.single()
         assertEquals(listOf(true, "beats", "matches"), listOf(info.textChanged, info.quote, info.currentText))
-        FileEditorManager.getInstance(project).closeFile(LocalFileSystem.getInstance().findFileByIoFile(tex)!!)
     }
 
     fun testCommentOnSelectionStartsAThreadOnTheSelectedText() {
@@ -104,7 +122,6 @@ class CommentUiTest : CommentTestCase() {
 
         CommentOnSelectionAction().comment(project, editor, "paper/main.tex") { null }
         assertEquals(1, comments.list().threads.size)
-        FileEditorManager.getInstance(project).closeFile(LocalFileSystem.getInstance().findFileByIoFile(tex)!!)
     }
 
     fun testTheThreadWindowAndTheTabCanBeBuilt() {
