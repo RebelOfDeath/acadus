@@ -25,6 +25,8 @@ export const agentJobRecordSchema = z.looseObject({
   durationMs: z.number().int(),
   inputTokens: z.number().int().nullish(),
   outputTokens: z.number().int().nullish(),
+  cacheReadTokens: z.number().int().nullish(),
+  cacheCreationTokens: z.number().int().nullish(),
   costUsd: z.number().nullish(),
   turns: z.number().int().nullish(),
   changedFiles: z.array(z.string()).nullish(),

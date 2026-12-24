@@ -44,7 +44,7 @@ Right-click the result in the Acadus view and choose **Explain Freshness**. It n
 
 ## Questions
 
-**Do I need an API key?** No. The default rewrite backend uses your Claude Code login, and without any backend Acadus swaps the number.
+**Do I need an API key?** No. The default backend uses your Claude Code login, and without any backend the numbers still update.
 
 **Can I use a local model?** Yes. Use the HTTP backend with a local endpoint such as Ollama, and any non-empty key.
 

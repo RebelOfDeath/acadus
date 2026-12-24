@@ -5,9 +5,9 @@ description: The acadus_* MCP tools that the JetBrains plugin and the VS Code ex
 section: IDE plugins
 ---
 
-The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 80 in both, and 6 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 81 in both, and 6 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 69 of these tools without an IDE, and 75 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 70 of these tools without an IDE, and 76 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-80 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 75 of the 86 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+81 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 75 of the 86 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -269,7 +269,7 @@ Errors:
 
 #### `acadus_regenerate`
 
-Reruns one producer's script, records the run, propagates the new values into the generated values file and refreshes staleness. When a bound value changes, the rewrite backend proposes a new version of the surrounding paragraph. Proposals come back with ids (`rw1`, `rw2`, ...) and are never applied automatically. Pass `producerId` or `artifactId`. The run goes through the runner of the project settings (acadus-exp or the built-in runner) and each run report names it. `target` and `params` need acadus-exp. The confirmation comes after the runner, target and producer checks pass and before any run starts.
+Reruns one producer's script, records the run, propagates the new values into the generated values file and refreshes staleness. `ruleProblems` names the sentences that the new values make false. Rewrites come back only when a setting asks for them (`rulesOnBroken` or `rewriteOnRegenerate`), with ids (`rw1`, `rw2`, ...), and are never applied automatically. Pass `producerId` or `artifactId`. The run goes through the runner of the project settings (acadus-exp or the built-in runner) and each run report names it. `target` and `params` need acadus-exp. The confirmation comes after the runner, target and producer checks pass and before any run starts.
 
 | Argument | Type | Required | Default | Meaning |
 |---|---|---|---|---|
@@ -322,7 +322,7 @@ Errors:
 
 #### `acadus_list_pending_rewrites`
 
-Lists proposed prose rewrites from earlier regenerations that are neither applied nor discarded. Rewrites live in memory, so a restart (PyCharm) or window reload (VS Code) clears them.
+Lists proposed prose rewrites from `acadus_suggest_wording` and earlier regenerations that are neither applied nor discarded. Rewrites live in memory, so a restart (PyCharm) or window reload (VS Code) clears them.
 
 Arguments: none.
 
@@ -425,6 +425,22 @@ Errors:
 - No open finding '`<id>`'. acadus_check_text lists them.
 - '`<id>`' has no rule to write. Fix its sentence, or pass it in dismissIds.
 - '`<id>`' is in both lists.
+
+#### `acadus_suggest_wording`
+
+Has the model of the `rewrite` role suggest new wording for sentences whose rule is broken, about 15 sentences in a call. Each proposal has the corrected sentence and the rules that state its new claims, and Acadus has tested that these hold. The proposals wait as pending rewrites for `acadus_apply_rewrite` or `acadus_discard_rewrite`. See [Suggested wording](../manuscript/text-rules.md#suggested-wording).
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `rules` | array of `{file, line}` | no | `[]` | The broken rules, by file and line as `acadus_check_rules` returns them. Empty means every broken rule. |
+
+Result: `SuggestedWordingInfo` with `rewrites` and `failures` (each sentence without a proposal, as `file:line: reason`). A new proposal for a sentence replaces the one that waits.
+
+Behavior: no confirmation; writes nothing; calls a model; needs an initialized project.
+
+Errors:
+- The AI backend is set to none, so no text is sent to a model. This is the default of `acadus mcp`, where the agent rewords the sentence itself.
+- No broken rule at `<file>`:`<line>`. acadus_check_rules lists the rules.
 
 ### Runner and targets
 
@@ -1549,6 +1565,8 @@ Errors:
 | `autoRegenOnSave` | ide | boolean | `acadus.autoRegen.onSave` | yes |
 | `autoRegenMaxSeconds` | ide | integer 1 to 300 | `acadus.autoRegen.maxSeconds` | yes |
 | `rulesFindClaims` | ide | enum `ON_REQUEST`, `AUTOMATIC` | `acadus.rules.findClaims` | yes |
+| `rulesOnBroken` | ide | enum `FLAG`, `SUGGEST` | `acadus.rules.onBroken` | yes |
+| `rewriteOnRegenerate` | ide | boolean | `acadus.ai.rewriteOnRegenerate` | yes |
 | `agentDefaultEngine` | ide | string | `acadus.agents.defaultEngine` | yes, asks first |
 | `agentEngine.<role>` | ide | string | the `engine` of `acadus.agents.roles.<role>` | yes, asks first |
 | `agentModel.<role>` | ide | string | the `model` of `acadus.agents.roles.<role>` | yes |
@@ -1586,7 +1604,7 @@ Every tool except `acadus_read_run_log` and `acadus_set_secret` returns one of t
 | `AcadusStatus` | `acadusEnabled`: boolean, `projectDir`: string, `manifestPath`: string, `manuscriptRoot`: string, `rootDocument`: string?, `paperTemplate`: string, `producerCount`: integer, `artifactCount`: integer, `bindingCount`: integer, `staleArtifacts`: StaleArtifactInfo[], `problems`: string[], `pdfCurrent`: boolean?, `overleafConnected`: boolean, `pendingRewrites`: integer, `onboarding`: OnboardingStatus, `nextSteps`: string[], `knowledgeBase`: KnowledgeBaseSummary? |
 | `AgentEngineInfo` | `id`: string, `capabilities`: string[], `available`: boolean?, `detail`: string? |
 | `AgentEnginesReport` | `defaultEngine`: string, `engines`: AgentEngineInfo[], `roles`: AgentRoleInfo[] |
-| `AgentJobSummary` | `id`: string, `role`: string, `kind`: string, `engine`: string, `model`: string?, `status`: string, `startedAt`: string, `finishedAt`: string, `durationMs`: integer, `permissionProfile`: string, `costUsd`: number?, `inputTokens`: integer?, `outputTokens`: integer?, `changedFiles`: string[]?, `error`: string? |
+| `AgentJobSummary` | `id`: string, `role`: string, `kind`: string, `engine`: string, `model`: string?, `status`: string, `startedAt`: string, `finishedAt`: string, `durationMs`: integer, `permissionProfile`: string, `costUsd`: number?, `inputTokens`: integer?, `outputTokens`: integer?, `cacheReadTokens`: integer?, `cacheCreationTokens`: integer?, `changedFiles`: string[]?, `error`: string? |
 | `AgentJobsReport` | `matching`: integer, `unreadable`: integer, `jobs`: AgentJobSummary[] |
 | `AgentRoleInfo` | `role`: string, `engine`: string, `model`: string?, `engineInstalled`: boolean |
 | `ArtifactInfo` | `id`: string, `kind`: string, `path`: string, `selector`: string?, `format`: string?, `producerId`: string, `status`: string, `currentValue`: string?, `bindings`: BindingInfo[], `bindingSnippet`: string |
@@ -1673,6 +1691,7 @@ Every tool except `acadus_read_run_log` and `acadus_set_secret` returns one of t
 | `SkillList` | `skills`: SkillInfo[] |
 | `SmokeInfo` | `producer`: string, `target`: string?, `params`: map of string |
 | `StaleArtifactInfo` | `artifactId`: string, `producerId`: string?, `reason`: string |
+| `SuggestedWordingInfo` | `rewrites`: RewriteInfo[], `failures`: string[] |
 | `TargetCheckInfo` | `check`: string, `status`: string, `message`: string |
 | `TargetCheckReport` | `target`: string, `ok`: boolean, `failed`: integer, `warnings`: integer, `checks`: TargetCheckInfo[] |
 | `TargetInfo` | `name`: string, `valid`: boolean, `default`: boolean, `host`: string, `scheduler`: string, `environment`: string, `problems`: string[] |

@@ -5,7 +5,7 @@ import {
   ProvenanceGraphServiceKey,
   resolveSettings,
 } from '@acadus/core';
-import { acceptRuleAt } from './ruleCommands';
+import { acceptRuleAt, suggestWordingAt } from './ruleCommands';
 import { reviewResults } from '../run/rewriteFlow';
 import type { AcadusShell } from '../shell/AcadusShell';
 
@@ -93,6 +93,11 @@ export function registerInternalCommands(shell: AcadusShell): vscode.Disposable 
     vscode.commands.registerCommand('acadus.editor.acceptRule', (...args: unknown[]) =>
       acceptRuleAt(shell, toUri(args[0]), args[1]).catch((error: unknown) =>
         reportFailure(shell, 'Accept Rule', error),
+      ),
+    ),
+    vscode.commands.registerCommand('acadus.editor.suggestWording', (...args: unknown[]) =>
+      suggestWordingAt(shell, toUri(args[0]), args[1]).catch((error: unknown) =>
+        reportFailure(shell, 'Suggest Wording', error),
       ),
     ),
     vscode.commands.registerCommand('acadus.goToProducer', (...args: unknown[]) =>

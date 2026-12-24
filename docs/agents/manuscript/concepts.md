@@ -125,7 +125,7 @@ Staleness is recomputed when a file that matters changes. The rules, and everyth
 
 1. Regenerate reruns the producers of stale artifacts, upstream producers first, and writes a run record in `.acadus/runs/` for each. The runner setting chooses who runs them (see [running-producers.md](running-producers.md)).
 2. Propagate writes every value into the generated values file and records a new fingerprint.
-3. Rewrite. For each value that changed and had a previous rendered text, the AI backend proposes new wording for the paragraph around it, for the author to approve or reject (see [rewrites.md](rewrites.md)).
+3. Check the text. The [text rules](text-rules.md) are tested on the new values. For a claim that no longer holds, the AI backend can propose new wording, for the author to approve or reject (see [rewrites.md](rewrites.md)).
 4. Compile, on request or automatically, according to the PDF sync setting (see [latex-and-templates.md](latex-and-templates.md)).
 
 ## Files involved

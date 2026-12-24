@@ -1,6 +1,7 @@
 import type * as vscode from 'vscode';
 import { type LocatedRule, ruleInfo, TextRuleServiceKey } from '@acadus/core';
 import { targetWorkspace } from '../commands/targets';
+import { suggestWording } from '../run/rewriteFlow';
 import type { AcadusShell } from '../shell/AcadusShell';
 
 /** Accept Rule, the quick fix of a rule that needs review: `line` is the 0-based line of its comment. */
@@ -16,6 +17,29 @@ export async function acceptRuleAt(
   await workspace
     .get(TextRuleServiceKey)
     .accept((rule) => rule.file === file && rule.line === line + 1);
+}
+
+/** Suggest Wording: the quick fix of a broken rule (`line` is the 0-based line of its comment). */
+export async function suggestWordingAt(
+  shell: AcadusShell,
+  uri: vscode.Uri | undefined,
+  line: unknown,
+): Promise<void> {
+  if (uri === undefined || typeof line !== 'number') return;
+  const workspace = shell.workspaces.forUri(uri);
+  const file = workspace?.relativeOf(uri.fsPath);
+  if (!workspace || file === undefined) return;
+  await suggestWording(
+    workspace,
+    shell.notifications,
+    (rule) => rule.file === file && rule.line === line + 1,
+  );
+}
+
+/** Suggest Wording for every sentence whose rule is broken. */
+async function suggestAll(shell: AcadusShell, argument?: unknown): Promise<void> {
+  const workspace = await targetWorkspace(shell, argument);
+  if (workspace) await suggestWording(workspace, shell.notifications);
 }
 
 const keyOf = (rule: LocatedRule): string =>
@@ -74,4 +98,5 @@ export const ruleHandlers: Readonly<
   Record<string, (shell: AcadusShell, ...args: unknown[]) => unknown>
 > = {
   'acadus.reviewRules': reviewRules,
+  'acadus.suggestWording': suggestAll,
 };

@@ -1,0 +1,274 @@
+{
+  "values": {
+    "a": {
+      "raw": "0.30",
+      "shown": "0.30"
+    },
+    "b": {
+      "raw": "0.21",
+      "shown": "0.21"
+    },
+    "c": {
+      "raw": "0.25",
+      "shown": "0.25"
+    },
+    "n": {
+      "raw": "0.421",
+      "shown": "42.1%"
+    }
+  },
+  "messages": [
+    {
+      "name": "values, rules and the paragraph",
+      "text": "Intro uses \\acadusvalue{n}.\n% acadus:holds a < min(b, c)\n% acadus:holds b < c\nA had the lowest error\n(\\acadusvalue{a}). It is not the last.\n\nOther text.\n\n% acadus:holds c < b\n% acadus:holds zz < b\nC beats B.\n",
+      "message": "Values:\nn = 0.421 (printed 42.1%)\na = 0.30\nb = 0.21\nc = 0.25\n\nSentence 1\nA had the lowest error\n(\\acadusvalue{a}).\nfalse now: a < min(b, c)\nstill true: b < c\nParagraph: Intro uses \\acadusvalue{n}. A had the lowest error (\\acadusvalue{a}). It is not the last.\n\nSentence 2\nC beats B.\nfalse now: c < b\nParagraph: C beats B."
+    }
+  ],
+  "rewordings": [
+    {
+      "name": "a correction with its new rule",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.\nMore text.\n",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}.",
+        "rules": [
+          "b<min(a,c)"
+        ]
+      },
+      "result": "% acadus:holds b < min(a, c)\nSystem B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}.\nMore text.\n"
+    },
+    {
+      "name": "text around the sentence stays, and indentation and line breaks are kept",
+      "text": "First.\n\n  % acadus:holds a < b\n  % a note\n  % acadus:holds b < c\n  A beats B\n  (\\acadusvalue{a}). Next one.\n",
+      "reply": {
+        "sentence": 1,
+        "text": "B beats A\n  (\\acadusvalue{b}).",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "result": "First.\n\n  % a note\n  % acadus:holds b < c\n  % acadus:holds b < a\n  B beats A\n  (\\acadusvalue{b}). Next one.\n"
+    },
+    {
+      "name": "two new rules above an indented sentence",
+      "text": "First.\n\n  % acadus:holds a < b\n  A beats B.\n",
+      "reply": {
+        "sentence": 1,
+        "text": "B beats A and C.",
+        "rules": [
+          "b < a",
+          "b < c"
+        ]
+      },
+      "result": "First.\n\n  % acadus:holds b < a\n  % acadus:holds b < c\n  B beats A and C.\n"
+    },
+    {
+      "name": "no rule is left when the new sentence claims nothing",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System A had an error of \\acadusvalue{a} in our test~\\cite{smith}.",
+        "rules": []
+      },
+      "result": "System A had an error of \\acadusvalue{a} in our test~\\cite{smith}."
+    },
+    {
+      "name": "a rule that still holds is not repeated",
+      "text": "% acadus:holds a < b\n% acadus:holds b < c\nA beats B, and B beats C.",
+      "reply": {
+        "sentence": 1,
+        "text": "B beats A, and B beats C.",
+        "rules": [
+          "b < a",
+          "b < c"
+        ]
+      },
+      "result": "% acadus:holds b < c\n% acadus:holds b < a\nB beats A, and B beats C."
+    },
+    {
+      "name": "CRLF text",
+      "text": "% acadus:holds a < min(b, c)\r\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}.",
+        "rules": [
+          "b < min(a, c)"
+        ]
+      },
+      "result": "% acadus:holds b < min(a, c)\r\nSystem B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}."
+    },
+    {
+      "name": "no answer",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": null,
+      "reason": "The model proposed no wording."
+    },
+    {
+      "name": "the same sentence",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System A had the lowest error (\\acadusvalue{a})\n in our test~\\cite{smith}.",
+        "rules": []
+      },
+      "reason": "The model left the sentence as it is."
+    },
+    {
+      "name": "an unknown value",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{d}) in our test~\\cite{smith}.",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The proposal uses the unknown value d."
+    },
+    {
+      "name": "a typed number",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (0.21) in our test~\\cite{smith}.",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The proposal types the number 0.21 into the text."
+    },
+    {
+      "name": "a number that was there",
+      "text": "% acadus:holds a < b\nOf the 3 systems, A wins.",
+      "reply": {
+        "sentence": 1,
+        "text": "Of the 3 systems, B wins.",
+        "rules": [
+          "b < min(a, c)"
+        ]
+      },
+      "result": "% acadus:holds b < min(a, c)\nOf the 3 systems, B wins."
+    },
+    {
+      "name": "a new command",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the \\emph{lowest} error (\\acadusvalue{b}) in our test~\\cite{smith}.",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The proposal adds the command \\emph."
+    },
+    {
+      "name": "a lost citation",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our test.",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The proposal changes a citation or a reference."
+    },
+    {
+      "name": "a rule that does not hold",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}.",
+        "rules": [
+          "b < a",
+          "c < b"
+        ]
+      },
+      "reason": "The proposal states a claim that does not hold: c < b."
+    },
+    {
+      "name": "a rule that cannot be read",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}.",
+        "rules": [
+          "b is lowest"
+        ]
+      },
+      "reason": "The proposal states a rule that cannot be tested: b is lowest."
+    },
+    {
+      "name": "a rule about a missing value",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}.",
+        "rules": [
+          "b < d"
+        ]
+      },
+      "reason": "The proposal states a rule that cannot be tested: b < d."
+    },
+    {
+      "name": "two sentences",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}). System A was worse in our test~\\cite{smith}.",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The proposal is not one LaTeX sentence."
+    },
+    {
+      "name": "no full stop",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The proposal is not one LaTeX sentence."
+    },
+    {
+      "name": "an unbalanced brace",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our te}st~\\cite{smith}.",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The proposal is not one LaTeX sentence."
+    },
+    {
+      "name": "a comment in the answer",
+      "text": "% acadus:holds a < min(b, c)\nSystem A had the lowest error (\\acadusvalue{a}) in our test~\\cite{smith}.",
+      "reply": {
+        "sentence": 1,
+        "text": "System B had the lowest error (\\acadusvalue{b}) in our test~\\cite{smith}. % sorry",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The proposal is not one LaTeX sentence."
+    },
+    {
+      "name": "a comment inside the sentence",
+      "text": "% acadus:holds a < b\nA beats % check\nB.",
+      "reply": {
+        "sentence": 1,
+        "text": "B beats A.",
+        "rules": [
+          "b < a"
+        ]
+      },
+      "reason": "The sentence has a comment inside, so it is left to you."
+    }
+  ]
+}

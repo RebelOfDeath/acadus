@@ -73,6 +73,7 @@ export class AgentJobRewriteBackend implements RewriteBackend {
           timeoutMs: timeoutSeconds * 1000,
           maxOutputTokens: this.options.maxOutputTokens ?? null,
         },
+        effort: 'low',
         executable: this.options.executable ?? null,
       });
       switch (result.status) {

@@ -1,17 +1,14 @@
-import { AgentRoleResolver } from '../agents/AgentRoleResolver';
-import { PromptTemplates, TEXT_CHECK_SYSTEM } from '../agents/PromptTemplates';
-import { AcadusConfigKey } from '../config/AcadusConfig';
-import { AgentServiceKey } from '../contracts/agents';
+import { TEXT_CHECK_SYSTEM } from '../agents/PromptTemplates';
 import { ToolError } from '../contracts/errors';
 import { NO_OPERATION, type Operation } from '../contracts/progress';
-import { resolveSettings } from '../contracts/resolveSettings';
 import { type AcadusWorkspace, serviceKey } from '../contracts/workspace';
 import { projectRelative } from '../latex/paths';
 import { TexFilesKey } from '../latex/TexFiles';
-import { AgentRole, type AgentResult } from '../model/agents';
+import { AgentRole } from '../model/agents';
 import { sha256Hex } from '../node/hash';
 import type { RuleContext } from './checkRules';
 import { evaluateRule } from './evaluateRule';
+import { modelCall } from './modelCall';
 import { parseRule } from './parseRule';
 import { normalizeSentence } from './sentences';
 import {
@@ -31,8 +28,6 @@ import { lineAt, TextRuleServiceKey } from './TextRuleService';
 
 /** Model calls that run at the same time. */
 const PARALLEL_CALLS = 3;
-const CALL_TIMEOUT_MS = 300_000;
-const MAX_OUTPUT_TOKENS = 8000;
 
 /** A rule that the model proposes for a sentence, or a claim that is false and that no rule can state. */
 export interface TextFinding {
@@ -79,9 +74,6 @@ interface Located {
   readonly key: string;
 }
 
-const AI_OFF =
-  'The AI backend is set to none, so no text is sent to a model. Choose a backend in the settings, or write the rules by hand.';
-
 const same = (a: StoredFinding, b: StoredFinding): boolean =>
   a.sentence === b.sentence && a.rule === b.rule && (a.rule !== '' || a.claim === b.claim);
 
@@ -124,7 +116,11 @@ export class TextCheckService {
       let unusable = 0;
       const failures = new Set<string>();
       if (unread.length > 0) {
-        const run = await this.jobRunner();
+        const run = await modelCall(this.workspace, {
+          role: AgentRole.TEXT_CHECK,
+          templateId: TEXT_CHECK_SYSTEM,
+          schema: CHECK_SCHEMA,
+        });
         const ids = this.valueIds(context);
         const batches = batchesOf(unread);
         let next = 0;
@@ -334,37 +330,6 @@ export class TextCheckService {
     const next = { read: Object.fromEntries(read), dismissed };
     await this.store.write(next);
     return next;
-  }
-
-  /** A function that sends one message. Throws when the person switched the AI features off. */
-  private async jobRunner(): Promise<(prompt: string, op: Operation) => Promise<AgentResult>> {
-    const resolver = new AgentRoleResolver(this.workspace);
-    if ((await resolver.rewriteBackend()) === 'none') throw new ToolError(AI_OFF);
-    const template = await new PromptTemplates(this.workspace.platform.resources).load(
-      TEXT_CHECK_SYSTEM,
-    );
-    const { engineId } = await resolver.resolve(AgentRole.TEXT_CHECK);
-    const settings = resolveSettings((key) => this.workspace.platform.settings.get(key));
-    const executable =
-      engineId === 'claude-cli'
-        ? await this.workspace
-            .get(AcadusConfigKey)
-            .resolveClaudeCliPath(settings.claudeCliExecutable)
-        : null;
-    return (prompt, op) =>
-      this.workspace.get(AgentServiceKey).run(
-        {
-          role: AgentRole.TEXT_CHECK,
-          kind: 'completion',
-          prompt,
-          systemPrompt: template.text,
-          promptTemplate: template.ref,
-          output: { type: 'json-schema', schema: CHECK_SCHEMA },
-          limits: { timeoutMs: CALL_TIMEOUT_MS, maxOutputTokens: MAX_OUTPUT_TOKENS },
-          executable,
-        },
-        op,
-      );
   }
 }
 

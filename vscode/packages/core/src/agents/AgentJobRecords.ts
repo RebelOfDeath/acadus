@@ -52,6 +52,8 @@ const RECORD_KEYS = [
   'durationMs',
   'inputTokens',
   'outputTokens',
+  'cacheReadTokens',
+  'cacheCreationTokens',
   'costUsd',
   'turns',
   'changedFiles',

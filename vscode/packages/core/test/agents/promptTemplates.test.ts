@@ -10,6 +10,7 @@ import {
   REWRITE_SYSTEM,
   TEMPLATE_MIGRATION_RECONCILE,
   TEXT_CHECK_SYSTEM,
+  TEXT_WORDING_SYSTEM,
 } from '../../src/agents';
 import { InMemoryResources, sourceResources, sourceResourcesRoot } from '../../src/testing';
 
@@ -30,6 +31,7 @@ describe('PromptTemplates', () => {
         REWRITE_SYSTEM,
         TEMPLATE_MIGRATION_RECONCILE,
         TEXT_CHECK_SYSTEM,
+        TEXT_WORDING_SYSTEM,
       ].sort(),
     );
     for (const id of ids) {
@@ -61,6 +63,7 @@ describe('PromptTemplates', () => {
         'prompts/template-migration.reconcile/v1.txt',
       ),
       'prompts/text-check.system/v1.txt': await digest('prompts/text-check.system/v1.txt'),
+      'prompts/text-wording.system/v1.txt': await digest('prompts/text-wording.system/v1.txt'),
       'prompts/index.properties': await digest('prompts/index.properties'),
       'reference.conf': await digest('reference.conf'),
     }).toEqual({
@@ -73,8 +76,10 @@ describe('PromptTemplates', () => {
         '2d31d272b23544b8977c03c1e803e16788f73746d99984e25d81e7a8fc443fe5',
       'prompts/text-check.system/v1.txt':
         'd6f09de85cce3d33736b85212275f8da80d532be621de5359eabfe8c65887935',
+      'prompts/text-wording.system/v1.txt':
+        'c438f73f53a560bd7b45fd16a9ef4589712c8ec753e3203be21fc437fa205a5d',
       'prompts/index.properties':
-        'c0ec97323f12043de4f4e7bedcf703e119774bff37f82fc049c8cb78e8077eac',
+        'a584c42e807beb9c71713e0a9fcf1013b8b98ee0140f37c853cc9e6c6960f3b6',
       'reference.conf': '18fad3b176cd3b3c76b4c2b9e6e363f80c4a5e9ecf979b7c6b8d73c5e5f017de',
     });
   });

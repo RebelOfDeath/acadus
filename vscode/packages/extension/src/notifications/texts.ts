@@ -36,7 +36,8 @@ export type NotificationActionId =
   | 'open-settings-page'
   | 'show-rule'
   | 'dismiss-claims'
-  | 'review-rules';
+  | 'review-rules'
+  | 'suggest-wording';
 
 export type Notice = NotifyOptions<NotificationActionId>;
 
@@ -339,7 +340,7 @@ export function claimsBroken(
     level: 'warning',
     message: `${count(rules.length, 'claim')} in the text no longer ${rules.length === 1 ? 'holds' : 'hold'}`,
     detail: listed.join('\n'),
-    actions: [action('show-rule', 'Show')],
+    actions: [action('show-rule', 'Show'), action('suggest-wording', 'Suggest Wording')],
   };
 }
 

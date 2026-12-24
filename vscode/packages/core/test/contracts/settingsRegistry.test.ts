@@ -67,8 +67,8 @@ describe('the settings registry against tools/parity/settings.md', () => {
   const rows = parseDraftTable();
   const properties = parseDraftJson();
 
-  it('reads the 41 rows of the draft table', () => {
-    expect(rows).toHaveLength(41);
+  it('reads the 43 rows of the draft table', () => {
+    expect(rows).toHaveLength(43);
   });
 
   it('has exactly the keys of the draft, in its order', () => {

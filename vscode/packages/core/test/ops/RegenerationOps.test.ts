@@ -29,6 +29,7 @@ function fixture(main = MAIN) {
     },
     [train, prep],
   );
+  f.platform.settings.setRaw('acadus.ai.rewriteOnRegenerate', true, 'user');
   let run = 0;
   f.execution.handler = async (p) => {
     if (p.id === 'train') {

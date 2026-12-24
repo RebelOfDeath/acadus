@@ -23,6 +23,6 @@ this folder as a project in PyCharm with the plugin installed.
    Acadus tool window's header.
 3. Change something in `scripts/train.py`, such as `MAX_EPOCHS`, and watch the
    artifacts that depend on it turn stale; regenerate again to see the values
-   and the prose rewrite.
+   change.
 4. Open the knowledge base with **Tools > Acadus > Open Knowledge Base**
    (needs acadus-kb 1.1.0 or later; see `docs/agents/ide/knowledge-base.md`).

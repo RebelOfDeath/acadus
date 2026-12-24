@@ -8,3 +8,6 @@ export * from './TextRuleService';
 export * from './textCheck';
 export * from './TextCheckStore';
 export * from './TextCheckService';
+export * from './modelCall';
+export * from './wording';
+export * from './WordingService';

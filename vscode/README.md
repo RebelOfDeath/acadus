@@ -2,8 +2,8 @@
 
 Acadus keeps a LaTeX research manuscript in step with the code that produced its results. It records
 which script produced each figure and number in the paper, marks them stale when the script or its inputs
-change, reruns the script, writes the new value into the manuscript, and proposes a rewrite of the sentence
-around it for you to approve. It also has a visual editor for TikZ figures, described in
+change, reruns the script, writes the new value into the manuscript, and shows which
+claims in the text no longer hold. It also has a visual editor for TikZ figures, described in
 [Diagrams](../docs/guide/diagrams.md).
 
 The extension is part of the [Acadus monorepo](https://github.com/RebelOfDeath/acadus). The JetBrains plugin
@@ -40,7 +40,7 @@ there.
    The model reached an accuracy of \acadusvalue{acc} on the held-out set.
    ```
 
-4. Change the script, run **Acadus: Regenerate All Stale Artifacts**, approve the rewrite, and run
+4. Change the script, run **Acadus: Regenerate All Stale Artifacts**, check the claims it reports, and run
    **Acadus: Compile Manuscript**.
 
 The Overview shows what else Acadus can do. Each part works without the others. The
@@ -51,7 +51,7 @@ The Overview shows what else Acadus can do. Each part works without the others. 
 - Provenance graph of producers, artifacts and bindings, with markers, hover text and CodeLens in the manuscript.
 - Staleness checks with the reason an artifact is out of date.
 - Regeneration through acadus-exp or a built-in local runner. Your own `.tex` files are never modified.
-- Reviewable rewrites of the sentence around a changed number, shown as a diff.
+- Text rules that keep the claims around your numbers true, and suggested wording for a claim that broke, shown as a diff.
 - Experiments: sweeps over parameters and seeds, a comparison view, and promotion of a result into the paper.
 - Ideas to code with an [acadus-kb](https://acadus.io/docs/literature.html) knowledge base.
 - Venue templates (ACM, IEEE, NeurIPS, ICML, ICLR, AAAI), Overleaf sync, Zotero references, a PDF viewer with

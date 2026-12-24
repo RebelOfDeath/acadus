@@ -22,6 +22,8 @@ export interface AgentJobSummary {
   costUsd: number | null;
   inputTokens: number | null;
   outputTokens: number | null;
+  cacheReadTokens: number | null;
+  cacheCreationTokens: number | null;
   changedFiles: string[] | null;
   error: string | null;
 }
@@ -211,6 +213,8 @@ function summary(r: ReturnType<typeof agentJobRecordSchema.parse>): AgentJobSumm
     costUsd: r.costUsd ?? null,
     inputTokens: r.inputTokens ?? null,
     outputTokens: r.outputTokens ?? null,
+    cacheReadTokens: r.cacheReadTokens ?? null,
+    cacheCreationTokens: r.cacheCreationTokens ?? null,
     changedFiles: r.changedFiles ?? null,
     error: r.error ?? null,
   };

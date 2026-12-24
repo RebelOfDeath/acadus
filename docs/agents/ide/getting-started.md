@@ -164,7 +164,7 @@ Acadus reruns the script, writes the new value into `acadus-values.tex`, and rec
 
 ## Approve the rewrite
 
-When the prose around a changed value may no longer fit, Acadus asks the AI backend for a new wording and shows it for approval. The value itself is updated either way. See [Rewrites](../manuscript/rewrites.md).
+When new values break a claim that a [text rule](../manuscript/text-rules.md) states, Acadus names it, and **Suggest Wording** asks the AI backend for a new sentence, which is shown for approval. The value itself is updated either way. See [Rewrites](../manuscript/rewrites.md).
 
 | | PyCharm | VS Code |
 |---|---|---|

@@ -20,7 +20,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const EXPECTED_TOOLS = 80;
+const EXPECTED_TOOLS = 81;
 const EXPECTED_TOOLSETS = 16;
 const KOTLIN_ROOT = 'src/main/kotlin/io/acadus';
 
@@ -322,6 +322,7 @@ const ANNOTATIONS = {
   acadus_check_rules: { mutates: false },
   acadus_check_text: {
     mutates: false,
+    callsModel: true,
     notes:
       'Calls the model of the text-check role. Writes only its cache, .acadus/text-check.json.',
   },
@@ -329,6 +330,11 @@ const ANNOTATIONS = {
     mutates: true,
     notes:
       'Writes comments into the .tex files, .acadus/rules.json and the cache. The confirmation shows each rule with its sentence.',
+  },
+  acadus_suggest_wording: {
+    mutates: false,
+    callsModel: true,
+    notes: 'Calls the model of the rewrite role. The proposals live in the memory of the server.',
   },
   acadus_accept_rules: {
     mutates: true,

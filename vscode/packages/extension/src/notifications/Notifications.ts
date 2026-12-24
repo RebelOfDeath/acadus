@@ -112,15 +112,20 @@ export class Notifications {
     await this.show(texts.rewriteSkipped(reason));
   }
 
-  /** After a run: the claims of the text that the new values contradict. `Show` opens the first. */
+  /**
+   * After a run: the claims of the text that the new values contradict. `Show` opens the first, `Suggest Wording` has
+   * a model reword them.
+   */
   async claimsBroken(
     projectRoot: string,
     rules: readonly { file: string; line: number; rule: string }[],
+    suggest: () => Promise<void>,
   ): Promise<void> {
     const first = rules[0];
     if (!first) return;
     await this.show(texts.claimsBroken(rules), {
       'show-rule': () => this.deps.openFile(path.resolve(projectRoot, first.file), first.line),
+      'suggest-wording': suggest,
     });
   }
 

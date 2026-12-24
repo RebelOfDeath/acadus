@@ -22,6 +22,7 @@ function fixture(
     { 'results/metrics.json': '{"accuracy": 0.95, "f1": 0.9}', 'paper/main.tex': main, ...extra },
     [producer('train', 'scripts/train.py', artifacts, ['data/raw.csv'])],
     (fx) => {
+      fx.platform.settings.setRaw('acadus.ai.rewriteOnRegenerate', true, 'user');
       fx.execution.handler = async () => {
         run++;
         await fx.write(
@@ -45,6 +46,15 @@ async function twoRuns(f: PropagationFixture) {
 }
 
 describe('PropagationRewriteTest (ported, MAN-17, RWR-10)', () => {
+  it('asks no model unless the person switched it on', async () => {
+    const f = fixture();
+    f.platform.settings.setRaw('acadus.ai.rewriteOnRegenerate', false, 'user');
+    const { second } = await twoRuns(f);
+    expect(second.updatedArtifacts[0]?.changed).toBe(true);
+    expect(second).toMatchObject({ proposedRewrites: [], rewriteAttempts: 0 });
+    expect(f.rewrite.requests).toEqual([]);
+  });
+
   it('testRegenerateProposesRewriteWhenBoundValueChanges', async () => {
     const f = fixture();
     const { first, second } = await twoRuns(f);

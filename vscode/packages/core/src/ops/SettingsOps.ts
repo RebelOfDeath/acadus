@@ -370,6 +370,19 @@ export class SettingsOps {
         ['ON_REQUEST', 'AUTOMATIC'],
         'acadus.rules.findClaims',
       ),
+      this.enumeration(
+        'rulesOnBroken',
+        'ide',
+        'What happens when new values break a claim that a text rule states: only flag it, or also have a model suggest new wording for the person to approve.',
+        ['FLAG', 'SUGGEST'],
+        'acadus.rules.onBroken',
+      ),
+      this.boolean(
+        'rewriteOnRegenerate',
+        'ide',
+        'After every regeneration, have a model reread each paragraph that uses a changed value, one call per paragraph. Off by default, since text rules find the claims that need a new wording without a model.',
+        'acadus.ai.rewriteOnRegenerate',
+      ),
       this.string(
         'agentDefaultEngine',
         'ide',

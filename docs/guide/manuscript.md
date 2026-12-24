@@ -54,7 +54,9 @@ You can also use the editor action **Bind as Figure** on an `\includegraphics` l
 
 ## Approve rewrites
 
-When a number changes, the sentence around it may need new wording. Acadus asks an AI backend for a rewrite and shows the old and new sentence as a diff. You approve or reject it. Math, citations and references are protected, and only the prose changes. The default backend is the Claude Code CLI with your own login. If no backend works, Acadus replaces the number and leaves the rest alone.
+When a number changes, a sentence can become false. Acadus finds those sentences with the rules of the next section, without a model. Click **Suggest Wording** on one, and a model proposes a new sentence. Acadus shows the old and the new sentence as a diff, and you approve or reject it. Citations and references stay as they are. The default model is the Claude Code CLI with your own login.
+
+Two settings make this automatic: one suggests wording as soon as a run breaks a claim, the other has a model reread every paragraph with a changed number.
 
 ## Keep claims true
 

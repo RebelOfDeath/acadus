@@ -14,10 +14,12 @@ import type {
 } from '../../model/agents';
 import { CompletableAgentHandle } from '../CompletableAgentHandle';
 import { normalizeJob } from '../AgentJob';
-import { ClaudeCli, type ClaudeCommand } from './ClaudeCli';
+import { ClaudeCli, type ClaudeCommand, type ClaudeIsolation } from './ClaudeCli';
 
 const VERSION_TIMEOUT_MS = 5_000;
 const PROBE_TIMEOUT_MS = 60_000;
+/** A JSON answer arrives as a tool call, which takes a turn, and one that misses the schema is made again. */
+const STRUCTURED_ANSWER_TURNS = 4;
 
 export interface ClaudeCliEngineOptions {
   /** Test hook: how long `--version` may take. Default 5000. */
@@ -40,7 +42,10 @@ function unavailable(version: string | null, reason: string): EngineStatus {
  * How a job becomes flags:
  * - the prompt, `--output-format json`, `--strict-mcp-config` and `--no-session-persistence` always
  * - `systemPrompt` as `--system-prompt`, the resolved model as `--model`
- * - a COMPLETION job gets `--tools ""`: no tool use at all
+ * - a COMPLETION job gets `--tools ""`: no tool use at all. It also leaves out the person's setup (`--bare` with
+ *   an API key in the environment, else `--safe-mode`), takes one turn, or up to four for a JSON answer, which
+ *   arrives as a tool call, and passes its schema as `--json-schema`
+ * - `effort` as `--effort`
  * - an AGENTIC job with `edit-workspace` or `edit-and-run` gets `--permission-mode bypassPermissions`, which
  *   is what the template migration ran with. The jobs rely on their workspace being a copy or a branch.
  *   `read-only` adds nothing, so the CLI's headless default applies
@@ -55,6 +60,9 @@ function unavailable(version: string | null, reason: string): EngineStatus {
  *   the child's environment (`job.env`), so a token never appears in the command line
  * - limits as `--max-turns` and `--max-budget-usd`; the timeout is applied by the agent service
  * - the workspace as the process's working directory
+ *
+ * An older Claude Code that does not know `--bare`, `--safe-mode`, `--effort` or `--json-schema` refuses the call
+ * before it does anything. The call is then made again without them, and so are the later ones.
  *
  * `--output-format json` returns only a final envelope, so this engine emits its text and usage events
  * once, when the job ends, and does not claim the streaming capability.
@@ -73,6 +81,9 @@ export class ClaudeCliEngine implements AgentEngine {
 
   private readonly versionTimeoutMs: number;
   private readonly probeTimeoutMs: number;
+
+  /** Programs that refused the lean flags. */
+  private readonly plain = new Set<string>();
 
   constructor(
     private readonly workspace: AcadusWorkspace,
@@ -106,12 +117,14 @@ export class ClaudeCliEngine implements AgentEngine {
     const command = ClaudeCli.buildCommand({
       cliPath: cli,
       prompt: 'Reply with the single word OK and nothing else.',
+      tools: '',
+      isolation: this.isolation({}),
+      extraArgs: ['--max-turns', '1'],
     });
-    const probe = await process.run({
-      argv: command.argv,
-      timeoutMs: this.probeTimeoutMs,
-      token,
-    });
+    const call = (argv: string[]) => process.run({ argv, timeoutMs: this.probeTimeoutMs, token });
+    let probe = await call(this.argvFor(command));
+    const fallback = this.plainAfter(command, probe);
+    if (fallback) probe = await call(fallback);
     if (probe.startError) {
       return unavailable(
         version,
@@ -155,14 +168,13 @@ export class ClaudeCliEngine implements AgentEngine {
     const handle = new CompletableAgentHandle(normalized.id);
     const { process, log } = this.workspace.platform;
 
-    let running;
+    const command = this.commandFor(normalized, resolvedModel);
+    const start = (argv: string[]) =>
+      process.spawn({ argv, cwd: command.cwd, env: normalized.env });
+    let running: ReturnType<typeof start>;
+    let cancelled = false;
     try {
-      const command = this.commandFor(normalized, resolvedModel);
-      running = process.spawn({
-        argv: command.argv,
-        cwd: command.cwd,
-        env: normalized.env,
-      });
+      running = start(this.argvFor(command));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       log.info(`claude-cli could not start for job ${normalized.id}: ${message}`);
@@ -175,8 +187,18 @@ export class ClaudeCliEngine implements AgentEngine {
       return handle;
     }
 
-    handle.onCancel(() => running.kill());
-    void running.result.then(
+    handle.onCancel(() => {
+      cancelled = true;
+      running.kill();
+    });
+    const result = running.result.then((output) => {
+      const fallback = cancelled ? undefined : this.plainAfter(command, output);
+      if (!fallback) return output;
+      log.info('This version of Claude Code lacks a flag of the call. It runs without it.');
+      running = start(fallback);
+      return running.result;
+    });
+    void result.then(
       (output) => {
         if (output.startError) {
           log.info(
@@ -210,6 +232,8 @@ export class ClaudeCliEngine implements AgentEngine {
       const candidate: AgentUsage = {
         inputTokens: envelope.usage?.inputTokens ?? null,
         outputTokens: envelope.usage?.outputTokens ?? null,
+        cacheReadTokens: envelope.usage?.cacheReadTokens ?? null,
+        cacheCreationTokens: envelope.usage?.cacheCreationTokens ?? null,
         costUsd: envelope.totalCostUsd,
         turns: envelope.numTurns,
       };
@@ -246,8 +270,32 @@ export class ClaudeCliEngine implements AgentEngine {
         error: `could not parse claude CLI output (exit ${exit}): ${detail}`,
       };
     }
-    handle.emit({ type: 'text', text: envelope.result });
-    return { status: 'succeeded', text: envelope.result, usage, transcript: null };
+    const text = envelope.structuredOutput ?? envelope.result;
+    handle.emit({ type: 'text', text });
+    return { status: 'succeeded', text, usage, transcript: null };
+  }
+
+  private isolation(env: Readonly<Record<string, string | undefined>>): ClaudeIsolation {
+    return ClaudeCli.isolationFor({ ...this.workspace.platform.env.env, ...env });
+  }
+
+  private argvFor(command: ClaudeCommand): string[] {
+    const refused = this.plain.has(command.argv[0] ?? '');
+    return (refused ? ClaudeCli.withoutLeanFlags(command.argv) : null) ?? command.argv;
+  }
+
+  /**
+   * The command to run after `output` said that the program does not know a flag. A call that started with the flags
+   * before another one learned this is made again too.
+   */
+  private plainAfter(command: ClaudeCommand, output: ProcessResult): string[] | undefined {
+    const program = command.argv[0] ?? '';
+    if (output.exitCode === 0 || output.startError) return undefined;
+    if (!ClaudeCli.rejectedLeanFlag(output.stderr)) return undefined;
+    const argv = ClaudeCli.withoutLeanFlags(command.argv);
+    if (!argv) return undefined;
+    this.plain.add(program);
+    return argv;
   }
 
   /** The command for `job`. Public so tests can pin the flags each caller gets. */
@@ -266,8 +314,13 @@ export class ClaudeCliEngine implements AgentEngine {
     if (denied.length > 0) extra.push('--disallowedTools', denied.join(','));
     if (normalized.mcp.length > 0)
       extra.push('--mcp-config', ClaudeCliEngine.mcpConfigJson(normalized.mcp));
-    if (normalized.limits.maxTurns !== undefined && normalized.limits.maxTurns !== null)
-      extra.push('--max-turns', String(normalized.limits.maxTurns));
+    const schema =
+      completion && normalized.output.type === 'json-schema' ? normalized.output.schema : null;
+    if (schema !== null) extra.push('--json-schema', schema);
+    const turns =
+      normalized.limits.maxTurns ??
+      (completion ? (schema === null ? 1 : STRUCTURED_ANSWER_TURNS) : null);
+    if (turns !== null) extra.push('--max-turns', String(turns));
     if (normalized.limits.maxCostUsd !== undefined && normalized.limits.maxCostUsd !== null) {
       extra.push('--max-budget-usd', String(normalized.limits.maxCostUsd));
     }
@@ -279,6 +332,8 @@ export class ClaudeCliEngine implements AgentEngine {
       prompt: normalized.prompt,
       systemPrompt: normalized.systemPrompt,
       model: jobModel ?? roleModel,
+      isolation: completion ? this.isolation(normalized.env) : null,
+      effort: normalized.effort ?? null,
       tools: completion ? '' : undefined,
       workDirectory: normalized.workspace,
       permissionMode: bypass ? 'bypassPermissions' : null,

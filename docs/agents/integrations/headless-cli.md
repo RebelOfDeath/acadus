@@ -58,7 +58,7 @@ Options of every command: `-C DIR` or `--project DIR` names the project folder; 
 
 `tool` takes the tool's name with or without the `acadus_` prefix and its arguments as one JSON object, for example `acadus tool list_runs '{"limit": 5}'`. The result is the tool's JSON on stdout, the same as over MCP. A tool that reports an error exits with 1 and prints the message on stderr; an unknown tool or arguments that are not a JSON object exit with 2. State that a tool keeps between calls in one MCP session (pending rewrites, Overleaf conflicts under review, a pending template migration) does not outlive one `acadus tool` call. The `acadus-pane` plugin for the Claude desktop app runs its buttons through this command.
 
-`regenerate` uses acadus-exp when it is installed and the built-in local runner otherwise. `ACADUS_RUNNER_DEFAULT=built-in` or `acadus-exp` chooses. When a changed value sits in a sentence, the engine proposes a rewrite. On a terminal, `regenerate` asks about each one unless `--apply-rewrites` or `--no-ai` is given.
+`regenerate` uses acadus-exp when it is installed and the built-in local runner otherwise. `ACADUS_RUNNER_DEFAULT=built-in` or `acadus-exp` chooses. The command ends with the text rules that the new values break. When a setting asks for rewrites ([Rewrites](../manuscript/rewrites.md)), `regenerate` asks about each one on a terminal, unless `--apply-rewrites` or `--no-ai` is given.
 
 Exit codes: 0 success, 1 the work failed or `--check` found something, 2 the command line was wrong.
 
@@ -87,7 +87,7 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 
 ## MCP defaults
 
-`acadus mcp` serves 69 tools, and 75 when [`@acadus-io/tikz`](#diagram-editing) is installed. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including, with that package, the 6 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 86 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
+`acadus mcp` serves 70 tools, and 76 when [`@acadus-io/tikz`](#diagram-editing) is installed. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including, with that package, the 6 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 86 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
 
 | Left out | Reason |
 |---|---|
@@ -106,7 +106,7 @@ Three things differ from the IDE servers so that a coding agent reads them right
 
 The tool `acadus_check_citations` is served. It runs `acadus-kb cite-check` on the manuscript's `.bib` file (or on `bibPath`), so the `acadus-kb` program must be installed, version 3.0.0 or later ([Check Citations](../manuscript/references-and-zotero.md#check-citations)). The CLI looks for it on `PATH` and in `~/.local/bin`. To use another path, set `ACADUS_KNOWLEDGE_BASE_EXECUTABLE_PATH` or put `acadus.knowledgeBase.executablePath` in `~/.acadus/settings.json`; the project's own settings file is not read for it. The CLI has no command for it, so a terminal user runs `acadus-kb cite-check` directly.
 
-Two defaults differ from the IDEs. Brave mode is on, so tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the calling agent writes the prose. Set `ACADUS_MCP_BRAVE_MODE=false` to have the server ask through MCP elicitation, and `ACADUS_AI_BACKEND=claude-cli` to let Acadus call a model for rewrites. Changing a setting that chooses which program runs always needs the person to answer a question or to edit the settings file.
+Two defaults differ from the IDEs. Brave mode is on, so tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the calling agent writes the prose. Set `ACADUS_MCP_BRAVE_MODE=false` to have the server ask through MCP elicitation, and `ACADUS_AI_BACKEND=claude-cli` to let Acadus call a model for **Check Text** and suggested wording. Changing a setting that chooses which program runs always needs the person to answer a question or to edit the settings file.
 
 ## Cards in hosts that render MCP Apps
 

@@ -3,7 +3,9 @@ import {
   type PropagationResult,
   type ProposedRewrite,
   type ServiceRegistration,
+  registerConfigServices,
   TextRuleServiceKey,
+  WordingServiceKey,
 } from '@acadus/core';
 import { createTestWorkspace, RecordingLogger } from '@acadus/core/testing';
 import { Notifications } from '../../../src/notifications';
@@ -213,5 +215,54 @@ describe('reviewResults', () => {
         detail: 'paper/main.tex:3  a > b',
       }),
     ]);
+  });
+
+  it('with the setting suggest, reviews new wording and accepts the rules of an approved one', async () => {
+    const original = '% acadus:holds a > b\nA wins.';
+    const proposed = '% acadus:holds a < b\nB wins.';
+    let fixed = false;
+    const accepted: string[] = [];
+    const { workspace, platform, notifications } = setup(`${original}\n`, [
+      (registry) => {
+        registry.register(
+          TextRuleServiceKey,
+          () =>
+            ({
+              check: () => Promise.resolve({ rules: fixed ? [] : [{ state: 'broken' }] }),
+            }) as never,
+        );
+        registry.register(
+          WordingServiceKey,
+          () =>
+            ({
+              suggest: () =>
+                Promise.resolve({
+                  calls: 1,
+                  failures: [],
+                  rewrites: [
+                    rewrite({
+                      originalSentence: original,
+                      proposedSentence: proposed,
+                      sentenceEndOffset: original.length,
+                    }),
+                  ],
+                }),
+              acceptRulesOf: (r: ProposedRewrite) => {
+                accepted.push(r.proposedSentence);
+                fixed = true;
+                return Promise.resolve();
+              },
+            }) as never,
+        );
+        registerConfigServices(registry);
+      },
+    ]);
+    platform.settings.setRaw('acadus.rules.onBroken', 'suggest', 'user');
+    platform.prompts.willApproveDiff(true).lenient();
+    await reviewResults(workspace, notifications, [ok([])], options);
+    expect(await platform.fs.readText('/p/paper/main.tex')).toBe(`${proposed}\n`);
+    expect(accepted).toEqual([proposed]);
+    const notices = platform.prompts.callsOf('notify').map((c) => JSON.stringify(c.args));
+    expect(notices.filter((n) => n.includes('no longer hold'))).toEqual([]);
   });
 });

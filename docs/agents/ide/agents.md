@@ -15,7 +15,7 @@ A role names the feature that submits a job. The role selects the engine and mod
 
 | Role | Submitted by | Kind | Permission profile | Workspace | Limits |
 |---|---|---|---|---|---|
-| `rewrite` | Prose rewrites after a bound value changes ([Rewrites](../manuscript/rewrites.md)) | completion, no tools | none (no tools) | none | the AI timeout setting, `maxOutputTokens` from the AI configuration |
+| `rewrite` | [Suggested wording](../manuscript/text-rules.md#suggested-wording) for broken claims, and paragraph rewrites after a run ([Rewrites](../manuscript/rewrites.md)) | completion, no tools | none (no tools) | none | the AI timeout setting, `maxOutputTokens` from the AI configuration |
 | `template-migration` | **Change Paper Template** and `acadus_prepare_template_migration` ([LaTeX and templates](../manuscript/latex-and-templates.md)) | agentic | edit workspace | a shadow copy of the manuscript | 300 seconds |
 | `plan` | **Plan from Idea** and `acadus_plan_idea` ([Implementation plans](implementation-plans.md)) | completion, JSON Schema reply | read only | none | 10 minutes |
 | `implement` | **Implement Plan** and `acadus_implement_plan` | agentic | edit and run | a git worktree on branch `acadus/<plan id>` | time limit and cost cap from the implementation settings |
@@ -55,13 +55,16 @@ The engine builds `claude -p <prompt> --output-format json --strict-mcp-config -
 
 - `--system-prompt` for the system prompt and `--model` for the resolved model.
 - `--tools ""` for a completion job, so it uses no tools.
+- For a completion job, `--safe-mode`, or `--bare` when `ANTHROPIC_API_KEY` is set. Either keeps the hooks, plugins, skills and `CLAUDE.md` of the user out of the call, which would add tokens to it. `--bare` cannot use a Claude login, so it needs the key. Agentic jobs keep the user's setup.
+- `--effort` for the job's effort: `low` for a paragraph rewrite, `medium` for **Check Text** and suggested wording.
+- `--json-schema` for a completion job with a schema. The reply is then read from `structured_output`.
 - `--permission-mode bypassPermissions` for an agentic job whose profile is edit workspace or edit and run. Such jobs rely on their workspace being a copy or a branch. A read-only agentic job adds no permission flag.
 - `--disallowedTools` from the profile (below) and from the job's denied tools, and `--allowedTools` from the job's allowed tools. A deny rule holds in every permission mode. A job lifts a profile rule by allowing a tool of that name, so allowing `Bash(git status)` leaves `Bash` usable for that pattern.
 - `--mcp-config` with a JSON document `{"mcpServers": {...}}` for the job's MCP servers. `--strict-mcp-config` keeps every other server out.
-- `--max-turns` and `--max-budget-usd` for the job's limits. The timeout is applied by the layer, not the CLI.
+- `--max-turns` and `--max-budget-usd` for the job's limits. A completion job without a limit gets 1 turn, or 4 with a schema. The timeout is applied by the layer, not the CLI.
 - The workspace as the working directory of the process.
 
-`--output-format json` returns only a final envelope, so the engine emits its text and usage once, when the job ends. It reads `is_error`, `result`, `num_turns`, `total_cost_usd` and the token usage from it. Its check runs `claude --version` and then a real headless call ("Reply with the single word OK and nothing else.", 60 second limit).
+`--output-format json` returns only a final envelope, so the engine emits its text and usage once, when the job ends. It reads `is_error`, `result`, `num_turns`, `total_cost_usd` and the token usage from it. When a Claude Code release does not know one of `--safe-mode`, `--bare`, `--effort` and `--json-schema`, the job runs again without them, and later jobs with the same executable leave them out. Its check runs `claude --version` and then a real headless call ("Reply with the single word OK and nothing else.", 60 second limit).
 
 ### How `codex-cli` runs a job
 
@@ -135,7 +138,7 @@ Each job leaves `.acadus/agent-jobs/<job id>.json`, written through a temporary 
 | `mcpServers` | Names of the MCP servers the job could use |
 | `status` | One of the five statuses above |
 | `startedAt`, `finishedAt`, `durationMs` | Timing (ISO instants and milliseconds) |
-| `inputTokens`, `outputTokens`, `costUsd`, `turns` | Usage, when the engine reported it |
+| `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheCreationTokens`, `costUsd`, `turns` | Usage, when the engine reported it. `inputTokens` leaves out the tokens read from and written to the prompt cache, which have their own fields |
 | `changedFiles` | Paths relative to the workspace, or absent when the engine cannot tell |
 | `transcript` | Where the engine kept a transcript (a file or a session id), if it kept one |
 | `error` | The error text of a job that did not succeed, with the API key replaced by `***` |
@@ -153,10 +156,11 @@ Prompts that ship with the IDEs are versioned templates. A template `<id>` lives
 | `rewrite.system` | `rewrite` jobs |
 | `template-migration.reconcile` | `template-migration` jobs |
 | `text-check.system` | `text-check` jobs |
+| `text-wording.system` | `rewrite` jobs that suggest wording for broken claims |
 | `plan` | `plan` jobs (user prompt) |
 | `implement` | `implement` jobs (system prompt, see [Implementation plans](implementation-plans.md#what-the-agent-is-told)) |
 
-All four are at version 1.
+All of them are at version 1.
 
 ## MCP servers given to a job
 

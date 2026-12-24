@@ -20,12 +20,16 @@ All notable changes to the extension are listed here. The format follows
 - Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
   grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
   charts are schematic and have no scale.
+- **Suggest Wording.** A quick fix on a broken text rule, a button in the notification after a run, and a command. A model proposes a sentence that is true for the new values, together with its rules. Acadus tests the rules on the values before it shows the proposal, and you approve or reject it. The setting `acadus.rules.onBroken` (`flag` by default) can ask for the wording right after a run. MCP tool `acadus_suggest_wording`.
+- Job records and `acadus_agent_jobs` count the tokens read from and written to the prompt cache (`cacheReadTokens`, `cacheCreationTokens`).
 
 ### Changed
 
 - Compile, Check Citations, Zotero and Overleaf work in a folder that is not an Acadus project.
 - **Acadus: Get Started** opens the Overview, and the walkthrough has two steps. The Provenance view appears once a folder has a manifest. The Initialize form asks one question, with the rest under **More options**.
 - Approving a rewrite and compiling are optional steps of the checklist.
+- A regenerate no longer calls a model for each paragraph that uses a changed value. The text rules find the sentences that became false. `acadus.ai.rewriteOnRegenerate` turns the previous behavior on.
+- Calls to the Claude Code CLI for rewrites and text checks leave out your hooks, plugins, skills and `CLAUDE.md` (`--safe-mode`, or `--bare` with an API key), and set an effort and a turn limit. A Claude Code release without these flags is called as before.
 
 ### Fixed
 

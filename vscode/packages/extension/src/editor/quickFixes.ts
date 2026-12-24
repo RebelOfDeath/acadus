@@ -95,8 +95,22 @@ export class TexQuickFixes implements vscode.CodeActionProvider {
     }
 
     for (const problem of ruleProblemsFor(document.getText(), snapshot)) {
-      if (problem.code !== 'text_rule_needs_review') continue;
       if (document.positionAt(problem.rule.comment.commentStart).line !== line) continue;
+      if (problem.code === 'text_rule_broken') {
+        const reword = new vscode.CodeAction('Suggest Wording', vscode.CodeActionKind.QuickFix);
+        reword.command = {
+          title: 'Suggest Wording',
+          command: 'acadus.editor.suggestWording',
+          arguments: [document.uri, line],
+        };
+        reword.diagnostics = context.diagnostics.filter(
+          (diagnostic) =>
+            diagnostic.source === DIAGNOSTIC_SOURCE && diagnostic.code === problem.code,
+        );
+        actions.push(reword);
+        continue;
+      }
+      if (problem.code !== 'text_rule_needs_review') continue;
       const accept = new vscode.CodeAction('Accept Rule', vscode.CodeActionKind.QuickFix);
       accept.command = {
         title: 'Accept Rule',

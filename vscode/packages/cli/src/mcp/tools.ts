@@ -30,6 +30,10 @@ export const EXCLUDED_TOOLS: Readonly<Record<string, string>> = {
  */
 const REWORDING: readonly (readonly [RegExp, string])[] = [
   [
+    / that the person agreed with\. Asks the person to confirm\./g,
+    ' that the person agreed with. Show them the rules and their sentences first.',
+  ],
+  [
     / ?The IDE asks the user first unless MCP brave mode is on, since this publishes to a shared project\./g,
     ' It publishes to a shared project, so ask the user first.',
   ],
@@ -64,7 +68,7 @@ const REWORDING: readonly (readonly [RegExp, string])[] = [
   [/ and opens it in the IDE's knowledge base tab\./g, '.'],
   [/ With open true the trajectory also opens in the IDE\./g, ''],
   [
-    / When a bound value changes, the AI rewrite backend proposes an updated version of the surrounding paragraph; proposals are returned with ids and never applied automatically \(see acadus_apply_rewrite\)\./g,
+    / Rewrites, when a setting asks for them, are returned with ids and never applied automatically \(see acadus_apply_rewrite\)\./g,
     ' valueChanges lists each value that changed, old and new, with where the manuscript uses it: read those sentences and fix any claim the new value no longer supports. Text that quotes a changed number literally comes back as a proposed rewrite with an id for acadus_apply_rewrite.',
   ],
   [

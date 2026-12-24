@@ -40,12 +40,15 @@ describe('ClaudeCliArgvTest', () => {
       'json',
       '--strict-mcp-config',
       '--no-session-persistence',
+      '--safe-mode',
       '--system-prompt',
       'SYSTEM',
       '--model',
       'claude-sonnet-5',
       '--tools',
       '',
+      '--max-turns',
+      '1',
     ]);
     expect(command.cwd).toBeUndefined();
   });
@@ -59,12 +62,36 @@ describe('ClaudeCliArgvTest', () => {
       'json',
       '--strict-mcp-config',
       '--no-session-persistence',
+      '--safe-mode',
       '--system-prompt',
       'SYSTEM',
       '--tools',
       '',
+      '--max-turns',
+      '1',
     ]);
     expect(argv(rewriteJob(), '  ')).toEqual(argv(rewriteJob(), null));
+  });
+
+  it('a completion job is bare with an API key, and passes its effort and schema', () => {
+    const args = argv(
+      rewriteJob({
+        env: { ANTHROPIC_API_KEY: 'k' },
+        effort: 'medium',
+        output: { type: 'json-schema', schema: '{"type":"object"}' },
+      }),
+    );
+    expect(args).toContain('--bare');
+    expect(args).not.toContain('--safe-mode');
+    expect(after(args, '--effort')).toEqual(['--effort', 'medium']);
+    expect(after(args, '--json-schema')).toEqual(['--json-schema', '{"type":"object"}']);
+    expect(after(args, '--max-turns')).toEqual(['--max-turns', '4']);
+    expect(args.join(' ')).not.toContain('ANTHROPIC');
+  });
+
+  it('an agentic job keeps the setup of the person', () => {
+    const args = argv({ role: 'implement', kind: 'agentic', prompt: 'p', executable: 'claude' });
+    for (const flag of ['--bare', '--safe-mode', '--max-turns']) expect(args).not.toContain(flag);
   });
 
   it('testJobModelWinsOverTheResolvedModel', () => {

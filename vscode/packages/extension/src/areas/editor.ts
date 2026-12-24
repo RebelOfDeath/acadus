@@ -19,7 +19,7 @@ export const area: Area = {
       async () => (await import('../editor/handlers')).editorHandlers,
     ),
     lazyHandlers<AcadusShell>(
-      ['acadus.reviewRules'],
+      ['acadus.reviewRules', 'acadus.suggestWording'],
       async () => (await import('../editor/ruleCommands')).ruleHandlers,
     ),
     lazyHandlers<AcadusShell>(

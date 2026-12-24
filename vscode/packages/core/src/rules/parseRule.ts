@@ -21,7 +21,7 @@ export type RuleNode =
 
 export interface ParsedRule {
   readonly node: RuleNode;
-  /** The rule with one space between tokens, so that spacing does not make two rules of one. */
+  /** The rule with regular spacing, as in `a < min(b, c)`, so that spacing does not make two rules of one. */
   readonly canonical: string;
   /** The artifact ids the rule names, each once, in order of appearance. */
   readonly ids: readonly string[];
@@ -334,10 +334,22 @@ export function parseRule(text: string): ParsedRule {
   }
   return {
     node,
-    canonical: tokens
-      .slice(0, -1)
-      .map((token) => token.text)
-      .join(' '),
+    canonical: spaced(tokens.slice(0, -1).map((token) => token.text)),
     ids: [...ids],
   };
+}
+
+function spaced(tokens: readonly string[]): string {
+  let text = '';
+  tokens.forEach((token, i) => {
+    const before = tokens[i - 1];
+    const tight =
+      before === undefined ||
+      before === '(' ||
+      token === ')' ||
+      token === ',' ||
+      (token === '(' && (before === 'min' || before === 'max'));
+    text += tight ? token : ` ${token}`;
+  });
+  return text;
 }

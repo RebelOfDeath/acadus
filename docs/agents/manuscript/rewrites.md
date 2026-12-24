@@ -1,14 +1,24 @@
 ---
 title: AI rewrites
 order: 160
-description: How Acadus proposes new wording for prose that cites a changed value, covering the backends, configuration layers, API keys, protection of LaTeX, validation, review and agent tools.
+description: How Acadus proposes new wording for prose that cites a changed value, covering when a model is called, the backends, configuration layers, API keys, protection of LaTeX, validation, review and agent tools.
 section: Manuscript
 ---
 
-When a regenerated value changes, the sentence around its `\acadusvalue` macro may no longer be true ("accuracy improved to 84%" when it dropped to 79%). Acadus can ask a model to reword the paragraph and shows the result as a diff for approval. Nothing in the manuscript changes without that approval. The step runs inside regenerate and propagate (see [regeneration-and-propagation.md](regeneration-and-propagation.md#regenerate)).
+When a regenerated value changes, the sentence around its `\acadusvalue` macro may no longer be true ("accuracy improved to 84%" when it dropped to 79%). Acadus can ask a model to reword it and shows the result as a diff for approval. Nothing in the manuscript changes without that approval.
 
-## When a rewrite is proposed
+There are two kinds of rewrite:
 
+| Kind | When | Model calls | Default |
+|---|---|---|---|
+| [Suggested wording](text-rules.md#suggested-wording) | A [text rule](text-rules.md) no longer holds, and you ask for it or the setting `acadus.rules.onBroken` is `suggest` | One for about 15 broken sentences | On request |
+| Paragraph rewrite (this page) | A value changed, and the setting `acadus.ai.rewriteOnRegenerate` is on | One per paragraph that uses a changed value | Off |
+
+Both use the backends, the role `rewrite` and the review below. A regenerate calls no model with the default settings: it tests the text rules and names the sentences that are false now. Up to version 3.2 the paragraph rewrite ran after every regenerate. Turn on **Rewrite paragraphs after every regeneration** to get that back.
+
+## When a paragraph rewrite is proposed
+
+- The setting `acadus.ai.rewriteOnRegenerate` is on. With the backend `none` the setting does not matter: no model is called, and a number typed into the text is replaced by the new one.
 - The artifact is a value, its value changed, and it had a previous rendered text in the manuscript that differs from the new value.
 - The binding is in a LaTeX file.
 - One proposal is made per paragraph, even when several values in it changed.
@@ -54,6 +64,8 @@ The first layer that sets a value wins.
 | Setting | Scope | Default | Meaning |
 |---|---|---|---|
 | `acadus.ai.backend` | application | `claude-cli` | Backend |
+| `acadus.ai.rewriteOnRegenerate` | application | `false` | Rewrite each paragraph that uses a changed value after every regenerate |
+| `acadus.rules.onBroken` | application | `flag` | `suggest` also asks for wording when a run breaks a text rule |
 | `acadus.ai.http.baseUrl` | application | empty | Base URL of the HTTP endpoint |
 | `acadus.ai.http.model` | application | empty | Model name for the HTTP endpoint |
 | `acadus.ai.claudeCli.model` | application | `claude-sonnet-5` | Model for the Claude CLI |
@@ -133,10 +145,11 @@ On approval Acadus checks that the stored text positions still match the file. I
 
 ## Agents
 
-Proposals made by `acadus_regenerate` and `acadus_regenerate_all_stale` are held in an in-memory session of the MCP server and are never applied on their own.
+Proposals made by `acadus_suggest_wording`, `acadus_regenerate` and `acadus_regenerate_all_stale` are held in an in-memory session of the MCP server and are never applied on their own.
 
 | Tool | Use |
 |---|---|
+| `acadus_suggest_wording` | Ask for wording for broken text rules |
 | `acadus_list_pending_rewrites` | List held proposals |
 | `acadus_apply_rewrite` | Apply `{rewriteId, replacementText?}`. A skip returns its reason followed by `; regenerate to get a fresh proposal` |
 | `acadus_discard_rewrite` | Drop `{rewriteId}` or `'all'` |
@@ -145,4 +158,4 @@ An unknown id gives `No pending rewrite '<id>'. acadus_list_pending_rewrites lis
 
 ## Privacy
 
-With `claude-cli` and `http`, the paragraph and the old and new values leave the machine for the provider chosen. With `none` nothing leaves it. Only the paragraph around the changed binding is sent, never the whole manuscript.
+With `claude-cli` and `http`, the paragraph and the old and new values leave the machine for the provider chosen. With `none` nothing leaves it. A paragraph rewrite sends the paragraph around the changed binding. Suggested wording sends the broken sentences with their paragraphs and rules, and the ids and current values of the project.

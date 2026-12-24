@@ -1,4 +1,5 @@
 import { objList, str, strList } from '../args';
+import { RegenerationOps } from '../RegenerationOps';
 import { TextCheckOps } from '../TextCheckOps';
 import { type RuleRef, TextRulesOps } from '../TextRulesOps';
 import type { ToolHandlers } from '../ToolContext';
@@ -27,4 +28,12 @@ export const textRulesTools: ToolHandlers = {
     }
     return await ops.apply(chosen);
   },
+
+  acadus_suggest_wording: (ctx, args) =>
+    ctx.task('Acadus: suggesting wording', (operation) =>
+      new RegenerationOps(ctx.workspace, ctx.session).suggestWording(
+        objList<RuleRef>(args, 'rules'),
+        operation,
+      ),
+    ),
 };

@@ -2278,7 +2278,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_regenerate',
     toolset: 'Regeneration',
     description:
-      "Reruns one producer's script, records the run, propagates its new values into the generated values file, and refreshes staleness. When a bound value changes, the AI rewrite backend proposes an updated version of the surrounding paragraph; proposals are returned with ids and never applied automatically (see acadus_apply_rewrite). Pass producerId or artifactId. The run goes through the runner the project's settings name (acadus-exp, or the built-in local runner); each run report says which. With acadus-exp, target names a target from acadus_targets and params overrides declared parameters (name to value); both are errors with the built-in runner. A run on a remote target can take long and waits for it. Runs project code, so the IDE asks the user first unless MCP brave mode is on.",
+      "Reruns one producer's script, records the run, propagates its new values into the generated values file, and refreshes staleness. ruleProblems lists the text rules that the new values break, which are sentences that are false now (see acadus_suggest_wording). Rewrites, when a setting asks for them, are returned with ids and never applied automatically (see acadus_apply_rewrite). Pass producerId or artifactId. The run goes through the runner the project's settings name (acadus-exp, or the built-in local runner); each run report says which. With acadus-exp, target names a target from acadus_targets and params overrides declared parameters (name to value); both are errors with the built-in runner. A run on a remote target can take long and waits for it. Runs project code, so the IDE asks the user first unless MCP brave mode is on.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -2401,7 +2401,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_list_pending_rewrites',
     toolset: 'Regeneration',
     description:
-      'Lists proposed prose rewrites from earlier regenerations that are not yet applied or discarded.',
+      'Lists proposed prose rewrites from acadus_suggest_wording and earlier regenerations that are not yet applied or discarded.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -2419,13 +2419,14 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_apply_rewrite',
     toolset: 'Regeneration',
     description:
-      'Applies a proposed prose rewrite to the manuscript, what approving it in the review dialog does. Pass replacementText to apply your own edited version of the passage instead. Skipped, with the reason, if the passage changed since it was proposed.',
+      'Applies a proposed prose rewrite to the manuscript, what approving it in the review dialog does. A proposal from acadus_suggest_wording replaces the sentence together with the rules above it, and those rules then wait for acadus_accept_rules. Pass replacementText to apply your own edited version of the passage instead. Skipped, with the reason, if the passage changed since it was proposed.',
     inputSchema: {
       type: 'object',
       properties: {
         rewriteId: {
           type: 'string',
-          description: 'Rewrite id from a regeneration result or acadus_list_pending_rewrites.',
+          description:
+            'Rewrite id from acadus_suggest_wording, a regeneration result or acadus_list_pending_rewrites.',
         },
         replacementText: {
           type: 'string',
@@ -2785,6 +2786,41 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
       },
       {
         name: 'dismissIds',
+        optional: true,
+        nullable: false,
+        default: [],
+      },
+    ],
+  },
+  {
+    name: 'acadus_suggest_wording',
+    toolset: 'TextRules',
+    description:
+      'Has a model suggest new wording for sentences whose rule is broken, about 15 sentences in one call. Each proposal has the corrected sentence and the rules that state its new claims, which Acadus tested: they hold for the current values. Proposals wait as pending rewrites and nothing is written. Show the person each one, then use acadus_apply_rewrite or acadus_discard_rewrite.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rules: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {},
+            required: [],
+          },
+          description:
+            'The broken rules, by file and line as acadus_check_rules returns them; empty means every broken rule.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: [],
+    },
+    params: [
+      {
+        name: 'rules',
         optional: true,
         nullable: false,
         default: [],

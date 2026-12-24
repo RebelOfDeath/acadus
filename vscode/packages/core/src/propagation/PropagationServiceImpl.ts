@@ -1,3 +1,4 @@
+import { AgentRoleResolver } from '../agents/AgentRoleResolver';
 import {
   type AcadusWorkspace,
   AiRewriteServiceKey,
@@ -121,7 +122,7 @@ export class PropagationServiceImpl implements PropagationService {
     }
 
     const rewriteOutcome: RewriteAttemptOutcome =
-      changedValues.size === 0
+      changedValues.size === 0 || !(await this.rewritesParagraphs())
         ? { attempted: 0, rewrites: [] }
         : await this.rewritesForChangedValues(
             bindingsBeforeRun,
@@ -155,6 +156,15 @@ export class PropagationServiceImpl implements PropagationService {
       proposedRewrites: rewriteOutcome.rewrites,
       rewriteAttempts: rewriteOutcome.attempted,
     };
+  }
+
+  /**
+   * Whether the paragraphs of changed values go to the rewrite service. With a model behind it that is one call per
+   * paragraph, which the person switches on. Without one, only text that repeats the old number is proposed.
+   */
+  private async rewritesParagraphs(): Promise<boolean> {
+    if (this.workspace.platform.settings.get('acadus.ai.rewriteOnRegenerate')) return true;
+    return (await new AgentRoleResolver(this.workspace).rewriteBackend()) === 'none';
   }
 
   private async run(

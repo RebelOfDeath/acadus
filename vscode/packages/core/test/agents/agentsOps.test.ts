@@ -39,6 +39,8 @@ function setup() {
       costUsd: 0.25,
       inputTokens: 10,
       outputTokens: 20,
+      cacheReadTokens: 300,
+      cacheCreationTokens: 40,
       ...rest,
     };
     env.platform.fs.setFile(`${JOBS}/${id}.json`, formatAgentJobRecord(full));
@@ -89,6 +91,8 @@ describe('AgentsOpsTest (AGT-52): acadus_agent_jobs', () => {
       costUsd: 0.25,
       inputTokens: 10,
       outputTokens: 20,
+      cacheReadTokens: 300,
+      cacheCreationTokens: 40,
       changedFiles: null,
       error: 'The engine did not answer',
     });

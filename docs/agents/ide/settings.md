@@ -166,6 +166,7 @@ There is no built-in endpoint. With neither the IDE **Endpoint** setting nor `ac
 | Regenerate on save | **Regenerate on save** | `acadus.autoRegen.onSave` | off | IDE / user | Regenerate fast producers when their inputs are saved |
 | Auto-regen limit | **Longest last run (seconds)** | `acadus.autoRegen.maxSeconds` | `30` (1 to 300) | IDE / user | Only producers whose last run took at most this long are regenerated on save |
 | Find claims | **Find claims in the text** | `acadus.rules.findClaims` | `on-request` (or `automatic`) | IDE / user | When a model reads the text for claims that a [text rule](../manuscript/text-rules.md) can keep true: only when you run **Check Text**, or also after each save of a `.tex` file |
+| When a claim breaks | **When new values break a claim** | `acadus.rules.onBroken` | `flag` (or `suggest`) | IDE / user | What happens after a run that breaks a text rule: only show it, or also ask a model for [new wording](../manuscript/text-rules.md#suggested-wording) |
 
 ## Runner
 
@@ -196,6 +197,7 @@ See [Rewrites](../manuscript/rewrites.md) for what a rewrite does. Both model ba
 | Setting | PyCharm label (group **AI Rewrite**) | VS Code key | Default | Scope | Meaning |
 |---|---|---|---|---|---|
 | Backend | **Backend**: `Claude Code CLI`, `OpenAI-compatible HTTP endpoint`, `None (substitute values only)` | `acadus.ai.backend`: `claude-cli`, `http`, `none` | Claude Code CLI | IDE / user | `none` replaces the number and changes nothing else. A `provider` in `acadus.conf` wins |
+| Rewrite paragraphs | **Rewrite paragraphs after every regeneration** | `acadus.ai.rewriteOnRegenerate` | off | IDE / user | After every regenerate, one model call for each paragraph that uses a changed value |
 | Endpoint | **Endpoint** (HTTP only) | `acadus.ai.http.baseUrl` | empty | IDE / user | Base URL of the OpenAI-compatible API |
 | Model | **Model** (HTTP only) | `acadus.ai.http.model` | empty (then `openai/gpt-4o-mini` from the bundled defaults) | IDE / user | Model id for the HTTP backend |
 | API key | **API Key** (HTTP only) | secret, see [Secrets](#secrets) | none | secret store | Key of the HTTP endpoint |
@@ -239,7 +241,7 @@ Roles:
 
 | Role | Used by |
 |---|---|
-| `rewrite` | Prose rewrites when a bound value changes ([Rewrites](../manuscript/rewrites.md)). Any engine that does completions |
+| `rewrite` | Suggested wording for broken claims, and paragraph rewrites after a run when they are on ([Rewrites](../manuscript/rewrites.md)). Any engine that does completions |
 | `template-migration` | **Change Paper Template...**, which edits a copy of the manuscript. Needs an agentic engine (`claude-cli` or `codex-cli`) |
 | `plan` | Drafting an implementation plan from an idea ([Implementation plans](implementation-plans.md)) |
 | `implement` | Implementing an approved plan in a git worktree (needs an agentic engine) |
@@ -392,6 +394,8 @@ Scope `ide` means the setting of the IDE (PyCharm application level, VS Code use
 | `autoRegenOnSave` | ide | yes | Regenerate on save |
 | `autoRegenMaxSeconds` | ide | yes | Auto-regen limit (1 to 300) |
 | `rulesFindClaims` | ide | yes | Find claims: `ON_REQUEST` or `AUTOMATIC` |
+| `rulesOnBroken` | ide | yes | When a claim breaks: `FLAG` or `SUGGEST` |
+| `rewriteOnRegenerate` | ide | yes | Rewrite each paragraph that uses a changed value after every regenerate |
 | `agentDefaultEngine` * | ide | yes | Default engine (blank resets to `claude-cli`) |
 | `agentEngine.<role>` * | ide | yes | Engine of a role |
 | `agentModel.<role>` | ide | yes | Model of a role |

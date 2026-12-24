@@ -136,6 +136,12 @@ export const COMMANDS: readonly CommandSpec[] = [
     act: 'docs/agents/manuscript/text-rules.md',
   },
   {
+    id: 'acadus.suggestWording',
+    title: 'Suggest Wording for Broken Claims',
+    palette: HAS_MANIFEST,
+    act: 'docs/agents/manuscript/text-rules.md',
+  },
+  {
     id: 'acadus.reviewRules',
     title: 'Review Text Rules',
     palette: HAS_MANIFEST,

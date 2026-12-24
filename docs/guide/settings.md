@@ -36,6 +36,10 @@ VS Code key: `acadus.ai.backend`.
 
 **Find claims in the text.** When a model reads your text for claims that a rule can keep true. By default only when you click **Check Text**. Automatic also reads the changed paragraphs after each save, which calls a model. VS Code key: `acadus.rules.findClaims`.
 
+**When new values break a claim.** `flag` (default) shows the sentences that new numbers make false. `suggest` also asks a model for new wording, which you approve or reject. VS Code key: `acadus.rules.onBroken`.
+
+**Rewrite paragraphs after every regeneration.** Has a model reword each paragraph with a changed number, one call per paragraph. Off by default. VS Code key: `acadus.ai.rewriteOnRegenerate`.
+
 **Knowledge base budget.** The most that one sync or add may spend on models. The default is 5 US dollars. VS Code key: `acadus.knowledgeBase.budgetUsd`.
 
 ## Project file

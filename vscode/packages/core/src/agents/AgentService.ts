@@ -239,6 +239,8 @@ export class AgentServiceImpl implements AgentService {
         durationMs: finishedAt - startedAt,
         inputTokens: result.usage?.inputTokens ?? null,
         outputTokens: result.usage?.outputTokens ?? null,
+        cacheReadTokens: result.usage?.cacheReadTokens ?? null,
+        cacheCreationTokens: result.usage?.cacheCreationTokens ?? null,
         costUsd: result.usage?.costUsd ?? null,
         turns: result.usage?.turns ?? null,
         changedFiles: result.changedFiles ?? null,

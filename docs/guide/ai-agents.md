@@ -67,7 +67,7 @@ Whenever Acadus calls a model itself, it runs a job with a role:
 
 | Role | What it does |
 |---|---|
-| `rewrite` | Rewords a sentence after a number changes |
+| `rewrite` | Rewords a sentence that new numbers make false |
 | `plan` | Drafts a plan from an idea |
 | `implement` | Writes code on a branch |
 | `template-migration` | Moves your paper to another journal template |

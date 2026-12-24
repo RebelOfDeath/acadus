@@ -106,6 +106,8 @@ export interface AgentJob {
   output?: AgentOutput;
   limits?: AgentLimits;
   needs?: AgentCapability[];
+  /** How much the model thinks, for engines that take it. Missing means the engine's own default. */
+  effort?: 'low' | 'medium' | 'high' | null;
   /** Overrides the model the role's settings name. Blank means no override. */
   model?: string | null;
   promptTemplate?: PromptRef | null;
@@ -139,8 +141,12 @@ export type AgentStatus = 'succeeded' | 'failed' | 'timed_out' | 'cancelled' | '
 
 /** Token and cost counts of a job. Kotlin: `AgentUsage`. */
 export interface AgentUsage {
+  /** Input that was neither read from a prompt cache nor written to one. */
   inputTokens?: number | null;
   outputTokens?: number | null;
+  /** Input read from the prompt cache, and input written to it. */
+  cacheReadTokens?: number | null;
+  cacheCreationTokens?: number | null;
   costUsd?: number | null;
   turns?: number | null;
 }
@@ -193,6 +199,8 @@ export interface AgentJobRecord {
   durationMs: number;
   inputTokens?: number | null;
   outputTokens?: number | null;
+  cacheReadTokens?: number | null;
+  cacheCreationTokens?: number | null;
   costUsd?: number | null;
   turns?: number | null;
   changedFiles?: string[] | null;

@@ -79,7 +79,7 @@ Accepted rules are kept in `.acadus/rules.json`, which is committed:
 }
 ```
 
-`rule` is the rule with one space between tokens and `sentence` the SHA-256 of the sentence without comments and with single spaces. The file is sorted and holds one entry per line, so git merges it by line. Moving a sentence to another place or file keeps its entry. Accepting a rule drops the entries of the same rule whose sentence no longer exists. A file that cannot be read (a merge conflict, another schema) counts as no accepted rules, is reported, and is never overwritten.
+`rule` is the rule with regular spacing (`a < min(b, c)`) and `sentence` the SHA-256 of the sentence without comments and with single spaces. The file is sorted and holds one entry per line, so git merges it by line. Moving a sentence to another place or file keeps its entry. Accepting a rule drops the entries of the same rule whose sentence no longer exists. A file that cannot be read (a merge conflict, another schema) counts as no accepted rules, is reported, and is never overwritten.
 
 ## Check text
 
@@ -98,12 +98,27 @@ The jobs have the role `text-check` ([Agents](../ide/agents.md)). Without an eng
 
 The setting **Find claims in the text** (`acadus.rules.findClaims`) is `on-request` by default. With `automatic` Acadus also checks a `.tex` file 3 seconds after you save it and tells you about new findings in one notification. Nothing is written without your approval.
 
+## Suggested wording
+
+A model can propose new wording for a sentence whose rule is broken. It runs when you ask for it: the quick fix **Suggest Wording** on a broken rule, the button of the same name in the notification after a run, the command **Suggest Wording for Broken Claims** (`acadus.suggestWording` in VS Code, `Acadus.SuggestWording` in PyCharm), or the tool `acadus_suggest_wording`.
+
+1. Acadus sends about 15 sentences in a call, as a job of the role `rewrite` with the prompt template `text-wording.system`. A sentence comes with its paragraph, the rules that are false now, the rules that still hold, and the current values (at most 300).
+2. The model answers with the corrected sentence and the rules that state its new claims, as JSON.
+3. Acadus tests the answer. A proposal is refused when a rule in it does not hold or cannot be tested, when it uses an unknown value, types a number into the text, adds a command, changes a citation or a reference, or is more than one sentence. A sentence with a comment inside is left to you. Each sentence without a proposal is named with the reason.
+4. You see the old and the new sentence, each with its rules, and approve or reject it as any other [rewrite](rewrites.md#review). Approving writes the sentence, replaces the broken rules by the new ones and records these as accepted. Rules that still hold stay.
+
+The tests cover the rules and the form of the sentence. Whether the words say what the rules say is for you to judge.
+
+The setting **When new values break a claim** (`acadus.rules.onBroken`) is `flag` by default: a run marks the broken claims and calls no model. With `suggest` the wording is asked for right after a run that breaks a claim, and the review opens. For agents, the proposals of such a run are in `proposedRewrites`. With the backend `none` nothing is sent.
+
+Proposals that an agent applies with `acadus_apply_rewrite` leave the new rules in the state `needs_review`, until `acadus_accept_rules` records the person's agreement.
+
 ## Where results show
 
-- **Editors.** Warnings and hints on the comments in open `.tex` files. After a run that succeeded, one notification lists up to five broken claims, with **Show** to open the first.
+- **Editors.** Warnings and hints on the comments in open `.tex` files. After a run that succeeded, one notification lists up to five broken claims, with **Show** to open the first and **Suggest Wording**.
 - **Terminal.** `acadus status` prints the rules that do not hold with the reason, `--json` has them in `rules`, and `--check` exits with 1 for any rule in a state other than `holds`. `acadus regenerate` ends with the rules that are broken or cannot be tested.
 - **Agents.** `acadus_check_rules` lists every rule with its state, `acadus_status` counts them in `textRules`, and the report of a regeneration lists the broken, untestable and unreadable ones in `ruleProblems`. See [../ide/mcp-tools.md](../ide/mcp-tools.md#text-rules).
 
 ## Implementation
 
-The core is in `vscode/packages/core/src/rules/` and `jetbrains/src/main/kotlin/io/acadus/engine/rules/`. Both run the cases of `vscode/packages/test-fixtures/fixtures/text-rules/cases.json` and `check-cases.json`, so a change of the language changes that file and both implementations together.
+The core is in `vscode/packages/core/src/rules/` and `jetbrains/src/main/kotlin/io/acadus/engine/rules/`. Both run the cases of `cases.json`, `check-cases.json` and `wording-cases.json` in `vscode/packages/test-fixtures/fixtures/text-rules/`, so a change of the language changes that file and both implementations together.

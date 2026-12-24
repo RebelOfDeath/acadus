@@ -231,6 +231,18 @@ export const SETTINGS = defineSettings({
       mcpWritable: true,
     },
   }),
+  'acadus.ai.rewriteOnRegenerate': flag({
+    default: false,
+    scope: 'application',
+    description:
+      'After every regeneration, have a model reread each paragraph that uses a changed value, one call per paragraph. Text rules find the claims that need a new wording without a model.',
+    origin: {
+      kotlin: 'AcadusSettings.rewriteOnRegenerate',
+      mcpKey: 'rewriteOnRegenerate',
+      mcpScope: 'ide',
+      mcpWritable: true,
+    },
+  }),
   'acadus.rules.findClaims': oneOf({
     values: ['on-request', 'automatic'],
     default: 'on-request',
@@ -244,6 +256,22 @@ export const SETTINGS = defineSettings({
     origin: {
       kotlin: 'AcadusSettings.rulesFindClaims',
       mcpKey: 'rulesFindClaims',
+      mcpScope: 'ide',
+      mcpWritable: true,
+    },
+  }),
+  'acadus.rules.onBroken': oneOf({
+    values: ['flag', 'suggest'],
+    default: 'flag',
+    enumDescriptions: [
+      'Show the claims that no longer hold. No model is called.',
+      'Also have a model suggest new wording for each of them, which you approve or reject.',
+    ],
+    scope: 'application',
+    description: 'What happens after a run when new values break a claim that a text rule states.',
+    origin: {
+      kotlin: 'AcadusSettings.rulesOnBroken',
+      mcpKey: 'rulesOnBroken',
       mcpScope: 'ide',
       mcpWritable: true,
     },

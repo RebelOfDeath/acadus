@@ -1,7 +1,7 @@
 {
   "generatedBy": "tools/parity/extract-mcp-tools.mjs",
   "source": "jetbrains/src/main/kotlin/io/acadus/mcp/*Toolset.kt",
-  "toolCount": 80,
+  "toolCount": 81,
   "toolsetCount": 16,
   "serverAddedParameters": [
     {
@@ -6953,7 +6953,7 @@
       "toolset": "AcadusRegenerationToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/RegenerationToolset.kt",
       "kotlinFunction": "regenerate",
-      "description": "Reruns one producer's script, records the run, propagates its new values into the generated values file, and refreshes staleness. When a bound value changes, the AI rewrite backend proposes an updated version of the surrounding paragraph; proposals are returned with ids and never applied automatically (see acadus_apply_rewrite). Pass producerId or artifactId. The run goes through the runner the project's settings name (acadus-exp, or the built-in local runner); each run report says which. With acadus-exp, target names a target from acadus_targets and params overrides declared parameters (name to value); both are errors with the built-in runner. A run on a remote target can take long and waits for it. Runs project code, so the IDE asks the user first unless MCP brave mode is on.",
+      "description": "Reruns one producer's script, records the run, propagates its new values into the generated values file, and refreshes staleness. ruleProblems lists the text rules that the new values break, which are sentences that are false now (see acadus_suggest_wording). Rewrites, when a setting asks for them, are returned with ids and never applied automatically (see acadus_apply_rewrite). Pass producerId or artifactId. The run goes through the runner the project's settings name (acadus-exp, or the built-in local runner); each run report says which. With acadus-exp, target names a target from acadus_targets and params overrides declared parameters (name to value); both are errors with the built-in runner. A run on a remote target can take long and waits for it. Runs project code, so the IDE asks the user first unless MCP brave mode is on.",
       "parameters": [
         {
           "name": "producerId",
@@ -7306,7 +7306,7 @@
       "toolset": "AcadusRegenerationToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/RegenerationToolset.kt",
       "kotlinFunction": "listPendingRewrites",
-      "description": "Lists proposed prose rewrites from earlier regenerations that are not yet applied or discarded.",
+      "description": "Lists proposed prose rewrites from acadus_suggest_wording and earlier regenerations that are not yet applied or discarded.",
       "parameters": [],
       "resultType": "PendingRewrites",
       "resultSchema": {
@@ -7350,7 +7350,7 @@
       "toolset": "AcadusRegenerationToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/RegenerationToolset.kt",
       "kotlinFunction": "applyRewrite",
-      "description": "Applies a proposed prose rewrite to the manuscript, what approving it in the review dialog does. Pass replacementText to apply your own edited version of the passage instead. Skipped, with the reason, if the passage changed since it was proposed.",
+      "description": "Applies a proposed prose rewrite to the manuscript, what approving it in the review dialog does. A proposal from acadus_suggest_wording replaces the sentence together with the rules above it, and those rules then wait for acadus_accept_rules. Pass replacementText to apply your own edited version of the passage instead. Skipped, with the reason, if the passage changed since it was proposed.",
       "parameters": [
         {
           "name": "rewriteId",
@@ -7362,7 +7362,7 @@
           "nullable": false,
           "optional": false,
           "default": null,
-          "description": "Rewrite id from a regeneration result or acadus_list_pending_rewrites."
+          "description": "Rewrite id from acadus_suggest_wording, a regeneration result or acadus_list_pending_rewrites."
         },
         {
           "name": "replacementText",
@@ -8321,7 +8321,7 @@
       "respectsBraveMode": false,
       "proposeApply": null,
       "mutatesProject": false,
-      "callsModel": false,
+      "callsModel": true,
       "notes": "Calls the model of the text-check role. Writes only its cache, .acadus/text-check.json."
     },
     {
@@ -8422,6 +8422,74 @@
       "mutatesProject": true,
       "callsModel": false,
       "notes": "Writes comments into the .tex files, .acadus/rules.json and the cache. The confirmation shows each rule with its sentence."
+    },
+    {
+      "name": "acadus_suggest_wording",
+      "toolset": "AcadusTextRulesToolset",
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "kotlinFunction": "suggestWording",
+      "description": "Has a model suggest new wording for sentences whose rule is broken, about 15 sentences in one call. Each proposal has the corrected sentence and the rules that state its new claims, which Acadus tested: they hold for the current values. Proposals wait as pending rewrites and nothing is written. Show the person each one, then use acadus_apply_rewrite or acadus_discard_rewrite.",
+      "parameters": [
+        {
+          "name": "rules",
+          "kotlinType": "List<RuleRef>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleRef"
+            }
+          },
+          "nullable": false,
+          "optional": true,
+          "default": [],
+          "description": "The broken rules, by file and line as acadus_check_rules returns them; empty means every broken rule."
+        }
+      ],
+      "resultType": "SuggestedWordingInfo",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "#/types/SuggestedWordingInfo"
+      },
+      "resultFields": [
+        {
+          "name": "rewrites",
+          "kotlinType": "List<RewriteInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RewriteInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "failures",
+          "kotlinType": "List<String>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ],
+      "requiresConfirmation": false,
+      "confirmation": null,
+      "respectsBraveMode": false,
+      "proposeApply": null,
+      "mutatesProject": false,
+      "callsModel": true,
+      "notes": "Calls the model of the rewrite role. The proposals live in the memory of the server."
     },
     {
       "name": "acadus_idea_trajectory",
@@ -9298,6 +9366,28 @@
         },
         {
           "name": "outputTokens",
+          "kotlinType": "Long?",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": true,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "cacheReadTokens",
+          "kotlinType": "Long?",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": true,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "cacheCreationTokens",
           "kotlinType": "Long?",
           "jsonSchemaType": "integer",
           "schema": {
@@ -15425,6 +15515,40 @@
           "jsonSchemaType": "string",
           "schema": {
             "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
+    "SuggestedWordingInfo": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/RegenerationToolset.kt",
+      "fields": [
+        {
+          "name": "rewrites",
+          "kotlinType": "List<RewriteInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RewriteInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "failures",
+          "kotlinType": "List<String>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "nullable": false,
           "optional": false,

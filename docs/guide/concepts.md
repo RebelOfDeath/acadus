@@ -50,7 +50,7 @@ Run **Explain Freshness** on any result to see which case applies. Acadus compar
 
 1. **Regenerate** reruns the stale scripts in the right order.
 2. **Propagate** writes the new numbers into the paper and updates the fingerprints.
-3. **Rewrite** proposes new wording around changed numbers. You approve it.
+3. **Check** tests the claims in your text on the new numbers. For a claim that no longer holds, Acadus can propose new wording, and you approve it.
 4. **Compile** builds the PDF.
 
 ## Next

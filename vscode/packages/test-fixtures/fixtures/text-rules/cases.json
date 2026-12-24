@@ -79,7 +79,7 @@
     },
     {
       "rule": "  not   (a+1)*2>=min( b , c ) and a==a ",
-      "canonical": "not ( a + 1 ) * 2 >= min ( b , c ) and a == a",
+      "canonical": "not (a + 1) * 2 >= min(b, c) and a == a",
       "ids": [
         "a",
         "b",
@@ -110,7 +110,7 @@
     },
     {
       "rule": "((a)) < (b)",
-      "canonical": "( ( a ) ) < ( b )",
+      "canonical": "((a)) < (b)",
       "ids": [
         "a",
         "b"

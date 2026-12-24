@@ -42,7 +42,8 @@ have its own `acadus` skill in `.claude/skills/`; it covers the manifest syntax,
    `proposedRewrites`: apply with `acadus_apply_rewrite` (pass `replacementText` for your own wording) or
    discard with `acadus_discard_rewrite`. Proposals live in the server's memory and are lost when it restarts.
    `ruleProblems` lists the text rules the new values break (see below). Start with those: each names a sentence
-   that is now false.
+   that is now false. Reword it yourself together with its rule. When the project has an AI backend,
+   `acadus_suggest_wording` proposes a sentence for each broken rule instead, tested on the values.
 6. **Verify.** `acadus_verify_values` should list no mismatches. `acadus_compile_manuscript` returns LaTeX
    errors with file and line.
 7. **Report.** Each changed value as old and new, the sentences you rewrote and why, and anything left for the
@@ -121,7 +122,7 @@ Ask once, with the concrete choice, and carry on with the rest of the work meanw
 | What produces what, and where is it used? | `acadus_list_producers`, `acadus_list_artifacts`, `acadus_list_bindings` |
 | Rerun | `acadus_regenerate`, `acadus_regenerate_all_stale`, `acadus_propagate_from_outputs` |
 | Proposed rewrites | `acadus_list_pending_rewrites`, `acadus_apply_rewrite`, `acadus_discard_rewrite` |
-| Does the text still say what the values say? | `acadus_check_rules`, `acadus_accept_rules`, `acadus_check_text`, `acadus_apply_rules` |
+| Does the text still say what the values say? | `acadus_check_rules`, `acadus_accept_rules`, `acadus_check_text`, `acadus_apply_rules`, `acadus_suggest_wording` |
 | Add a result | `acadus_detect_artifacts`, `acadus_register_producer`, `acadus_declare_artifact`, `acadus_bind_figure` |
 | Build the PDF | `acadus_compile_manuscript` |
 | Past runs | `acadus_list_runs`, `acadus_read_run_log` |

@@ -42,11 +42,13 @@ The accuracy, the F1 score and the figures that depend on the script now show a 
 
 Put the cursor on `\acadusvalue{acc}`. Use **Regenerate and Propagate** from the quick fix menu in VS Code, or press Alt+Enter in PyCharm with the TeXiFy plugin. Or regenerate everything that is stale, as in step 2.
 
-Acadus reruns `train.py` and writes the new accuracy into `acadus-values.tex`. Your own `.tex` text stays as it is until you approve a rewrite in the next step.
+Acadus reruns `train.py` and writes the new accuracy into `acadus-values.tex`. Your own `.tex` text stays as it is until you approve new wording.
 
-## 6. Approve the reworded sentence
+## 6. Check the text
 
-The sentence "reaches a test accuracy of ..." may no longer read well. Acadus shows the old and the new sentence side by side. Approve or reject it. The number is updated either way.
+The number is up to date, but the words around it may claim something that is no longer true. Click **Check Text** above `main.tex`. A model proposes rules for the claims it finds, and you tick the ones that fit their sentence. After the next run Acadus tests them and marks each claim that no longer holds. **Suggest Wording** on such a claim shows the old and a new sentence side by side, and you approve or reject it. See [Keep claims true](manuscript.md#keep-claims-true).
+
+This step needs an AI backend, by default your Claude Code login. You can skip it.
 
 ## 7. Compile
 

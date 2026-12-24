@@ -52,7 +52,7 @@ describe('ClaudeCliEngineTest', () => {
     const { project, workspace } = await setup();
     const exe = await fakeClaude(project, {
       stdout:
-        '{"is_error":false,"result":"Rewritten.","total_cost_usd":0.02,"num_turns":1,"usage":{"input_tokens":7,"output_tokens":9}}\n',
+        '{"is_error":false,"result":"Rewritten.","total_cost_usd":0.02,"num_turns":1,"usage":{"input_tokens":7,"output_tokens":9,"cache_read_input_tokens":500,"cache_creation_input_tokens":60}}\n',
     });
     const engine = new ClaudeCliEngine(workspace, LOAD_SAFE);
     const handle = engine.submit(completionJob(exe.path), null);
@@ -63,9 +63,46 @@ describe('ClaudeCliEngineTest', () => {
     expect(result.error).toBeUndefined();
     expect(result.status).toBe('succeeded');
     expect(result.text).toBe('Rewritten.');
-    expect(result.usage).toEqual({ inputTokens: 7, outputTokens: 9, costUsd: 0.02, turns: 1 });
+    expect(result.usage).toEqual({
+      inputTokens: 7,
+      outputTokens: 9,
+      cacheReadTokens: 500,
+      cacheCreationTokens: 60,
+      costUsd: 0.02,
+      turns: 1,
+    });
     expect(events).toContainEqual({ type: 'text', text: 'Rewritten.' });
     expect(events.some((event) => event.type === 'usage')).toBe(true);
+  });
+
+  it('takes the answer to a schema from structured_output', async () => {
+    const { project, workspace } = await setup();
+    const exe = await fakeClaude(project, {
+      stdout: '{"is_error":false,"result":"done","structured_output":{"findings":[]}}\n',
+    });
+    const result = await new ClaudeCliEngine(workspace, LOAD_SAFE)
+      .submit(completionJob(exe.path), null)
+      .wait({ timeoutMs: 120_000 });
+    expect(result.text).toBe('{"findings":[]}');
+  });
+
+  it('runs without the lean flags on a Claude Code that does not know them, and remembers it', async () => {
+    const { project, workspace } = await setup();
+    const exe = await fakeClaude(project, {
+      stdout: '{"result":"ok"}\n',
+      body: `if (args.includes('--safe-mode') || args.includes('--bare')) { process.stderr.write("error: unknown option '--safe-mode'"); process.exit(1); } `,
+    });
+    const engine = new ClaudeCliEngine(workspace, LOAD_SAFE);
+    const job = completionJob(exe.path, { effort: 'low', prompt: '--effort' });
+    // Two at once: the second starts before the first one is refused.
+    const run = () => engine.submit(job, null).wait({ timeoutMs: 120_000 });
+    const results = [...(await Promise.all([run(), run()])), await run()];
+    expect(results.map((result) => result.status)).toEqual(Array(3).fill('succeeded'));
+    const plain = (await exe.invocations()).filter(({ args }) => !args.includes('--safe-mode'));
+    expect(plain).toHaveLength(3);
+    const calls = [undefined, ...plain];
+    expect(calls[1]?.args.slice(0, 2)).toEqual(['-p', '--effort']);
+    expect(calls[1]?.args.filter((arg) => arg === '--effort')).toHaveLength(1);
   });
 
   it('puts the prompt, the flags and the job environment on the real command', async () => {

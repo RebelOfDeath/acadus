@@ -40,11 +40,12 @@ The graph and fingerprints live in `.acadus/graph.json` (see [concepts.md](conce
 `Regenerate and Propagate` (the editor quick fix, the Provenance view menu and `acadus_regenerate`) runs one producer through the configured runner (see [running-producers.md](running-producers.md)). The steps after a successful run:
 
 1. Compute the new output hashes and the new formatted values.
-2. Find the values that changed and had a previous rendered text, and ask the AI backend for a rewrite proposal for each affected paragraph (see [rewrites.md](rewrites.md)).
+2. Find the values that changed and had a previous rendered text, and, when the setting `acadus.ai.rewriteOnRegenerate` is on (it is off by default), ask the AI backend for a rewrite proposal for each affected paragraph (see [rewrites.md](rewrites.md)).
 3. Write the generated values file, if the manuscript has any bindings.
 4. Record the fingerprint: the inputs hash, the output hashes, the commit, the time and the dirty flag.
 5. Rebuild the graph and recompute staleness for all artifacts.
 6. Tell PDF sync that values were written. In `notify` mode it offers a compile, in `auto` mode it compiles, and in `off` mode it does nothing. A PDF sync error never fails propagation.
+7. Test the [text rules](text-rules.md) of the manuscript and name the claims that no longer hold. No model is called, unless the setting `acadus.rules.onBroken` is `suggest`.
 
 If the run fails, nothing is propagated and no fingerprint is recorded. A timeout names the setting to raise: `<id> timed out after N s` with the hint `Raise acadus.execution.timeoutSeconds in the Settings editor if the script needs longer.` A cancel reports `<id> was cancelled`.
 

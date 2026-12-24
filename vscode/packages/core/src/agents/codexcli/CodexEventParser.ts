@@ -52,6 +52,7 @@ export class CodexEventParser {
   private turnCompleted = false;
   private failure: string | null = null;
   private input = 0;
+  private cached = 0;
   private output = 0;
   private haveUsage = false;
   /** Also tried when a reported path is absolute, for a work folder behind a symbolic link. */
@@ -161,20 +162,25 @@ export class CodexEventParser {
     return file;
   }
 
-  /** `input_tokens` in a `turn.completed` block includes the cached ones; the cached ones are not counted as input here. */
+  /** `input_tokens` in a `turn.completed` block includes the cached ones; the cached ones are counted apart. */
   private onUsage(usage: Json): void {
     const total = long(usage, 'input_tokens') ?? 0;
     const cached = long(usage, 'cached_input_tokens') ?? 0;
     this.input += Math.max(total - cached, 0);
+    this.cached += cached;
     this.output += long(usage, 'output_tokens') ?? 0;
     this.haveUsage = true;
-    const update: AgentUsage = { inputTokens: this.input, outputTokens: this.output };
+    const update: AgentUsage = {
+      inputTokens: this.input,
+      outputTokens: this.output,
+      cacheReadTokens: this.cached,
+    };
     this.handle.emit({ type: 'usage', usage: update });
   }
 
   result(exitCode: number | null, stderr: string): AgentResult {
     const usage: AgentUsage | null = this.haveUsage
-      ? { inputTokens: this.input, outputTokens: this.output }
+      ? { inputTokens: this.input, outputTokens: this.output, cacheReadTokens: this.cached }
       : null;
     const files = this.changed.size > 0 ? [...this.changed] : null;
     if (this.turnCompleted && this.lastMessage !== null) {

@@ -93,7 +93,7 @@ describe('CodexCliEngineTest', () => {
     expect(result.error).toBeUndefined();
     expect(result.status).toBe('succeeded');
     expect(result.text).toBe('Done.');
-    expect(result.usage).toEqual({ inputTokens: 60, outputTokens: 9 });
+    expect(result.usage).toEqual({ inputTokens: 60, outputTokens: 9, cacheReadTokens: 40 });
     expect(result.changedFiles).toEqual(['main.tex']);
     expect(events.filter((e) => e.type === 'tool-call' && e.tool === 'shell')).toHaveLength(1);
     expect(events).toContainEqual({ type: 'tool-call', tool: 'kb.search', detail: '' });
@@ -278,7 +278,7 @@ setTimeout(() => {
     const result = await new CodexCliEngine(workspace, LOAD_SAFE)
       .submit(completionJob(exe.path), null)
       .wait({ timeoutMs: 120_000 });
-    expect(result.usage).toEqual({ inputTokens: 6, outputTokens: 3 });
+    expect(result.usage).toEqual({ inputTokens: 6, outputTokens: 3, cacheReadTokens: 13 });
   });
 
   it('testTurnFailedReportsTheUnwrappedApiError', async () => {

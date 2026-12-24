@@ -44,9 +44,9 @@ then `CLAUDE_PROJECT_DIR`, then the nearest folder at or above the current one t
 (`init` uses the current folder). `setup overleaf` reads the git token from `ACADUS_OVERLEAF_TOKEN`. `acadus <command> --help` and `acadus --help` list the options.
 
 `regenerate` uses acadus-exp when it is installed and the built-in local runner otherwise. Set
-`ACADUS_RUNNER_DEFAULT=built-in` or `acadus-exp` to choose. When a changed value sits in a sentence, the
-engine proposes a rewrite of that sentence. Pass `--apply-rewrites` to apply each proposal, or answer the
-question on a terminal. `--no-ai` replaces only the value and calls no model.
+`ACADUS_RUNNER_DEFAULT=built-in` or `acadus-exp` to choose. It ends with the text
+rules that the new values break. When a setting asks for rewrites, pass `--apply-rewrites` to apply each
+proposal, or answer the question on a terminal. `--no-ai` replaces only the value and calls no model.
 
 Exit code 0 means success, 1 means the work failed or `--check` found something, and 2 means the command line was wrong.
 
@@ -61,7 +61,7 @@ The Claude Code plugin in this repository does this for you and adds skills and 
 
 ### Tools served by `acadus mcp`
 
-`acadus mcp` serves 69 tools, and 75 with `@acadus-io/tikz`. They are the 86 tools of the VS Code extension's MCP server under the same names,
+`acadus mcp` serves 70 tools, and 76 with `@acadus-io/tikz`. They are the 87 tools of the VS Code extension's MCP server under the same names,
 with the same arguments and the same results, including, with that package, 6 `acadus_tikz_*` tools for TikZ figures that the
 JetBrains plugin does not have, and except these 11, which need an editor or belong to the IDE's own agent runner:
 
@@ -78,7 +78,7 @@ JetBrains plugin does not have, and except these 11, which need an editor or bel
 Two defaults differ from the IDE because the client is an agent with its own approval step. Brave mode is on, so
 tools that run code do not ask a second time. Prose rewrites are plain value substitutions, so the agent writes
 the prose. Set `ACADUS_MCP_BRAVE_MODE=false` to have the server ask through MCP elicitation instead, and
-`ACADUS_AI_BACKEND=claude-cli` to let Acadus call a model for rewrites. Changing a setting that chooses which
+`ACADUS_AI_BACKEND=claude-cli` to let Acadus call a model for text checks and suggested wording. Changing a setting that chooses which
 program runs always needs the person to answer a question or to edit the settings file.
 
 ## Settings

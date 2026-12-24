@@ -8,9 +8,12 @@ import type { AcadusWorkspace } from '../contracts/workspace';
 import { executionSucceeded } from '../model/execution';
 import type { PropagationResult, ProposedRewrite } from '../model/propagation';
 import { tryApplyRewrite } from '../propagation/applyRewrite';
+import { modelAllowed } from '../rules/modelCall';
+import { TextRuleServiceKey } from '../rules/TextRuleService';
+import { WordingServiceKey } from '../rules/WordingService';
 import { type McpSession, McpSessionKey } from './McpSession';
 import { ProvenanceOps, type StaleArtifactInfo, unknownProducer } from './ProvenanceOps';
-import { type RuleInfo, TextRulesOps } from './TextRulesOps';
+import { type RuleInfo, type RuleRef, TextRulesOps } from './TextRulesOps';
 import { lineOf, relativize, requireAcadusProject, tail, toolError } from './support';
 
 /** Kotlin: `ProducerRunReport`. The last four fields are optional in Kotlin and always written here. */
@@ -54,6 +57,13 @@ export interface RegenerationReport {
 /** Kotlin: `PendingRewrites`. */
 export interface PendingRewrites {
   rewrites: RewriteInfo[];
+}
+
+/** Kotlin: `SuggestedWordingInfo`. */
+export interface SuggestedWordingInfo {
+  rewrites: RewriteInfo[];
+  /** Sentences that got no proposal, as `file:line: why`. */
+  failures: string[];
 }
 
 /** Kotlin: `RewriteDecision`. */
@@ -162,6 +172,65 @@ export class RegenerationOps {
     return await this.report([result]);
   }
 
+  /** Suggest wording for the broken rules `refs` name, or for all of them, and park the proposals for a decision. */
+  async suggestWording(
+    refs: readonly RuleRef[],
+    operation: Operation,
+  ): Promise<SuggestedWordingInfo> {
+    await requireAcadusProject(this.workspace);
+    if (refs.length > 0) {
+      const { rules } = await this.workspace.get(TextRuleServiceKey).check();
+      for (const ref of refs) {
+        const rule = rules.find((r) => r.file === ref.file && r.line === ref.line);
+        if (rule?.state !== 'broken') {
+          toolError(
+            `No broken rule at ${ref.file}:${ref.line}. acadus_check_rules lists the rules.`,
+          );
+        }
+      }
+    }
+    const { rewrites, failures } = await this.workspace
+      .get(WordingServiceKey)
+      .suggest(
+        (rule) =>
+          refs.length === 0 || refs.some((r) => r.file === rule.file && r.line === rule.line),
+        operation,
+      );
+    return { rewrites: await this.park(rewrites), failures: [...failures] };
+  }
+
+  /** Keep proposals for a decision. A new proposal for a sentence takes the place of the one that waits. */
+  private async park(rewrites: readonly ProposedRewrite[]): Promise<RewriteInfo[]> {
+    for (const [id, waiting] of this.session.pendingRewrites()) {
+      const again = rewrites.some(
+        (rewrite) =>
+          rewrite.manuscriptPath === waiting.manuscriptPath &&
+          rewrite.originalSentence === waiting.originalSentence,
+      );
+      if (again) this.session.removeRewrite(id);
+    }
+    const infos: RewriteInfo[] = [];
+    for (const [id, rewrite] of this.session.addRewrites(rewrites)) {
+      infos.push(await this.rewriteInfo(id, rewrite));
+    }
+    return infos;
+  }
+
+  /** With the setting `suggest`, wording for the claims that a run broke. A failed call leaves them in `ruleProblems`. */
+  private async wordingAfterRun(): Promise<RewriteInfo[]> {
+    if (this.workspace.platform.settings.get('acadus.rules.onBroken') !== 'suggest') return [];
+    if (!(await modelAllowed(this.workspace))) return [];
+    try {
+      const { rewrites } = await this.workspace.get(WordingServiceKey).suggest();
+      return await this.park(rewrites);
+    } catch (error) {
+      this.workspace.platform.log.warn(
+        `Suggesting wording failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return [];
+    }
+  }
+
   async pendingRewrites(): Promise<PendingRewrites> {
     const rewrites: RewriteInfo[] = [];
     for (const [id, rewrite] of this.session.pendingRewrites()) {
@@ -228,6 +297,7 @@ export class RegenerationOps {
     }
     const proposedRewrites: RewriteInfo[] = [];
     for (const [id, rewrite] of stored) proposedRewrites.push(await this.rewriteInfo(id, rewrite));
+    if (runs.some((run) => run.succeeded)) proposedRewrites.push(...(await this.wordingAfterRun()));
     return {
       runs,
       proposedRewrites,
