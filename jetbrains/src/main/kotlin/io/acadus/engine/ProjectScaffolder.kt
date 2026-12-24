@@ -266,6 +266,7 @@ follow the `acadus` skill (`.claude/skills/acadus/SKILL.md`) when creating or ed
 .acadus/agent-jobs/
 .acadus/graph.json
 .acadus/latex-state.json
+.acadus/text-check.json
 .acadus/migration-shadow/
 """.trimIndent()
 
