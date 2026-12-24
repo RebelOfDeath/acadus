@@ -5,7 +5,7 @@ and each plugin is a folder here.
 
 | Plugin | What it adds | It needs |
 |---|---|---|
-| `acadus` | The `acadus` MCP server, the skills `acadus`, `citations`, `tikz-diagrams`, `figure-options`, `plain-writing` and `style-counts`, and the commands `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer and the Acadus CLI (`npm install -g @acadus-io/cli`, with `@acadus-io/tikz` added for the TikZ tools). The server uses the plugin option "Acadus command", else `acadus` on your `PATH`, else `npx -y @acadus-io/cli`. The `citations` skill also needs `acadus-kb` 3.0.0 or later (`uv tool install acadus-kb`). |
+| `acadus` | The `acadus` MCP server, the skills `acadus`, `citations`, `tikz-diagrams`, `figure-options`, `plain-writing` and `style-counts`, and the commands `/acadus:setup`, `/acadus:init`, `/acadus:status`, `/acadus:regenerate`. | Node 20 or newer and the Acadus CLI (`npm install -g @acadus-io/cli`, with `@acadus-io/tikz` added for the TikZ tools). The server uses the plugin option "Acadus command", else `acadus` on your `PATH`, else `npx -y @acadus-io/cli`. The `citations` skill also needs `acadus-kb` 3.0.0 or later (`uv tool install acadus-kb`). |
 | `acadus-pane` | A pane next to the chat in the Claude desktop app with tabs for results, runs, citations, Overleaf, experiments and the knowledge base, and `/acadus` to open it. See [acadus-pane/README.md](acadus-pane/README.md). | The Claude desktop app and the `acadus` command on your `PATH` (`npm install -g @acadus-io/cli`). |
 | `acadus-kb` | The `acadus-kb` MCP server and the skill for answering from your paper knowledge base. | `acadus-kb` on your `PATH` (`uv tool install acadus-kb`). Asks for the knowledge base folder when you enable it. |
 | `acadus-exp` | The `acadus-exp` MCP server and a skill for running experiments and reading results. | `acadus-exp` with its MCP extra (`uv tool install 'acadus-exp[mcp]'`). |
@@ -24,7 +24,7 @@ In Claude Code:
 /plugin install overleaf@acadus
 ```
 
-Install the ones you use. Then open a project that has a `.acadus/` folder, or run `/acadus:init` in a folder
+Install the ones you use. Then open a project that has a `.acadus/` folder, or run `/acadus:setup` in a folder
 that has none.
 
 ## Layout

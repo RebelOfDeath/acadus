@@ -158,6 +158,11 @@ stays in the background.
   `claude plugin validate claude/acadus-pane` and `claude plugin test claude/acadus-pane`. The MCP servers are the ones the packages ship
   (`acadus mcp`, `acadus-kb serve mcp`, `acadus-exp serve mcp`) and Overleaf's own server.
 
+- The features that every surface lists (the first screen of both IDEs, the VS Code walkthrough, `acadus setup`
+  and `/acadus:setup`) are in one file, `jetbrains/src/main/resources/setup/features.json`. After an edit run
+  `python3 scripts/sync-setup-catalogue.py`, then `npm run generate -w packages/extension` in `vscode/` and
+  `python3 scripts/sync-codex-plugins.py`. CI and the tests of each surface fail when one is stale.
+
 ### codex/ (Codex plugins)
 
 - Generated. `python3 scripts/sync-codex-plugins.py` writes `codex/*/plugin.json`, `mcp.json`, `skills/`,

@@ -28,7 +28,7 @@ The marketplace has four plugins:
 
 | Plugin | What it adds |
 |---|---|
-| `acadus` | Provenance tools, and the commands `/acadus:init`, `/acadus:status` and `/acadus:regenerate` |
+| `acadus` | Provenance tools, and the commands `/acadus:setup`, `/acadus:init`, `/acadus:status` and `/acadus:regenerate` |
 | `acadus-kb` | Questions about your papers. Needs `acadus-kb` installed (see below) |
 | `acadus-exp` | Experiment tools. Needs `acadus-exp` installed |
 | `overleaf` | Overleaf's own MCP server, see [Overleaf](overleaf.md) |

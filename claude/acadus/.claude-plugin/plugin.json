@@ -2,7 +2,7 @@
   "name": "acadus",
   "displayName": "Acadus",
   "version": "3.2.0",
-  "description": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, skills for TikZ figures and for plain writing, and the commands /acadus:init, /acadus:status and /acadus:regenerate.",
+  "description": "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a skill for the regenerate and review loop, skills for TikZ figures and for plain writing, and the commands /acadus:setup, /acadus:init, /acadus:status and /acadus:regenerate.",
   "author": {
     "name": "Roham Koohestani",
     "url": "https://acadus.io"

@@ -23,7 +23,7 @@ Install only the plugins you need. Run `/reload-plugins` or restart Claude Code 
 
 | Plugin | Folder | MCP server | Skills | Commands | Needs |
 |---|---|---|---|---|---|
-| `acadus` | `claude/acadus` | `acadus`, started by `bin/acadus-mcp.mjs` as `acadus mcp --project ${CLAUDE_PROJECT_DIR}` | `acadus`, `citations` | `/acadus:init`, `/acadus:status`, `/acadus:regenerate` | Node 20 or later and the Acadus CLI (`npm install -g @acadus-io/cli`). For `citations`, the `acadus-kb` program. |
+| `acadus` | `claude/acadus` | `acadus`, started by `bin/acadus-mcp.mjs` as `acadus mcp --project ${CLAUDE_PROJECT_DIR}` | `acadus`, `citations` | `/acadus:setup`, `/acadus:init`, `/acadus:status`, `/acadus:regenerate` | Node 20 or later and the Acadus CLI (`npm install -g @acadus-io/cli`). For `citations`, the `acadus-kb` program. |
 | `acadus-kb` | `claude/acadus-kb` | `acadus-kb`, started as `acadus-kb serve mcp` with `ACADUS_KB_ROOT` set to the knowledge base folder | `acadus-kb` | none | `acadus-kb` installed and on `PATH` (`uv tool install acadus-kb`). Claude Code asks for the knowledge base folder when the plugin is enabled (`kb_path`). |
 | `acadus-exp` | `claude/acadus-exp` | `acadus-exp`, started as `acadus-exp --project ${CLAUDE_PROJECT_DIR} serve mcp` | `acadus-exp` | none | `acadus-exp` installed with its `mcp` extra (`uv tool install 'acadus-exp[mcp]'`). |
 | `overleaf` | `claude/overleaf` | `overleaf`, Overleaf's own server at `https://mcp.overleaf.com/mcp` (HTTP) | `overleaf` | none | An individual Overleaf premium plan. See [Overleaf MCP](overleaf-mcp.md). |
@@ -54,6 +54,7 @@ Commands:
 
 | Command | What it does |
 |---|---|
+| `/acadus:setup [name]` | Runs `acadus setup --json` and asks what the person wants to do, or takes the part named. Then it sets up that part alone. The table of parts in the command is written by `scripts/sync-setup-catalogue.py` from `jetbrains/src/main/resources/setup/features.json`. |
 | `/acadus:init [template]` | Stops with the install steps when the CLI is missing, shows a dry run of `acadus_initialize_project`, creates the project after confirmation, detects artifacts in the project's scripts, and registers the confirmed ones. |
 | `/acadus:status` | Calls `acadus_status` and `acadus_verify_values`, then reports stale results by producer with reasons, mismatching values, problems and the PDF state, or one line when all is current. Regenerates nothing. |
 | `/acadus:regenerate [ids]` | Says which producers will run (and asks for slow, paid or remote ones), runs the named producers or everything stale, checks the sentences listed in `valueChanges`, settles proposed rewrites and compiles. |

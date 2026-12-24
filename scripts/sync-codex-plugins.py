@@ -73,7 +73,7 @@ PLUGINS: dict[str, dict] = {
         "short": "Keep a LaTeX paper in step with the code behind its numbers",
         "description": (
             "Keeps a LaTeX manuscript in step with the code that produced its results: the Acadus MCP server, a "
-            "skill for the regenerate and review loop, skills for TikZ figures and for plain writing, and the skills acadus:init, "
+            "skill for the regenerate and review loop, skills for TikZ figures and for plain writing, and the skills acadus:setup, acadus:init, "
             "acadus:status and acadus:regenerate. Needs Node 20 or newer and the acadus command (npm install -g @acadus-io/cli)."
         ),
         "mcp": {
@@ -87,6 +87,11 @@ PLUGINS: dict[str, dict] = {
         "bin": ["acadus-mcp.mjs"],
         "skills": ["acadus", "citations", "tikz-diagrams", "figure-options", "plain-writing", "style-counts"],
         "commands": {
+            "setup": (
+                "Show what Acadus can do in this folder with the state of each part, and set up one part. Use when "
+                "the person asks what Acadus offers, how to start, or how to begin with one part such as "
+                "references, figures, papers, experiments or Overleaf."
+            ),
             "init": (
                 "Set up Acadus in the current folder with a manifest, a manuscript from a venue template and the "
                 "agent instructions. Use when the person asks to start or initialize an Acadus project, in a "
@@ -146,6 +151,14 @@ SUBSTITUTIONS: list[tuple[str, str, str, str]] = [
         PROJECT_PATH,
     ),
     ("acadus", "skills/acadus/SKILL.md", "`/acadus:init`", "`$acadus:init`"),
+    (
+        "acadus",
+        "skills/setup/SKILL.md",
+        'If "$ARGUMENTS" names a feature or describes one, take that one.',
+        "If the person named a feature or described one, take that one.",
+    ),
+    ("acadus", "skills/setup/SKILL.md", "/acadus:init", "`$acadus:init`"),
+    ("acadus", "skills/setup/SKILL.md", "/acadus:regenerate", "`$acadus:regenerate`"),
     (
         "acadus",
         "skills/init/SKILL.md",

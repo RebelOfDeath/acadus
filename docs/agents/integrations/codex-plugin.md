@@ -23,12 +23,12 @@ Install only the plugins you need. `codex plugin list` shows them with their sta
 
 | Plugin | Folder | MCP server | Skills | Needs |
 |---|---|---|---|---|
-| `acadus` | `codex/acadus` | `acadus`, declared in `mcp.json`, started as `node ${PLUGIN_ROOT}/bin/acadus-mcp.mjs` | `acadus:acadus`, `acadus:citations`, `acadus:init`, `acadus:status`, `acadus:regenerate` | Node 20 or later on `PATH` and the Acadus CLI (`npm install -g @acadus-io/cli`). For `citations`, the `acadus-kb` program. |
+| `acadus` | `codex/acadus` | `acadus`, declared in `mcp.json`, started as `node ${PLUGIN_ROOT}/bin/acadus-mcp.mjs` | `acadus:acadus`, `acadus:citations`, `acadus:setup`, `acadus:init`, `acadus:status`, `acadus:regenerate` | Node 20 or later on `PATH` and the Acadus CLI (`npm install -g @acadus-io/cli`). For `citations`, the `acadus-kb` program. |
 | `acadus-kb` | `codex/acadus-kb` | none in the plugin. Register `acadus-kb` yourself (below). | `acadus-kb:acadus-kb` | `acadus-kb` on `PATH` (`uv tool install acadus-kb`). |
 | `acadus-exp` | `codex/acadus-exp` | none in the plugin. Register `acadus-exp` yourself (below). | `acadus-exp:acadus-exp` | `acadus-exp` with its `mcp` extra (`uv tool install 'acadus-exp[mcp]'`). |
 | `overleaf` | `codex/overleaf` | `overleaf`, Overleaf's own server at `https://mcp.overleaf.com/mcp` (`streamable-http`) | `overleaf:overleaf` | An individual Overleaf premium plan. Overleaf decides which clients may sign in, and a Codex sign-in has not been tested. `codex mcp login overleaf` starts it. |
 
-Codex lists plugin skills as `<plugin>:<skill>`. Type `$` in the composer to pick one, for example `acadus:status`. The three commands of the Claude Code plugin (`/acadus:init`, `/acadus:status`, `/acadus:regenerate`) are skills here, since Codex plugins have no commands. They take no arguments: name a template or ids in the same message instead.
+Codex lists plugin skills as `<plugin>:<skill>`. Type `$` in the composer to pick one, for example `acadus:status`. The four commands of the Claude Code plugin (`/acadus:setup`, `/acadus:init`, `/acadus:status`, `/acadus:regenerate`) are skills here, since Codex plugins have no commands. They take no arguments: name a template or ids in the same message instead.
 
 ## How Codex starts plugin servers
 
@@ -54,7 +54,7 @@ codex mcp add acadus -- acadus mcp
 codex mcp add acadus -- node /path/to/acadus/vscode/packages/cli/dist/acadus.cjs mcp   # a build of your own
 ```
 
-The skills `acadus:acadus`, `acadus:citations`, `acadus:tikz-diagrams`, `acadus:figure-options`, `acadus:plain-writing` and `acadus:style-counts` are the Claude Code skills. The skills `acadus:init`, `acadus:status` and `acadus:regenerate` are the Claude Code commands, with front matter for a skill and the wording changed where a command took arguments.
+The skills `acadus:acadus`, `acadus:citations`, `acadus:tikz-diagrams`, `acadus:figure-options`, `acadus:plain-writing` and `acadus:style-counts` are the Claude Code skills. The skills `acadus:setup`, `acadus:init`, `acadus:status` and `acadus:regenerate` are the Claude Code commands, with front matter for a skill and the wording changed where a command took arguments.
 
 ## The acadus-kb and acadus-exp plugins
 
