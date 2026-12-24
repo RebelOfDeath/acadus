@@ -144,6 +144,7 @@ describe('ProjectScaffolder', () => {
       '.acadus/acadus.conf',
       '.claude/skills/acadus/SKILL.md',
       'CLAUDE.md',
+      'AGENTS.md',
       'paper/main.tex',
       'paper/acadus.sty',
       'scripts/example_producer.py',
@@ -632,5 +633,47 @@ describe('initialize texts', () => {
     );
     expect(initializeSummaryText({ created: ['a'], skipped: [] })).toBe('Created 1 item(s).');
     expect(initializeSummaryText({ created: [], skipped: [] })).toBe('Nothing to create.');
+  });
+});
+
+describe('ProjectScaffolder for a project that already has something', () => {
+  it('testKeepsAManuscriptUnderAnotherName', async () => {
+    const p = await projects.create(undefined, {
+      files: { 'thesis/thesis.tex': '\\documentclass{book}\n', 'thesis/intro.tex': 'Hi\n' },
+    });
+    const result = await scaffold(p.dir, 'thesis');
+    expect(result.skipped).toContain('thesis/thesis.tex');
+    expect(await exists(p.dir, 'thesis/main.tex')).toBe(false);
+    expect(await exists(p.dir, 'thesis/acadus.sty')).toBe(true);
+  });
+
+  it('testCreatesMainTexNextToFilesWithoutADocumentClass', async () => {
+    const p = await projects.create(undefined, {
+      files: { 'paper/notes.tex': '% \\documentclass{article}\nHi\n' },
+    });
+    expect((await scaffold(p.dir)).created).toContain('paper/main.tex');
+  });
+
+  it('testManuscriptInTheProjectFolder', async () => {
+    const p = await projects.create(undefined, {
+      files: { 'main.tex': '\\documentclass{article}\n' },
+    });
+    const result = await scaffold(p.dir, '.');
+    expect(result.created).toContain('acadus.sty');
+    expect(result.skipped).toContain('main.tex');
+    expect(result.created.some((item) => item.startsWith('.gitkeep'))).toBe(false);
+  });
+
+  it('testWithoutAManuscriptOnlyTheProjectFilesAreCreated', async () => {
+    const p = await projects.create();
+    const result = await scaffold(p.dir, 'paper', { manuscript: false });
+    expect(result.created).toEqual(['.acadus/manifest.yaml', '.acadus/acadus.conf', '.gitignore']);
+  });
+
+  it('testAgentsMdGetsTheSectionOnce', async () => {
+    const p = await projects.create(undefined, { files: { 'AGENTS.md': '# Rules\n' } });
+    expect((await scaffold(p.dir)).created).toContain('AGENTS.md (appended)');
+    expect(await read(p.dir, 'AGENTS.md')).toBe(`# Rules\n\n${ACADUS_CLAUDE_MD_SNIPPET}\n`);
+    expect((await scaffold(p.dir)).skipped).toContain('AGENTS.md');
   });
 });

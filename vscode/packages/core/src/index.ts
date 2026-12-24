@@ -35,3 +35,4 @@ export * from './ideation';
 export * from './exec';
 export * from './exp';
 export * from './ops';
+export * from './setup';

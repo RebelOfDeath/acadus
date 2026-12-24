@@ -22,6 +22,7 @@ import {
   registerReferencesServices,
   registerRunFormatServices,
   registerScaffoldServices,
+  registerSetupServices,
   registerSkillServices,
   registerStalenessServices,
   registerTikzServices,
@@ -103,6 +104,7 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerReferencesServices,
   registerOverleafServices,
   registerScaffoldServices,
+  registerSetupServices,
   registerMigrationServices,
   registerSkillServices,
   // C8: implementation records, plans and flows. Its stand-in manifest reader is left out; C2's is used.

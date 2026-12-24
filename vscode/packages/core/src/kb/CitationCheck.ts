@@ -1,6 +1,7 @@
 import type { AcadusWorkspace, Operation } from '../contracts';
 import { NO_OPERATION } from '../contracts';
 import { BibSyncServiceKey } from '../references/BibSyncService';
+import { projectBibFiles } from '../references/projectBibFiles';
 import type { CiteCheckReport } from './CiteCheckReport';
 import { KnowledgeBaseError } from './errors';
 import { KnowledgeBaseServiceKey } from './KnowledgeBaseService';
@@ -9,11 +10,15 @@ import { KnowledgeBaseServiceKey } from './KnowledgeBaseService';
 export const NO_BIBLIOGRAPHY =
   'No bibliography found. Declare the .bib file with \\bibliography{} or \\addbibresource{} in the root document.';
 
-/** The `.bib` file the manuscript's root document declares first, else the Zotero bibliography file; `undefined` when neither exists. */
+/**
+ * The `.bib` file the manuscript's root document declares first, else the Zotero bibliography file, else the first
+ * `.bib` file in the project; `undefined` when there is none.
+ */
 export async function manuscriptBibliography(
   workspace: AcadusWorkspace,
 ): Promise<string | undefined> {
-  return (await workspace.get(BibSyncServiceKey).bibliographyFiles())[0];
+  const declared = (await workspace.get(BibSyncServiceKey).bibliographyFiles())[0];
+  return declared ?? (await projectBibFiles(workspace))[0];
 }
 
 /**

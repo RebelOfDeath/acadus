@@ -164,16 +164,18 @@ describe('Check Citations: acadus-kb cite-check', () => {
     ]);
   });
 
-  it('finds the bibliography the way the old action did: the declared file, else the Zotero file', async () => {
-    const { t, fake } = await setup();
-    // No root document and no references.bib: nothing is declared.
+  it('finds the bibliography the way the old action did: the declared file, else the Zotero file, else any', async () => {
+    const { t, fake, bib } = await setup();
+    // No root document and no references.bib: nothing is declared, so the project's own .bib file is used.
+    expect((await runCitationCheck(t.workspace)).file).toBe(bib);
+    await rm(bib);
     expect((await rejection(runCitationCheck(t.workspace))).message).toBe(NO_BIBLIOGRAPHY);
     const zotero = path.join(t.root, t.settings.get('acadus.manuscript.root'), 'references.bib');
     await mkdir(path.dirname(zotero), { recursive: true });
     await writeFile(zotero, BIB);
     const { file } = await runCitationCheck(t.workspace);
     expect(file).toBe(zotero);
-    expect((await checks(fake)).length).toBe(1);
+    expect((await checks(fake)).length).toBe(2);
   });
 
   it('turns a usage error into a message with acadus-kb own words', async () => {

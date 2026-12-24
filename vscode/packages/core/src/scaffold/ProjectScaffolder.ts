@@ -43,6 +43,11 @@ export interface ScaffoldOptions {
   gitignoreArtifacts?: boolean;
   /** A template id; unknown ids mean Plain. Default `plain`. */
   paperTemplate?: string;
+  /**
+   * Set up the manuscript and the instructions for agents. Default true. Without them the project gets the
+   * manifest, the configuration file and the `.gitignore` entries, which is all that experiments need.
+   */
+  manuscript?: boolean;
 }
 
 /** What a scaffold did: paths relative to the project (`<rel>/` for a folder, `<rel> (appended)` for an append, ...). */
@@ -78,6 +83,19 @@ function splitLines(text: string): string[] {
   return text.split(/\r\n|\n|\r/);
 }
 
+/** The first `.tex` file with `\\documentclass` in `dir` itself, `main.tex` before the others. */
+async function rootDocumentIn(fs: FileSystem, dir: string): Promise<string | undefined> {
+  const names = (await fs.readDir(dir).catch(() => []))
+    .filter((entry) => entry.type === 'file' && entry.name.endsWith('.tex'))
+    .map((entry) => entry.name)
+    .sort((a, b) => (a === 'main.tex' ? -1 : b === 'main.tex' ? 1 : a < b ? -1 : 1));
+  for (const name of names) {
+    if (name === 'main.tex') return name;
+    if (/^[^%\n]*\\documentclass/m.test(await fs.readText(path.join(dir, name)))) return name;
+  }
+  return undefined;
+}
+
 /** What `scaffoldProject` needs from the platform. */
 export interface ScaffoldPlatform {
   readonly fs: FileSystem;
@@ -90,8 +108,8 @@ export interface ScaffoldPlatform {
  * command and the dry run use it. Kotlin: `ProjectScaffolder.scaffold`.
  *
  * Order of work and result strings are the Kotlin ones: the folders, `.acadus/manifest.yaml`,
- * `.acadus/acadus.conf`, the `acadus` skill and its `CLAUDE.md`
- * section, the manuscript (plain skeleton or venue files, style skill and snippet), `acadus.sty`, the example
+ * `.acadus/acadus.conf`, the `acadus` skill and its section in `CLAUDE.md`
+ * and `AGENTS.md`, the manuscript (plain skeleton or venue files, style skill and snippet), `acadus.sty`, the example
  * producer, `.gitignore`, `requirements.txt`, `git init`.
  */
 export async function scaffoldProject(
@@ -155,28 +173,43 @@ export async function scaffoldProject(
     }
   };
 
+  if (options.manuscript === false) {
+    await createFile('.acadus/manifest.yaml', MANIFEST_SKELETON);
+    await createFile('.acadus/acadus.conf', ACADUS_CONF_TEMPLATE);
+    await appendFile('.gitignore', GITIGNORE_BLOCK);
+    return { created, skipped };
+  }
+
+  // `.` is the project folder itself: its files have no folder in front of them.
+  const folder = trimEndChar(manuscriptRoot, '/');
+  const inManuscript = (name: string): string => (folder === '.' ? name : `${folder}/${name}`);
+
   await createDir('data');
   await createDir('scripts');
   await createDir('results');
   await createDir('figures');
-  await createDir(trimEndChar(manuscriptRoot, '/'));
+  if (folder !== '.') await createDir(folder);
 
   await createFile('.acadus/manifest.yaml', MANIFEST_SKELETON);
   await createFile('.acadus/acadus.conf', ACADUS_CONF_TEMPLATE);
 
   // Teaches coding agents the annotation syntax so their edits keep provenance tracking coherent;
-  // CLAUDE.md points them at it.
+  // CLAUDE.md, and AGENTS.md for the agents that read that file, point them at it.
   await createFile('.claude/skills/acadus/SKILL.md', ACADUS_SKILL_MD);
   await appendFile('CLAUDE.md', ACADUS_CLAUDE_MD_SNIPPET);
+  await appendFile('AGENTS.md', ACADUS_CLAUDE_MD_SNIPPET);
 
   // The manuscript: either the plain skeleton or a bundled venue template.
   const template = paperTemplateFromId(options.paperTemplate ?? PLAIN_TEMPLATE.id);
   if (template === PLAIN_TEMPLATE) {
-    await createFile(`${manuscriptRoot}/main.tex`, PLAIN_MAIN_TEX);
+    // A manuscript that is already there under another name is kept, and gets no second main.tex.
+    const existing = await rootDocumentIn(fs, abs(folder));
+    if (existing !== undefined) skipped.push(inManuscript(existing));
+    else await createFile(inManuscript('main.tex'), PLAIN_MAIN_TEX);
   } else {
     for (const file of template.manuscriptFiles) {
       const text = await bundled(`templates/${template.id}/${file}`);
-      if (text !== undefined) await createFile(`${manuscriptRoot}/${file}`, text);
+      if (text !== undefined) await createFile(inManuscript(file), text);
     }
     // The CLAUDE.md do's and don'ts snippet and the style skill of this template.
     const snippet = await bundled(`templates/${template.id}/claude-md-snippet.md`);
@@ -188,7 +221,7 @@ export async function scaffoldProject(
 
   // acadus.sty, so `\usepackage{acadus}` resolves before the first compile (which also self-heals it).
   const sty = await bundled('latex/acadus.sty');
-  if (sty !== undefined) await createFile(`${manuscriptRoot}/acadus.sty`, sty);
+  if (sty !== undefined) await createFile(inManuscript('acadus.sty'), sty);
 
   if (options.createExampleProducer === true) {
     await createFile('scripts/example_producer.py', EXAMPLE_PRODUCER_SCRIPT);
@@ -312,6 +345,7 @@ export class ProjectScaffolder {
       appendRequirements: request.appendRequirements ?? true,
       gitignoreArtifacts: request.gitignoreArtifacts ?? false,
       paperTemplate: template.id,
+      manuscript: request.manuscript ?? true,
     };
     if (request.dryRun === true) {
       const result = await this.dryRun(root, options);
@@ -319,8 +353,10 @@ export class ProjectScaffolder {
     }
     const result = await this.scaffold(root, options);
     const platform = this.workspace.platform;
-    await platform.settings.update('acadus.manuscript.root', `${root}/`, 'workspace');
-    await platform.state.update('acadus.paperTemplate', template.id);
+    if (options.manuscript === true) {
+      await platform.settings.update('acadus.manuscript.root', `${root}/`, 'workspace');
+      await platform.state.update('acadus.paperTemplate', template.id);
+    }
     await this.workspace.tryGet(ProvenanceGraphServiceKey)?.rebuild();
     return { dryRun: false, manuscriptRoot: `${root}/`, template: template.id, ...result };
   }

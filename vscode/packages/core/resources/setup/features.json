@@ -1,0 +1,449 @@
+{
+  "question": "What do you want to do?",
+  "hint": "Pick one. It sets up only what it needs, and you can add the others later.",
+  "alsoAvailable": "Also available",
+  "needs": {
+    "project": {
+      "text": "an Acadus project",
+      "fix": {
+        "vscode": {
+          "label": "Initialize…",
+          "command": "acadus.initializeProject"
+        },
+        "jetbrains": {
+          "label": "Initialize…",
+          "action": "Acadus.InitializeProject"
+        },
+        "cli": "acadus setup numbers"
+      }
+    },
+    "manuscript": {
+      "text": "a .tex file"
+    },
+    "bibliography": {
+      "text": "a .bib file"
+    },
+    "latex": {
+      "text": "LaTeX on this machine",
+      "fix": {
+        "vscode": {
+          "label": "Install LaTeX…",
+          "command": "acadus.latex.installToolchain"
+        },
+        "jetbrains": {
+          "label": "Open settings…",
+          "action": "Acadus.OpenSettings"
+        }
+      }
+    },
+    "acadus-kb": {
+      "text": "acadus-kb",
+      "startFixes": true,
+      "fix": {
+        "cli": "uv tool install acadus-kb"
+      }
+    },
+    "acadus-exp": {
+      "text": "acadus-exp",
+      "startFixes": true,
+      "fix": {
+        "cli": "uv tool install acadus-exp"
+      }
+    },
+    "knowledge-base": {
+      "text": "a knowledge base",
+      "fix": {
+        "vscode": {
+          "label": "Set up…",
+          "command": "acadus.knowledgeBase.setUp"
+        },
+        "jetbrains": {
+          "label": "Set up…",
+          "action": "Acadus.KnowledgeBase.SetUp"
+        },
+        "cli": "acadus setup papers"
+      }
+    },
+    "rewriter": {
+      "text": "the claude program or an AI endpoint",
+      "fix": {
+        "vscode": {
+          "label": "Choose a backend…",
+          "command": "acadus.openSettings"
+        },
+        "jetbrains": {
+          "label": "Choose a backend…",
+          "action": "Acadus.OpenSettings"
+        }
+      }
+    }
+  },
+  "features": [
+    {
+      "id": "numbers",
+      "group": "job",
+      "title": "Keep the numbers in my paper current",
+      "summary": "Rerun scripts when code or data changes, and update the values and figures in the LaTeX text.",
+      "needs": [],
+      "inUse": [
+        "project",
+        "tracked-manuscript"
+      ],
+      "topic": "quickstart",
+      "vscode": {
+        "start": {
+          "label": "Set up…",
+          "command": "acadus.initializeProject"
+        },
+        "open": {
+          "label": "Regenerate stale",
+          "command": "acadus.regenerateAllStale"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Set up…",
+          "action": "Acadus.InitializeProject"
+        },
+        "open": {
+          "label": "Regenerate stale",
+          "action": "Acadus.RegenerateAllStale"
+        }
+      },
+      "cli": "acadus setup numbers",
+      "agent": "Follow /acadus:init."
+    },
+    {
+      "id": "references",
+      "group": "job",
+      "title": "Check my references",
+      "summary": "See whether each entry in the .bib file is a real paper with the right title, authors, year and venue.",
+      "needs": [
+        "bibliography",
+        "acadus-kb"
+      ],
+      "inUse": [],
+      "topic": "zotero-integration",
+      "vscode": {
+        "start": {
+          "label": "Check",
+          "command": "acadus.checkCitations"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Check",
+          "action": "Acadus.CheckCitations"
+        }
+      },
+      "cli": "acadus setup references",
+      "agent": "Call `acadus_check_citations`, or use the `citations` skill."
+    },
+    {
+      "id": "figures",
+      "group": "job",
+      "title": "Draw a figure",
+      "summary": "Draw a TikZ diagram in a visual editor, and keep it as LaTeX source.",
+      "needs": [],
+      "inUse": [],
+      "topic": "diagrams",
+      "vscode": {
+        "start": {
+          "label": "New diagram…",
+          "command": "acadus.tikz.new"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "New diagram…",
+          "action": "Acadus.Tikz.New"
+        }
+      },
+      "cli": "acadus setup figures",
+      "agent": "Use the `tikz-diagrams` skill."
+    },
+    {
+      "id": "papers",
+      "group": "job",
+      "title": "Ask my papers",
+      "summary": "Turn the PDFs you read into a knowledge base that answers with quotes.",
+      "needs": [
+        "acadus-kb"
+      ],
+      "inUse": [
+        "knowledge-base"
+      ],
+      "topic": "knowledge-base",
+      "vscode": {
+        "start": {
+          "label": "Set up…",
+          "command": "acadus.knowledgeBase.setUp"
+        },
+        "open": {
+          "label": "Open",
+          "command": "acadus.knowledgeBase.open"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Set up…",
+          "action": "Acadus.KnowledgeBase.SetUp"
+        },
+        "open": {
+          "label": "Open",
+          "action": "Acadus.KnowledgeBase.Open"
+        }
+      },
+      "cli": "acadus setup papers",
+      "agent": "Ask where the knowledge base goes (`literature/` by default), then call `acadus_kb_create`, or `acadus_kb_link` for one the person has."
+    },
+    {
+      "id": "experiments",
+      "group": "job",
+      "title": "Run experiments",
+      "summary": "Run sweeps over parameters and seeds on this computer or a remote one, and compare them.",
+      "needs": [
+        "acadus-exp"
+      ],
+      "inUse": [
+        "project",
+        "experiments"
+      ],
+      "topic": "experiments",
+      "vscode": {
+        "start": {
+          "label": "Set up…",
+          "command": "acadus.setup.experiments"
+        },
+        "open": {
+          "label": "Open",
+          "command": "acadus.experiments"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Set up…",
+          "action": "Acadus.SetUpExperiments"
+        },
+        "open": {
+          "label": "Open",
+          "action": "Acadus.SetUpExperiments"
+        }
+      },
+      "cli": "acadus setup experiments",
+      "agent": "Run `acadus setup experiments`, then use the `acadus-exp` skill when it is installed."
+    },
+    {
+      "id": "overleaf",
+      "group": "job",
+      "title": "Sync with Overleaf",
+      "summary": "Pull and push the manuscript through Overleaf's git link, and review conflicts.",
+      "needs": [],
+      "inUse": [
+        "overleaf"
+      ],
+      "topic": "overleaf-sync",
+      "vscode": {
+        "start": {
+          "label": "Connect…",
+          "command": "acadus.connectOverleaf"
+        },
+        "open": {
+          "label": "Pull",
+          "command": "acadus.pullFromOverleaf"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Connect…",
+          "action": "Acadus.ConnectOverleaf"
+        },
+        "open": {
+          "label": "Pull",
+          "action": "Acadus.PullFromOverleaf"
+        }
+      },
+      "cli": "acadus setup overleaf",
+      "agent": "Ask for the project's git link, then call `acadus_overleaf_connect`. The person stores the git token themselves; never ask for it in the chat."
+    },
+    {
+      "id": "pdf",
+      "group": "more",
+      "title": "Compile and preview the PDF",
+      "summary": "See the PDF next to the .tex file, with search in both directions.",
+      "needs": [
+        "manuscript",
+        "latex"
+      ],
+      "inUse": [],
+      "topic": "binding-manuscript",
+      "vscode": {
+        "start": {
+          "label": "Compile",
+          "command": "acadus.compile"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Compile",
+          "action": "Acadus.CompileManuscript"
+        }
+      },
+      "cli": "acadus tool compile_manuscript",
+      "agent": "Call `acadus_compile_manuscript`."
+    },
+    {
+      "id": "zotero",
+      "group": "more",
+      "title": "Add references from Zotero",
+      "summary": "Search the Zotero app on this computer and add entries to the .bib file.",
+      "needs": [],
+      "inUse": [],
+      "topic": "zotero-integration",
+      "vscode": {
+        "start": {
+          "label": "Search…",
+          "command": "acadus.searchZoteroLibrary"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Search…",
+          "action": "Acadus.SearchZoteroLibrary"
+        }
+      },
+      "cli": "acadus tool zotero_search '{\"query\": \"...\"}'",
+      "agent": "Call `acadus_zotero_search`, then `acadus_bib_add_references`."
+    },
+    {
+      "id": "rewrites",
+      "group": "more",
+      "title": "Reword sentences when a number changes",
+      "summary": "An AI model proposes the new wording and you approve or discard it.",
+      "needs": [
+        "project",
+        "rewriter"
+      ],
+      "inUse": [
+        "project",
+        "rewriter"
+      ],
+      "topic": "binding-manuscript",
+      "vscode": {
+        "start": {
+          "label": "Settings…",
+          "command": "acadus.openSettings"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Settings…",
+          "action": "Acadus.OpenSettings"
+        }
+      },
+      "cli": "acadus regenerate --all-stale --apply-rewrites",
+      "agent": "Follow /acadus:regenerate."
+    },
+    {
+      "id": "rules",
+      "group": "more",
+      "title": "Check that the text still holds",
+      "summary": "A rule on a sentence, such as \"ours is better than the baseline\", is checked against the results.",
+      "needs": [
+        "project"
+      ],
+      "inUse": [
+        "project",
+        "rules"
+      ],
+      "topic": "binding-manuscript",
+      "vscode": {
+        "start": {
+          "label": "Review rules…",
+          "command": "acadus.reviewRules"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Review rules…",
+          "action": "Acadus.ReviewTextRules"
+        }
+      },
+      "cli": "acadus status",
+      "agent": "Follow the rules part of the `acadus` skill."
+    },
+    {
+      "id": "template",
+      "group": "more",
+      "title": "Move to another venue template",
+      "summary": "Change the manuscript to the style of another venue and review each change.",
+      "needs": [
+        "project"
+      ],
+      "inUse": [],
+      "topic": "templates",
+      "vscode": {
+        "start": {
+          "label": "Change template…",
+          "command": "acadus.migrateTemplate"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Change template…",
+          "action": "Acadus.MigrateTemplate"
+        }
+      },
+      "cli": "acadus tool prepare_template_migration '{\"toTemplate\": \"...\"}'",
+      "agent": "Call `acadus_prepare_template_migration`, and `acadus_apply_template_migration` after the person agrees."
+    },
+    {
+      "id": "ideas",
+      "group": "more",
+      "title": "Work out ideas and plans",
+      "summary": "Ground an idea in your papers, plan the experiment and follow it to a result.",
+      "needs": [
+        "knowledge-base"
+      ],
+      "inUse": [],
+      "topic": "ideation",
+      "vscode": {
+        "start": {
+          "label": "Open ideas…",
+          "command": "acadus.trajectory.show"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Open ideas…",
+          "action": "Acadus.Trajectory.Show"
+        }
+      },
+      "cli": "acadus tool idea_trajectory '{\"idea\": \"...\"}'",
+      "agent": "Use the `acadus-kb` skill."
+    },
+    {
+      "id": "agents",
+      "group": "more",
+      "title": "Let coding agents use Acadus",
+      "summary": "Give Claude Code, Codex and other agents the Acadus tools for this folder.",
+      "needs": [],
+      "inUse": [],
+      "topic": "agents",
+      "vscode": {
+        "start": {
+          "label": "Connect…",
+          "command": "acadus.mcp.connectAgents"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "Skills…",
+          "action": "Acadus.OpenSkillRegistry"
+        }
+      },
+      "cli": "claude mcp add acadus -- acadus mcp",
+      "agent": "The tools are connected when `acadus_status` answers."
+    }
+  ]
+}
