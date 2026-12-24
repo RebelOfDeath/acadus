@@ -37,6 +37,7 @@ have the same version, and `acadus tool check_environment` says whether the engi
 | `acadus status [--json] [--check]`   | Show stale results with the reason, unbound results and problems.   |
 | `acadus regenerate [artifact-id...]` | Rerun the producers of the named results and update the manuscript. |
 | `acadus regenerate --all-stale`      | Rerun every producer with stale results and what depends on them.   |
+| `acadus submit-check [main.tex]`     | Check the manuscript against a venue's rules before submitting.     |
 | `acadus mcp`                         | Serve the Acadus tools over MCP on stdin and stdout.                |
 
 Every command takes `-C <dir>` to name the project folder. Without it, the folder is `ACADUS_PROJECT_DIR`,

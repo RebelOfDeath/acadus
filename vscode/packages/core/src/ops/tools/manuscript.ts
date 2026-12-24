@@ -2,9 +2,12 @@ import { ProvenanceGraphServiceKey, StalenessDetectorKey } from '../../contracts
 import type { AcadusWorkspace } from '../../contracts/workspace';
 import { bindFigure, compileManuscript } from '../../latex/ManuscriptOps';
 import { resolveRelative } from '../../latex/paths';
-import { int, str } from '../args';
+import { bool, int, optStr, str } from '../args';
+import { runSubmissionCheck } from '../../kb/SubmissionCheck';
+import { submissionJson } from '../../kb/SubmissionReport';
 import type { BindingInfo } from '../ProvenanceOps';
-import { relativize, requireAcadusProject, resolveInProject } from '../support';
+import { relativize, requireAcadusProject, resolveInProject, toolError } from '../support';
+import { KnowledgeBaseError } from '../../kb/errors';
 import type { ToolHandlers } from '../ToolContext';
 
 /** Kotlin: `LogEntryInfo`. */
@@ -74,6 +77,30 @@ export const manuscriptTools: ToolHandlers = {
         warningCount: report.warningCount,
         outputTail: report.outputTail,
       };
+    }),
+
+  acadus_submission_check: (ctx, args) =>
+    ctx.task('Acadus: checking before submission', async (operation) => {
+      const venue = optStr(args, 'venue');
+      const texFile = optStr(args, 'texFile');
+      try {
+        const report = await runSubmissionCheck(
+          ctx.workspace,
+          {
+            ...(venue !== null && venue !== undefined ? { venue } : {}),
+            ...(texFile !== null && texFile !== undefined
+              ? { tex: await resolveInProject(ctx.workspace, texFile) }
+              : {}),
+            offline: bool(args, 'offline'),
+            compile: args['compile'] !== false,
+          },
+          operation,
+        );
+        return submissionJson(report);
+      } catch (error) {
+        if (error instanceof KnowledgeBaseError) toolError(error.message);
+        throw error;
+      }
     }),
 
   acadus_bind_figure: (ctx, args) =>

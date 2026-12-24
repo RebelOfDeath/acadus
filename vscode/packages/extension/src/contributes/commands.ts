@@ -199,6 +199,12 @@ export const COMMANDS: readonly CommandSpec[] = [
     act: 'ACT-09',
   },
   {
+    id: 'acadus.checkBeforeSubmission',
+    title: 'Check Before Submission',
+    palette: HAS_MANIFEST,
+    act: 'ACT-116',
+  },
+  {
     id: 'acadus.searchZoteroLibrary',
     title: 'Zotero Library…',
     palette: HAS_FOLDER,

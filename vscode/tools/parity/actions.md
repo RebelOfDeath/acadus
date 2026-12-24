@@ -119,3 +119,4 @@ Reference table that `packages/extension/test/unit/packageJson.test.ts` checks t
 | ACT-113 | One-time hint tooltips (GotIt) | code-built | (none) | none | E4 |
 | ACT-114 | Set Up Experiments | `Acadus.SetUpExperiments` | acadus.setup.experiments, from `contributions/setup.json` | none | E4 |
 | ACT-115 | Compile Manuscript | `Acadus.CompileManuscript` | acadus.compile | none | E3 |
+| ACT-116 | Check Before Submission | `Acadus.CheckSubmission` | acadus.checkBeforeSubmission | none | E1 |

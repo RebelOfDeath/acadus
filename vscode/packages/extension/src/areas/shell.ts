@@ -46,6 +46,10 @@ export const area: Area = {
       async () => (await import('../references/handlers')).referencesHandlers,
     ),
     lazyHandlers<AcadusShell>(
+      ['acadus.checkBeforeSubmission'],
+      async () => (await import('../submission/handlers')).submissionHandlers,
+    ),
+    lazyHandlers<AcadusShell>(
       ['acadus.connectOverleaf', 'acadus.pullFromOverleaf', 'acadus.pushToOverleaf'],
       async () => (await import('../overleaf/handlers')).overleafHandlers,
     ),

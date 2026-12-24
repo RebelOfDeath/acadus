@@ -35,6 +35,12 @@ import {
   parseCommandPrefix,
 } from './KbConnection';
 import { type CiteCheckReport, parseCiteReport } from './CiteCheckReport';
+import {
+  type SubmissionReport,
+  type SubmissionVenues,
+  parseSubmissionReport,
+  parseSubmissionVenues,
+} from './SubmissionReport';
 import { KbServerAccounts } from './KbServerAccounts';
 import { KbServerClient, type KbServerKb, serverResultProblem } from './KbServerClient';
 import { KbServerSession } from './KbServerSession';
@@ -408,6 +414,68 @@ export class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     const report = parseCiteReport(result.json);
     if (report !== undefined) return report;
     throw new KnowledgeBaseError(`Check Citations failed: ${result.failureMessage()}`);
+  }
+
+  // --- Submission check ------------------------------------------------------------------------
+
+  async submitCheckProblem(): Promise<string | undefined> {
+    const tool = await this.localTool();
+    const executable = tool.executable;
+    if (executable === undefined) {
+      return `acadus-kb is not installed. Install it with \`${KB_INSTALL_COMMAND}\`, or set its path in the acadus.knowledgeBase.executablePath setting.`;
+    }
+    if (tool.version === undefined) {
+      return `acadus-kb at ${executable} does not run (\`acadus-kb --version\` failed).`;
+    }
+    // Read from `submit-check --help`, once per executable.
+    const has = await this.probes.flag(`submitCheck\u0000${toolKey([], executable)}`, () =>
+      kbHasCommand(this.platform.process, executable, 'submit-check'),
+    );
+    return has
+      ? undefined
+      : `acadus-kb ${tool.version} has no submit-check command; Check Before Submission needs a newer acadus-kb. Upgrade with \`uv tool upgrade acadus-kb\`.`;
+  }
+
+  async submissionVenues(
+    tex: string,
+    operation: Operation = NO_OPERATION,
+  ): Promise<SubmissionVenues> {
+    const result = await this.runSubmitCheck(
+      ['submit-check', tex, '--venues', '--json'],
+      operation,
+    );
+    const venues = parseSubmissionVenues(result.json);
+    if (venues !== undefined) return venues;
+    throw new KnowledgeBaseError(`Check Before Submission failed: ${result.failureMessage()}`);
+  }
+
+  async submitCheck(
+    tex: string,
+    options: { venue?: string; offline?: boolean } = {},
+    operation: Operation = NO_OPERATION,
+  ): Promise<SubmissionReport> {
+    const args = ['submit-check', tex, '--json'];
+    if (options.venue !== undefined) args.push(`--venue=${options.venue}`);
+    if (options.offline === true) args.push('--offline');
+    const result = await this.runSubmitCheck(args, operation);
+    const report = parseSubmissionReport(result.json);
+    if (report !== undefined) return report;
+    throw new KnowledgeBaseError(`Check Before Submission failed: ${result.failureMessage()}`);
+  }
+
+  private async runSubmitCheck(args: string[], operation: Operation) {
+    const problem = await this.submitCheckProblem();
+    if (problem !== undefined) throw new KnowledgeBaseError(problem);
+    const result = await runKb(this.platform.process, {
+      executable: (await this.localTool()).executable as string,
+      kbRoot: undefined,
+      args,
+      cwd: this.baseDir(),
+      timeoutMs: KB_CITE_TIMEOUT_MS,
+      token: operation.token,
+    });
+    if (result.cancelled || operation.token.isCancellationRequested) throw new CancelledError();
+    return result;
   }
 
   /** The knowledge base folder to pass as `--kb`: only a local folder connection whose folder holds a knowledge base. */

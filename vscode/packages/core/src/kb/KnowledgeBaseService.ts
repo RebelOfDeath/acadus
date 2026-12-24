@@ -12,6 +12,7 @@ import { KbServers } from './KbServers';
 import type { KbUpstream } from './KbUpstreams';
 import type { KbWebServer } from './KbWebServerRegistry';
 import type { CiteCheckReport } from './CiteCheckReport';
+import type { SubmissionReport, SubmissionVenues } from './SubmissionReport';
 import type { JsonObject } from './jsonAccess';
 
 /** One subscription and the state of its mirror, read from the files acadus-kb leaves in `.acadus-kb/upstreams/`. */
@@ -173,6 +174,19 @@ export interface KnowledgeBaseService {
   localTool(): Promise<KnowledgeBaseTool>;
   /** Why Check Citations cannot run here (acadus-kb missing, not running, or without `cite-check`), or `undefined`. */
   citeCheckProblem(): Promise<string | undefined>;
+
+  /** Why Check Before Submission cannot run here (acadus-kb missing, not running, or without `submit-check`). */
+  submitCheckProblem(): Promise<string | undefined>;
+
+  /** The venues acadus-kb has rules for, with the one whose style `tex` loads. */
+  submissionVenues(tex: string, operation?: Operation): Promise<SubmissionVenues>;
+
+  /** `acadus-kb submit-check` on `tex`, with the acadus-kb of this machine. Findings are a report like any other. */
+  submitCheck(
+    tex: string,
+    options?: { venue?: string; offline?: boolean },
+    operation?: Operation,
+  ): Promise<SubmissionReport>;
   /**
    * Runs `acadus-kb cite-check` on `bib`, with the project's knowledge base (`--kb`) when it is a local folder
    * that exists, so entries also say whether the paper is in it. `only` limits the check to those citation keys

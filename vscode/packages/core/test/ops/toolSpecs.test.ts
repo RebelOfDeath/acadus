@@ -71,7 +71,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       Manifest: 3,
       Regeneration: 6,
       Runner: 2,
-      Manuscript: 2,
+      Manuscript: 3,
       Settings: 4,
       Overleaf: 5,
       References: 9,

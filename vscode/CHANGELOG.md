@@ -11,6 +11,7 @@ All notable changes to the extension are listed here. The format follows
 - **One first question.** The Overview of a folder without a project asks **What do you want to do?** with six jobs: keep numbers current, check references, draw a figure, ask your papers, run experiments, and sync with Overleaf. Each job sets up only itself. **Also available** lists every other feature with what it still needs. In a project the list shows the features you do not use yet.
 - **Acadus: Set Up Experiments** offers to install acadus-exp and writes a manifest without a manuscript.
 - Initialize finds a manuscript that is already in the folder and keeps its root document. It also adds the Acadus section to `AGENTS.md`.
+- **Check Before Submission.** A command that checks the manuscript against the rules of NeurIPS, ICML, ICLR or ACL: page limit, margins, anonymity, required sections, references, leftovers, and values or text rules that do not match the results. One report links to lines and rules, and findings are in the Problems panel. The MCP tool `acadus_submission_check` covers the same for agents. It needs an acadus-kb with `submit-check`.
 - An **Icons** tab in the diagram editor. It searches open icon sets, with more than 75,000 icons and logos, and inserts an
   icon as TikZ paths with a comment that names its license. Online search is off until you turn it on, and offline packs for
   a field can be downloaded.

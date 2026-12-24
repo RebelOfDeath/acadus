@@ -1,7 +1,7 @@
 {
   "generatedBy": "tools/parity/extract-mcp-tools.mjs",
   "source": "jetbrains/src/main/kotlin/io/acadus/mcp/*Toolset.kt",
-  "toolCount": 81,
+  "toolCount": 82,
   "toolsetCount": 16,
   "serverAddedParameters": [
     {
@@ -4291,6 +4291,166 @@
       "mutatesProject": true,
       "callsModel": false,
       "notes": "Writes build output and records the compile so the PDF counts as current. No confirmation."
+    },
+    {
+      "name": "acadus_submission_check",
+      "toolset": "AcadusManuscriptToolset",
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/ManuscriptToolset.kt",
+      "kotlinFunction": "submissionCheck",
+      "description": "Checks the manuscript against a venue's rules before submitting: page limit, margins, font size, anonymity, required sections, references, leftovers (TODOs, placeholders, hidden text) and results (values that differ, stale results, broken text rules). Each finding names the rule with its link, the file and line or PDF page, and is wrong, looks_wrong or could_not_verify. A could_not_verify finding was not tested: do not report it as an error. Compiles first when the PDF is out of date. Needs an acadus-kb with the submit-check command.",
+      "parameters": [
+        {
+          "name": "venue",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "Venue id, such as neurips-2026. Default: guessed from the style file the manuscript loads."
+        },
+        {
+          "name": "texFile",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "Project-relative path of the main .tex file. Default: the manuscript's root document."
+        },
+        {
+          "name": "offline",
+          "kotlinType": "Boolean",
+          "jsonSchemaType": "boolean",
+          "schema": {
+            "type": "boolean"
+          },
+          "nullable": false,
+          "optional": true,
+          "default": false,
+          "description": "Look up the references in the cache only; no network."
+        },
+        {
+          "name": "compile",
+          "kotlinType": "Boolean",
+          "jsonSchemaType": "boolean",
+          "schema": {
+            "type": "boolean"
+          },
+          "nullable": false,
+          "optional": true,
+          "default": true,
+          "description": "Compile first when the PDF is missing or out of date."
+        }
+      ],
+      "resultType": "SubmissionCheckResult",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "#/types/SubmissionCheckResult"
+      },
+      "resultFields": [
+        {
+          "name": "status",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "venue",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "project",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "tex",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "pdf",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "warnings",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "findings",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "notes",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "not_checked",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "summary",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ],
+      "requiresConfirmation": false,
+      "confirmation": null,
+      "respectsBraveMode": false,
+      "proposeApply": null,
+      "mutatesProject": true,
+      "callsModel": false,
+      "notes": "Runs acadus-kb submit-check and adds the results findings. Saves documents and, unless compile is false, compiles when the PDF is out of date. Looks references up in Crossref, OpenAlex and arXiv; no model call, no confirmation."
     },
     {
       "name": "acadus_bind_figure",
@@ -15516,6 +15676,100 @@
           "schema": {
             "type": "string"
           },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
+    "SubmissionCheckResult": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/ManuscriptToolset.kt",
+      "fields": [
+        {
+          "name": "status",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "venue",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "project",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "tex",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "pdf",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "warnings",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "findings",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "notes",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "not_checked",
+          "kotlinType": "JsonElement",
+          "schema": {},
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "summary",
+          "kotlinType": "JsonElement",
+          "schema": {},
           "nullable": false,
           "optional": false,
           "default": null

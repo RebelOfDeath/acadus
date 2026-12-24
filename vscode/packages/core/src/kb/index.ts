@@ -2,6 +2,8 @@ export * from './AcadusKbCli';
 export * from './AcadusKbMcpClient';
 export * from './CitationCheck';
 export * from './CiteCheckReport';
+export * from './SubmissionCheck';
+export * from './SubmissionReport';
 export * from './ImplementationKbAdapter';
 export * from './KbConnection';
 export * from './KbProxy';

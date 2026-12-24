@@ -1233,6 +1233,67 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     params: [],
   },
   {
+    name: 'acadus_submission_check',
+    toolset: 'Manuscript',
+    description:
+      "Checks the manuscript against a venue's rules before submitting: page limit, margins, font size, anonymity, required sections, references, leftovers (TODOs, placeholders, hidden text) and results (values that differ, stale results, broken text rules). Each finding names the rule with its link, the file and line or PDF page, and is wrong, looks_wrong or could_not_verify. A could_not_verify finding was not tested: do not report it as an error. Compiles first when the PDF is out of date. Needs an acadus-kb with the submit-check command.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        venue: {
+          type: 'string',
+          description:
+            'Venue id, such as neurips-2026. Default: guessed from the style file the manuscript loads.',
+        },
+        texFile: {
+          type: 'string',
+          description:
+            "Project-relative path of the main .tex file. Default: the manuscript's root document.",
+        },
+        offline: {
+          type: 'boolean',
+          description: 'Look up the references in the cache only; no network.',
+        },
+        compile: {
+          type: 'boolean',
+          description: 'Compile first when the PDF is missing or out of date.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: [],
+    },
+    params: [
+      {
+        name: 'venue',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'texFile',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'offline',
+        optional: true,
+        nullable: false,
+        default: false,
+      },
+      {
+        name: 'compile',
+        optional: true,
+        nullable: false,
+        default: true,
+      },
+    ],
+  },
+  {
     name: 'acadus_bind_figure',
     toolset: 'Manuscript',
     description:

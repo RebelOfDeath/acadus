@@ -8,6 +8,7 @@ import { runInit } from './commands/init';
 import { runRegenerate } from './commands/regenerate';
 import { runSetup } from './commands/setup';
 import { runStatus } from './commands/status';
+import { runSubmitCheck } from './commands/submitCheck';
 import { runTool } from './commands/tool';
 import { CliHost, findProjectRoot } from './host';
 import { runMcp } from './mcp/run';
@@ -42,6 +43,8 @@ Usage
   acadus status [--json] [--check]              Show stale results, broken claims and problems
   acadus regenerate [artifact-id...] [--all-stale]
                                                 Rerun producers and update the manuscript values
+  acadus submit-check [main.tex] [--venue <id>] [--json]
+                                                Check the manuscript against a venue's rules
   acadus tool <name> [json-args] | --list       Run one Acadus tool and print its JSON result
   acadus mcp                                    Serve the Acadus tools over MCP (stdio)
 
@@ -78,6 +81,13 @@ acadus regenerate
       --apply-rewrites    Apply each proposed rewrite of the text around a changed value.
       --no-ai             Do not call a model for rewrites; only substitute the new value.
       --json              Print machine-readable JSON.
+
+acadus submit-check
+      --venue <id>        The venue, such as neurips-2026. Default: the style file the manuscript loads.
+      --offline           Look up the references in the cache only.
+      --no-compile        Check the PDF as it is, without compiling first.
+      --json              Print machine-readable JSON.
+  Needs acadus-kb with submit-check. Exits with 1 when there are findings.
 
 acadus tool
       --list              List the tools with the first sentence of each description.
@@ -224,6 +234,35 @@ export async function runCli(environment: CliEnvironment): Promise<number> {
           target: values.target,
           params: parseParams(values.param ?? []),
           applyRewrites: values['apply-rewrites'] === true,
+          json: values.json === true,
+        });
+        return result.code;
+      }
+      case 'submit-check': {
+        const { values, positionals } = parseArgs({
+          args: [...rest],
+          allowPositionals: true,
+          options: {
+            ...COMMON,
+            venue: { type: 'string' },
+            offline: { type: 'boolean' },
+            'no-compile': { type: 'boolean' },
+            json: { type: 'boolean' },
+          },
+        });
+        if (values.help) return help(out);
+        if (positionals.length > 1) throw new UsageError('Pass one main .tex file.');
+        const projectDir = projectDirFor(command, values.project, environment);
+        host = newHost(environment, projectDir, cancel);
+        const [file] = positionals;
+        const result = await runSubmitCheck(new LocalTools(host), io, {
+          texFile:
+            file === undefined
+              ? undefined
+              : path.relative(projectDir, path.resolve(environment.cwd, file)),
+          venue: values.venue,
+          offline: values.offline === true,
+          compile: values['no-compile'] !== true,
           json: values.json === true,
         });
         return result.code;

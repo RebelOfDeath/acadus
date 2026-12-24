@@ -20,7 +20,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const EXPECTED_TOOLS = 81;
+const EXPECTED_TOOLS = 82;
 const EXPECTED_TOOLSETS = 16;
 const KOTLIN_ROOT = 'src/main/kotlin/io/acadus';
 
@@ -189,6 +189,11 @@ const ANNOTATIONS = {
     propose: pair('apply', ['acadus_bib_status'], 'tracked-state'),
     notes:
       'Conflicts are recomputed from the .bib file and the tracked entries, not parked in the session.',
+  },
+  acadus_submission_check: {
+    mutates: true,
+    notes:
+      'Runs acadus-kb submit-check and adds the results findings. Saves documents and, unless compile is false, compiles when the PDF is out of date. Looks references up in Crossref, OpenAlex and arXiv; no model call, no confirmation.',
   },
   acadus_check_citations: {
     mutates: false,
