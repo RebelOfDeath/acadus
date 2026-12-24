@@ -1,0 +1,73 @@
+package io.acadus.ui.comments
+
+import com.intellij.openapi.components.service
+import com.intellij.openapi.editor.impl.DocumentMarkupModel
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.vfs.LocalFileSystem
+import io.acadus.engine.comments.CommentTestCase
+import java.io.File
+
+class CommentUiTest : CommentTestCase() {
+
+    private fun openManuscript() = run {
+        val file = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tex)!!
+        myFixture.openFileInEditor(file)
+        myFixture.editor
+    }
+
+    private fun marks() = DocumentMarkupModel.forDocument(myFixture.editor.document, project, true)
+        .allHighlighters.filter { it.gutterIconRenderer is CommentGutterIcon }
+
+    fun testTheTextOfAThreadIsMarkedAndAThreadWithoutItsTextIsNot() {
+        val editor = openManuscript()
+        val started = start()
+        val markers = project.service<CommentMarkers>()
+
+        markers.draw(comments.list().threads)
+        val mark = marks().single()
+        assertEquals("beats", editor.document.charsSequence.substring(mark.startOffset, mark.endOffset))
+
+        val gone = comments.list().threads.map { it.copy(place = null, lost = "gone") }
+        markers.draw(gone)
+        assertTrue(marks().isEmpty())
+        assertEquals(
+            "By how much?" to "Ada Lovelace, paper/main.tex, text removed",
+            CommentsPanel.describe(gone.single { it.thread.id == started.thread.id })
+        )
+        FileEditorManager.getInstance(project).closeFile(
+            LocalFileSystem.getInstance().findFileByIoFile(tex)!!
+        )
+    }
+
+    fun testTheWindowEscapesTheTextAndLinksOnlyWhatIsAReference() {
+        val started = start("<a href='delete:0'>x</a> see @run:r1 and https://example.org/a")
+        comments.reply(started.thread.id, "Done.", agent = true)
+        val thread = comments.thread(started.thread.id)
+
+        val html = CommentHtml.thread(thread, "Ada Lovelace")
+
+        assertFalse(html.contains("<a href='delete:0'>x</a>"))
+        assertTrue(html.contains("&lt;a href="))
+        assertTrue(html.contains("<a href='link:0:0'>@run:r1</a>"))
+        assertEquals("r1", CommentHtml.link(thread, "link:0:0")?.target)
+        assertEquals("web", CommentHtml.link(thread, "link:0:1")?.kind)
+        assertNull(CommentHtml.link(thread, "link:9:0"))
+        // Only the person's own message can be changed; the agent's cannot.
+        assertEquals(1, Regex("href='edit:").findAll(html).count())
+        assertFalse(CommentHtml.thread(thread, "Grace Hopper").contains("href='edit:"))
+    }
+
+    fun testALinkCannotLeaveTheProject() {
+        assertNotNull(CommentLinkOpener.projectFile(project, "paper/main.tex"))
+        assertNull(CommentLinkOpener.projectFile(project, "../outside.txt"))
+        assertNull(CommentLinkOpener.projectFile(project, "paper/none.tex"))
+        val outside = File.createTempFile("outside", ".txt")
+        try {
+            java.nio.file.Files.createSymbolicLink(File(baseDir, "paper/way-out.txt").toPath(), outside.toPath())
+            assertNull(CommentLinkOpener.projectFile(project, "paper/way-out.txt"))
+        } finally {
+            outside.delete()
+        }
+    }
+
+}

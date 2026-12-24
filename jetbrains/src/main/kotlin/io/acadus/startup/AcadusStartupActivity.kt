@@ -27,6 +27,8 @@ class AcadusStartupActivity : ProjectActivity {
             AcadusVfsListener(project)
         )
 
+        project.service<io.acadus.ui.comments.CommentMarkers>().start()
+
         // A project without a manifest has nothing to track: no graph, no staleness pass, no
         // compile. It only gets the suggestions, and the VFS listener starts the work once a
         // manifest appears.

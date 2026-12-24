@@ -45,6 +45,7 @@ import io.acadus.engine.ProvenanceGraphService
 import io.acadus.engine.StalenessDetector
 import io.acadus.model.*
 import io.acadus.settings.AcadusProjectSettings
+import io.acadus.ui.comments.CommentsPanel
 import io.acadus.settings.AcadusWorkspaceSettings
 import io.acadus.settings.AcadusWebHelpProvider
 import kotlinx.serialization.json.Json
@@ -109,6 +110,7 @@ class AcadusToolWindowFactory : ToolWindowFactory, DumbAware {
         // Overleaf and the skill registry live in the Overview and in their own dialogs, so the
         // header keeps room for its buttons.
         add(zotero, "Zotero", AcadusWebHelpProvider.TOPIC_ZOTERO)
+        add(CommentsPanel(project, toolWindow.disposable), "Comments", AcadusWebHelpProvider.TOPIC_MANUSCRIPT)
 
         val am = ActionManager.getInstance()
         // Two header buttons, so the tabs keep the room; the rest is in the gear menu.

@@ -185,6 +185,10 @@
                     class="io.acadus.actions.CompileManuscriptAction"/>
             <action id="Acadus.ReviewTextRules"
                     class="io.acadus.actions.ReviewTextRulesAction"/>
+            <action id="Acadus.CommentOnSelection"
+                    class="io.acadus.actions.CommentOnSelectionAction"/>
+            <action id="Acadus.ShowComments"
+                    class="io.acadus.actions.ShowCommentsAction"/>
             <separator text="Literature"/>
             <action id="Acadus.CheckCitations"
                     class="io.acadus.actions.CheckCitationsAction"
@@ -307,6 +311,7 @@
             <reference ref="Acadus.BindFigure"/>
             <reference ref="Acadus.Tikz.Edit"/>
             <reference ref="Acadus.CheckText"/>
+            <reference ref="Acadus.CommentOnSelection"/>
             <separator/>
             <reference ref="Acadus.ToggleBold"/>
             <reference ref="Acadus.ToggleItalic"/>

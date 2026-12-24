@@ -1,0 +1,95 @@
+package io.acadus.ui.comments
+
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.components.service
+import com.intellij.openapi.project.Project
+import com.intellij.ui.ColoredListCellRenderer
+import com.intellij.ui.DoubleClickListener
+import com.intellij.ui.SimpleTextAttributes
+import com.intellij.ui.components.JBList
+import com.intellij.ui.components.JBScrollPane
+import com.intellij.util.Alarm
+import io.acadus.AcadusBundle
+import io.acadus.engine.AcadusEvents
+import io.acadus.engine.comments.CommentService
+import io.acadus.engine.comments.LocatedThread
+import java.awt.BorderLayout
+import java.awt.event.KeyAdapter
+import java.awt.event.KeyEvent
+import java.awt.event.MouseEvent
+import javax.swing.DefaultListModel
+import javax.swing.JList
+import javax.swing.JPanel
+
+/** The Comments tab: every thread of the project, also the resolved ones and those whose text is gone. */
+class CommentsPanel(private val project: Project, parent: Disposable) : JPanel(BorderLayout()) {
+
+    private val model = DefaultListModel<LocatedThread>()
+    private val list = JBList(model)
+    private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, parent)
+
+    init {
+        list.emptyText.text = AcadusBundle.message("comments.none")
+        list.cellRenderer = object : ColoredListCellRenderer<LocatedThread>() {
+            override fun customizeCellRenderer(
+                list: JList<out LocatedThread>, value: LocatedThread, index: Int, selected: Boolean, hasFocus: Boolean
+            ) {
+                val (main, details) = describe(value)
+                append(main)
+                append("  $details", SimpleTextAttributes.GRAYED_ATTRIBUTES)
+                toolTipText = value.thread.anchor.quote.take(300)
+                    .let { com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(it) }
+            }
+        }
+        object : DoubleClickListener() {
+            override fun onDoubleClick(event: MouseEvent): Boolean = openSelected()
+        }.installOn(list)
+        list.addKeyListener(object : KeyAdapter() {
+            override fun keyPressed(e: KeyEvent) {
+                if (e.keyCode == KeyEvent.VK_ENTER) openSelected()
+            }
+        })
+        add(JBScrollPane(list), BorderLayout.CENTER)
+        project.messageBus.connect(parent).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
+            override fun commentsChanged() = reload()
+        })
+        reload()
+    }
+
+    fun reload() {
+        alarm.cancelAllRequests()
+        alarm.addRequest({
+            if (project.isDisposed) return@addRequest
+            val threads = runCatching { project.service<CommentService>().list().threads }.getOrNull() ?: return@addRequest
+            com.intellij.openapi.application.ApplicationManager.getApplication()
+                .invokeLater({ show(threads) }, { project.isDisposed })
+        }, 150)
+    }
+
+    private fun show(threads: List<LocatedThread>) {
+        val selected = list.selectedValue?.thread?.id
+        model.clear()
+        threads.forEach(model::addElement)
+        list.selectedIndex = threads.indexOfFirst { it.thread.id == selected }
+    }
+
+    private fun openSelected(): Boolean {
+        val located = list.selectedValue ?: return false
+        located.place?.let { CommentLinkOpener.openFile(project, located.thread.anchor.file, it.line) }
+        CommentThreadDialog(project, located.thread.id).show()
+        return true
+    }
+
+    companion object {
+        /** The first line of the thread, and where it is. */
+        internal fun describe(located: LocatedThread): Pair<String, String> {
+            val thread = located.thread
+            val first = thread.messages.firstOrNull { !it.deleted }
+            val main = first?.text?.lineSequence()?.first().orEmpty()
+            val place = located.place?.let { "line ${it.line}" } ?: "text removed"
+            val state = if (thread.resolved) ", resolved" else ""
+            val who = first?.let { CommentHtml.author(it.author) + ", " }.orEmpty()
+            return main to "$who${thread.anchor.file}, $place$state"
+        }
+    }
+}
