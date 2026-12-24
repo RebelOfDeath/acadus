@@ -48,6 +48,7 @@ The parts share files, not code. [How the parts exchange data](integrations/data
 | Run sweeps and compare runs | [Experiments](exp/experiments.md), [Experiments in the IDE](ide/experiments.md) |
 | Read or write a run record | [Run format](exp/run-format.md) |
 | Handle prose that cites a changed number | [Rewrites](manuscript/rewrites.md) |
+| Keep claims in the text true when values change | [Text rules](manuscript/text-rules.md) |
 | Build the PDF, use venue templates | [LaTeX and templates](manuscript/latex-and-templates.md) |
 | Manage references | [References and Zotero](manuscript/references-and-zotero.md), [Citation check](kb/citation-check.md) |
 | Sync with Overleaf | [Overleaf git sync](manuscript/overleaf-git-sync.md), [Overleaf MCP](integrations/overleaf-mcp.md) |

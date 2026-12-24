@@ -28,6 +28,7 @@ import {
 import { bindingSnippet, staleReasonWireName } from '../staleness/messages';
 import { ProjectScaffolderKey } from '../scaffold/ProjectScaffolder';
 import { type McpSession, McpSessionKey } from './McpSession';
+import { type RuleCounts, TextRulesOps } from './TextRulesOps';
 import { lineOf, relativize, requireAcadusProject, tail, toolError } from './support';
 
 /** Kotlin: `OnboardingStatus`. */
@@ -74,6 +75,7 @@ export interface AcadusStatus {
   onboarding: OnboardingStatus;
   nextSteps: string[];
   knowledgeBase: KnowledgeBaseSummary | null;
+  textRules: RuleCounts | null;
 }
 
 /** Kotlin: `BindingInfo`. */
@@ -249,6 +251,7 @@ export class ProvenanceOps {
       pdfCompiled: state.get('acadus.onboarding.compiled'),
     };
     const problems = this.graphService.problems();
+    const textRules = enabled ? await new TextRulesOps(ws).counts() : null;
 
     const nextSteps: string[] = [];
     if (!enabled) {
@@ -275,6 +278,24 @@ export class ProvenanceOps {
         nextSteps.push(
           `${pending} proposed prose rewrite(s) await review: acadus_list_pending_rewrites.`,
         );
+      }
+      if (textRules !== null) {
+        const { broken, needsReview, cannotCheck, invalid } = textRules;
+        if (broken > 0) {
+          nextSteps.push(
+            `${broken} claim(s) in the text contradict the values: acadus_check_rules lists them.`,
+          );
+        }
+        if (needsReview > 0) {
+          nextSteps.push(
+            `${needsReview} text rule(s) wait for the person's review: acadus_check_rules lists them, acadus_accept_rules asks the person.`,
+          );
+        }
+        if (cannotCheck + invalid > 0) {
+          nextSteps.push(
+            `${cannotCheck + invalid} text rule(s) cannot be tested: acadus_check_rules says why.`,
+          );
+        }
       }
       if (pdfCurrent === false) {
         nextSteps.push('The PDF is out of date with the manuscript: acadus_compile_manuscript.');
@@ -317,6 +338,7 @@ export class ProvenanceOps {
               agentsConnected: kb.agentsConnected,
             }
           : null,
+      textRules,
       nextSteps,
     };
   }

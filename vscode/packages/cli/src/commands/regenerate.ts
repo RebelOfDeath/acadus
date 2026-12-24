@@ -34,10 +34,19 @@ interface RewriteInfo {
   proposed: string;
 }
 
+interface RuleProblem {
+  file: string;
+  line: number;
+  rule: string;
+  state: string;
+  message: string;
+}
+
 interface RegenerationReport {
   runs: ProducerRun[];
   proposedRewrites: RewriteInfo[];
   remainingStale: { artifactId: string; producerId: string | null; reason: string }[];
+  ruleProblems: RuleProblem[];
 }
 
 interface RewriteDecision {
@@ -66,6 +75,7 @@ function merge(reports: readonly RegenerationReport[]): RegenerationReport {
     runs: reports.flatMap((r) => r.runs),
     proposedRewrites: reports.flatMap((r) => r.proposedRewrites),
     remainingStale: last?.remainingStale ?? [],
+    ruleProblems: last?.ruleProblems ?? [],
   };
 }
 
@@ -177,6 +187,13 @@ export async function runRegenerate(
       );
       io.out(`    - ${rewrite.original}`);
       io.out(`    + ${rewrite.proposed}`);
+    }
+  }
+  if (report.ruleProblems.length > 0) {
+    io.out('');
+    io.out(`${report.ruleProblems.length} claim(s) in the text do not hold or cannot be tested:`);
+    for (const rule of report.ruleProblems) {
+      io.out(`  ${rule.file}:${rule.line}: ${rule.message}`);
     }
   }
   io.out('');

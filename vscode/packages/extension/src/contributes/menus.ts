@@ -57,6 +57,7 @@ const ACADUS_MENU: MenuItem[] = [
   { command: 'acadus.compile', group: '3_manuscript@1', when: 'acadus.hasManifest' },
   { command: 'acadus.bindFigure', group: '3_manuscript@2', when: 'acadus.caretOnIncludegraphics' },
   { command: 'acadus.checkCitations', group: '3_manuscript@3', when: 'acadus.hasManifest' },
+  { command: 'acadus.reviewRules', group: '3_manuscript@4', when: 'acadus.hasManifest' },
   { command: 'acadus.searchZoteroLibrary', group: '4_literature@1', when: 'acadus.hasManifest' },
   { submenu: 'acadus.knowledgeBaseMenu', group: '4_literature@2' },
   { command: 'acadus.trajectory.show', group: '5_ideas@1', when: HAS_DIR },

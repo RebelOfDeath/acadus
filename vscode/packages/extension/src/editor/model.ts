@@ -1,4 +1,11 @@
-import { staleReasonLabel, staleReasonWireName, type StaleReason } from '@acadus/core';
+import {
+  type CheckedRule,
+  checkRules,
+  type RuleContext,
+  staleReasonLabel,
+  staleReasonWireName,
+  type StaleReason,
+} from '@acadus/core';
 import type { BindingSpan } from './scan';
 
 /**
@@ -33,6 +40,8 @@ export interface EditorSnapshot {
    */
   readonly ready: boolean;
   readonly artifacts: ReadonlyMap<string, ArtifactView>;
+  /** The raw values and the accepted rules that the text rules of a document are tested against. */
+  readonly rules?: RuleContext | undefined;
 }
 
 export const EMPTY_SNAPSHOT: EditorSnapshot = { version: 0, ready: false, artifacts: new Map() };
@@ -157,6 +166,47 @@ export function problemsFor(
     }
   }
   return problems;
+}
+
+export interface RuleProblem {
+  readonly rule: CheckedRule;
+  /** `text_rule_broken`, `text_rule_needs_review`, and so on; `text_rule_same_print` for a warning. */
+  readonly code: string;
+  readonly message: string;
+  /** A rule to review and a pair that prints the same are hints; the rest are warnings. */
+  readonly severity: 'warning' | 'information';
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The problems of the text rules (`% acadus:holds`) in a document. Nothing for a rule that holds and is accepted. */
+export function ruleProblemsFor(text: string, snapshot: EditorSnapshot): RuleProblem[] {
+  if (!snapshot.ready || !snapshot.rules || !text.includes('acadus:holds')) return [];
+  return checkRules(text, snapshot.rules).flatMap((rule) => {
+    const { commentStart, end } = rule.comment;
+    const problems: RuleProblem[] = [];
+    if (rule.state !== 'holds') {
+      problems.push({
+        rule,
+        code: `text_rule_${rule.state}`,
+        message: rule.message,
+        severity: rule.state === 'needs_review' ? 'information' : 'warning',
+        start: Math.min(rule.errorAt ?? commentStart, Math.max(commentStart, end - 1)),
+        end,
+      });
+    }
+    for (const message of rule.warnings) {
+      problems.push({
+        rule,
+        code: 'text_rule_same_print',
+        message,
+        severity: 'information',
+        start: commentStart,
+        end,
+      });
+    }
+    return problems;
+  });
 }
 
 /** The tooltip of the gutter marker (MAN-21), line by line. Kotlin: `LaTeXProvenanceLineMarkerProvider`. */

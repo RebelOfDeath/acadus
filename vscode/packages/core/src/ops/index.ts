@@ -21,4 +21,5 @@ export { KnowledgeBaseOps } from './KnowledgeBaseOps';
 export { IdeationOps } from './IdeationOps';
 export { TrajectoryOps } from './TrajectoryOps';
 export { RunnerOps } from './RunnerOps';
+export { ruleInfo, type RuleInfo, TextRulesOps } from './TextRulesOps';
 export { ExperimentOps } from './ExperimentOps';

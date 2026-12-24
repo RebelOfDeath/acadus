@@ -46,6 +46,10 @@ const REWORDING: readonly (readonly [RegExp, string])[] = [
     /, and api\.iconify\.design when the user turned online icons on; otherwise it asks the user first unless MCP brave mode is on\./g,
     ', and api.iconify.design, which gets the search words. Keep names of unpublished work out of them.',
   ],
+  [
+    / Asks the person to confirm\. Call it after you wrote rules or changed a sentence that has one\./g,
+    ' Show the person each rule with its sentence first, and call this only for those they agree with.',
+  ],
   [/ unless MCP brave mode is on/g, ''],
   [/ of the Acadus research project open in the IDE:/g, ' of the Acadus research project:'],
   [/, as Register Producer does\./g, '.'],
@@ -87,7 +91,7 @@ export function servedSpecs(): readonly ToolSpec[] {
 /** What the server tells the client about itself when it connects (MCP `instructions`). */
 export const SERVER_INSTRUCTIONS = `Acadus keeps a LaTeX manuscript in step with the scripts that produce its numbers and figures. A producer is a script, an artifact is a value or figure it writes, and a binding is where the manuscript uses it (\\acadusvalue{id}, or a "% acadus:figure id=..." comment above \\includegraphics). An artifact is stale when its script or inputs changed since the last run.
 
-Start with acadus_status. Regenerating runs the person's scripts, so say which producers will run first, and ask before slow, paid, GPU or remote runs. After a regeneration, read valueChanges: check each sentence that uses a changed value and rewrite it when its claim no longer holds. Never edit the generated values file or a result file by hand. The acadus skill has the full loop.`;
+Start with acadus_status. Regenerating runs the person's scripts, so say which producers will run first, and ask before slow, paid, GPU or remote runs. After a regeneration, read valueChanges: check each sentence that uses a changed value and rewrite it when its claim no longer holds. ruleProblems lists the claims stated as rules ("% acadus:holds a > b" above a sentence) that the new values break. Never edit the generated values file or a result file by hand. The acadus skill has the full loop.`;
 
 /** The next steps of a result, without the tools this server does not serve. */
 export function adaptNextSteps(result: unknown): unknown {

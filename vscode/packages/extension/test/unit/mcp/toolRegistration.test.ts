@@ -67,7 +67,7 @@ afterEach(async () => {
 });
 
 describe('AcadusMcpToolRegistrationTest: tools/list against the catalogues of tools/parity', () => {
-  it('lists exactly the 82 tools of the catalogues with the same names, descriptions and input schemas', async () => {
+  it('lists exactly the 84 tools of the catalogues with the same names, descriptions and input schemas', async () => {
     f = await startHostFixture({});
     const { tools } = await (await f.client()).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(catalog.tools.map((t) => t.name).sort());

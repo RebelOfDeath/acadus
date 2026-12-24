@@ -674,6 +674,11 @@
         "category": "Acadus"
       },
       {
+        "command": "acadus.reviewRules",
+        "title": "Review Text Rules",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.toggleBold",
         "title": "Toggle Bold",
         "category": "Acadus"
@@ -1097,6 +1102,11 @@
         "category": "Acadus"
       },
       {
+        "command": "acadus.editor.acceptRule",
+        "title": "Accept Rule",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.discussResult",
         "title": "Discuss Result…",
         "category": "Acadus"
@@ -1313,6 +1323,10 @@
         {
           "command": "acadus.bindFigure",
           "when": "editorLangId == latex && acadus.caretOnIncludegraphics"
+        },
+        {
+          "command": "acadus.reviewRules",
+          "when": "acadus.hasManifest"
         },
         {
           "command": "acadus.toggleBold",
@@ -1568,6 +1582,10 @@
         },
         {
           "command": "acadus.goToProducer",
+          "when": "false"
+        },
+        {
+          "command": "acadus.editor.acceptRule",
           "when": "false"
         },
         {
@@ -1947,6 +1965,11 @@
           "command": "acadus.checkCitations",
           "when": "acadus.hasManifest",
           "group": "3_manuscript@3"
+        },
+        {
+          "command": "acadus.reviewRules",
+          "when": "acadus.hasManifest",
+          "group": "3_manuscript@4"
         },
         {
           "command": "acadus.searchZoteroLibrary",

@@ -6,7 +6,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_agent_jobs',
     toolset: 'Agents',
     description:
-      'Lists the recent agent jobs of this project, newest first, from the records in .acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite, a template migration). Each entry has the role, engine, model, status (succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, permission profile, token use and cost when the engine reported them, the files it changed when known, and the error text of a job that did not succeed. A record holds no prompt, no reply and no key. Read-only.',
+      'Lists the recent agent jobs of this project, newest first, from the records in .acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite or a template migration). Each entry has the role, engine, model, status (succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, permission profile, token use and cost when the engine reported them, the files it changed when known, and the error text of a job that did not succeed. A record holds no prompt, no reply and no key. Read-only.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -992,13 +992,13 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_detect_artifacts',
     toolset: 'Manifest',
     description:
-      'Scans a script for calls that write outputs with a relative path literal and suggests artifact ids and kinds, as Register Producer does. Python (.py): savefig, to_csv, json.dump and similar. R (.R, .r): ggsave, pdf, png, svg, write.csv, write_csv, write_json, writeLines. Julia (.jl): savefig, save, CSV.write, JSON.print, JSON3.write, open for writing. MATLAB and Octave (.m): saveas, exportgraphics, print, writetable, writematrix, fopen for writing. Stata (.do): graph export, export delimited, outsheet, esttab, putexcel set. Detection is name-based and, outside Python, reads one line at a time: review the suggestions before registering them.',
+      'Scans a script for calls that write outputs and suggests artifact ids and kinds, as Register Producer does. Understands Python (savefig, to_csv, json.dump and similar; needs the Python plugin), R (.R), Julia (.jl), MATLAB or Octave (.m) and Stata (.do), for calls with a file name in quotes. Detection is name-based: review the suggestions before registering them.',
     inputSchema: {
       type: 'object',
       properties: {
         script: {
           type: 'string',
-          description: 'Project-relative path of the script (.py, .R, .r, .jl, .m or .do).',
+          description: 'Project-relative path of the script.',
         },
         projectPath: {
           type: 'string',
@@ -1171,7 +1171,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
         interpreter: {
           type: 'string',
           description:
-            "Interpreter path; omit to use the project's Python SDK, or the language's usual interpreter for an R, Julia, MATLAB, Octave or Stata script.",
+            "Interpreter path; omit to use the project's Python SDK, or the language's default.",
         },
         projectPath: {
           type: 'string',
@@ -2552,7 +2552,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     name: 'acadus_update_setting',
     toolset: 'Settings',
     description:
-      "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings that choose a program Acadus runs (the Claude CLI and Codex paths, the acadus-kb program) need the user's confirmation unless MCP brave mode is on.",
+      "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings that choose a program Acadus runs (the Claude CLI and Codex CLI paths) need the user's confirmation unless MCP brave mode is on.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -2662,6 +2662,58 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
         optional: true,
         nullable: false,
         default: false,
+      },
+    ],
+  },
+  {
+    name: 'acadus_check_rules',
+    toolset: 'TextRules',
+    description:
+      'Tests every rule the manuscript states about its values (LaTeX comments like % acadus:holds acc_ours > acc_base above a sentence) against the current result files. No model call. States: holds; broken (the text claims something the values contradict: fix the sentence or the rule); cannot_check (a value is missing or not a number, so nothing is known); needs_review (the rule is new or its sentence changed, and the person has not accepted it); invalid (the rule cannot be read).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: [],
+    },
+    params: [],
+  },
+  {
+    name: 'acadus_accept_rules',
+    toolset: 'TextRules',
+    description:
+      'Records that the person agrees that rules say what their sentences claim, for the sentences as they are now. Asks the person to confirm. Call it after you wrote rules or changed a sentence that has one.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rules: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {},
+            required: [],
+          },
+          description: 'The rules to accept, by file and line as acadus_check_rules returns them.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: ['rules'],
+    },
+    params: [
+      {
+        name: 'rules',
+        optional: false,
+        nullable: false,
+        default: null,
       },
     ],
   },

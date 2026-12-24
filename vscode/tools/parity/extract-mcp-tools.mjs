@@ -20,8 +20,8 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const EXPECTED_TOOLS = 76;
-const EXPECTED_TOOLSETS = 15;
+const EXPECTED_TOOLS = 78;
+const EXPECTED_TOOLSETS = 16;
 const KOTLIN_ROOT = 'src/main/kotlin/io/acadus';
 
 // ---------------------------------------------------------------------------------------
@@ -317,6 +317,12 @@ const ANNOTATIONS = {
   acadus_mark_plan_implemented: {
     mutates: true,
     notes: 'Refused when the branch is not merged, unless force is true. No confirmation.',
+  },
+
+  acadus_check_rules: { mutates: false },
+  acadus_accept_rules: {
+    mutates: true,
+    notes: 'Writes .acadus/rules.json. The confirmation shows each rule with its sentence.',
   },
 
   acadus_idea_trajectory: {

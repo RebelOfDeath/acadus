@@ -40,7 +40,7 @@ reports the state in `diagramEditing`. The VS Code extension has the engine insi
 | Command | What it does |
 |---|---|
 | `acadus init [--template NAME] [options]` | Sets up an Acadus project in the current folder. |
-| `acadus status [--json] [--check] [--reindex]` | Shows stale results with the reason, unbound results and problems. |
+| `acadus status [--json] [--check] [--reindex]` | Shows stale results with the reason, unbound results, [text rules](../manuscript/text-rules.md) that do not hold and problems. |
 | `acadus regenerate [ARTIFACT_ID ...] [--all-stale] [options]` | Reruns the producers of the named results, or every stale producer, and updates the manuscript values. |
 | `acadus tool NAME [JSON]` | Runs one Acadus tool and prints its JSON result. `--list` lists the tools. |
 | `acadus mcp` | Serves the Acadus tools over MCP on stdin and stdout. |
@@ -84,7 +84,7 @@ Other variables: `ACADUS_PROJECT_DIR`, `ACADUS_LOG_LEVEL` (`trace` to `error`, d
 
 ## MCP defaults
 
-`acadus mcp` serves 65 tools, and 71 when [`@acadus-io/tikz`](#diagram-editing) is installed. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including, with that package, the 6 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 82 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
+`acadus mcp` serves 67 tools, and 73 when [`@acadus-io/tikz`](#diagram-editing) is installed. They are the tools of the IDE MCP servers under the same names, with the same arguments and results ([IDE MCP tools](../ide/mcp-tools.md)), including, with that package, the 6 [diagram tools](../ide/mcp-tools.md#diagrams) that only VS Code has among the IDEs. Eleven of the 84 are left out, and the list is `EXCLUDED_TOOLS` in `vscode/packages/cli/src/mcp/tools.ts`.
 
 | Left out | Reason |
 |---|---|

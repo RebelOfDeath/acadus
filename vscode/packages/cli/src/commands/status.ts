@@ -16,6 +16,16 @@ interface AcadusStatus {
   nextSteps: string[];
 }
 
+export interface TextRule {
+  file: string;
+  line: number;
+  rule: string;
+  state: string;
+  message: string;
+  warnings: string[];
+  sentence: string | null;
+}
+
 interface BindingsReport {
   unboundArtifacts: { artifactId: string; path: string }[];
   unknownIds: { artifactId: string; file: string; line: number | null }[];
@@ -31,7 +41,7 @@ export interface ValueMismatch {
 
 export interface StatusOptions {
   json: boolean;
-  /** Exit with 1 when anything is stale or a problem is reported. */
+  /** Exit with 1 when anything is stale, a problem is reported, or a text rule is not known to hold. */
   check: boolean;
   reindex: boolean;
 }
@@ -49,6 +59,8 @@ export interface StatusReport {
   unbound: { artifactId: string; path: string }[];
   unknownBindings: { artifactId: string; file: string; line: number | null }[];
   valueMismatches: ValueMismatch[];
+  /** Every rule the text states about its values, with its state. */
+  rules: TextRule[];
   problems: string[];
   pdfCurrent: boolean | null;
   nextSteps: string[];
@@ -70,6 +82,7 @@ export async function collectStatus(tools: LocalTools, reindex: boolean): Promis
       unbound: [],
       unknownBindings: [],
       valueMismatches: [],
+      rules: [],
       problems: [],
       pdfCurrent: null,
       nextSteps: ['Run `acadus init` to set up this folder.'],
@@ -77,6 +90,9 @@ export async function collectStatus(tools: LocalTools, reindex: boolean): Promis
   }
   const bindings = await tools.call<BindingsReport>('acadus_list_bindings');
   const mismatches = await tools.call<{ mismatches: ValueMismatch[] }>('acadus_verify_values');
+  const { rules, problem } = await tools.call<{ rules: TextRule[]; problem: string | null }>(
+    'acadus_check_rules',
+  );
   const nextSteps: string[] = [];
   if (status.producerCount === 0) {
     nextSteps.push('List the scripts that write your results in .acadus/manifest.yaml.');
@@ -91,6 +107,14 @@ export async function collectStatus(tools: LocalTools, reindex: boolean): Promis
   }
   if (bindings.unknownIds.length > 0) {
     nextSteps.push('Declare the unknown ids in .acadus/manifest.yaml or remove their bindings.');
+  }
+  if (rules.some((rule) => rule.state === 'broken')) {
+    nextSteps.push('Change the sentences whose claims do not hold, or their rules.');
+  }
+  if (rules.some((rule) => rule.state === 'needs_review')) {
+    nextSteps.push(
+      'Accept the rules to review in the editor (Acadus: Review Text Rules) once they say what their sentences claim.',
+    );
   }
   if (status.pdfCurrent === false) {
     nextSteps.push('Compile the manuscript (for example latexmk in the manuscript folder).');
@@ -111,11 +135,19 @@ export async function collectStatus(tools: LocalTools, reindex: boolean): Promis
       line: b.line,
     })),
     valueMismatches: mismatches.mismatches,
-    problems: status.problems,
+    rules,
+    problems: problem === null ? status.problems : [...status.problems, problem],
     pdfCurrent: status.pdfCurrent,
     nextSteps,
   };
 }
+
+const STATE_LABELS: Readonly<Record<string, string>> = {
+  broken: 'broken',
+  cannot_check: 'cannot check',
+  needs_review: 'needs review',
+  invalid: 'invalid',
+};
 
 export function printStatus(io: CommandIo, report: StatusReport): void {
   if (!report.initialized) {
@@ -162,6 +194,14 @@ export function printStatus(io: CommandIo, report: StatusReport): void {
       );
     }
   }
+  if (report.rules.length > 0) {
+    const open = report.rules.filter((rule) => rule.state !== 'holds');
+    io.out(`Claims    ${report.rules.length} rule(s), ${report.rules.length - open.length} hold`);
+    for (const rule of open) {
+      io.out(`  ${rule.file}:${rule.line} ${STATE_LABELS[rule.state] ?? rule.state}: ${rule.rule}`);
+      io.out(`    ${rule.message}`);
+    }
+  }
   if (report.problems.length > 0) {
     io.out(`Problems  ${report.problems.length}`);
     for (const problem of report.problems) io.out(`  ${problem}`);
@@ -187,6 +227,7 @@ export async function runStatus(
   else printStatus(io, report);
   const attention =
     report.stale.length + report.problems.length + report.unknownBindings.length > 0 ||
-    report.valueMismatches.length > 0;
+    report.valueMismatches.length > 0 ||
+    report.rules.some((rule) => rule.state !== 'holds');
   return { code: options.check && attention ? 1 : 0 };
 }

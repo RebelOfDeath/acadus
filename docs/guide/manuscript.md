@@ -56,6 +56,17 @@ You can also use the editor action **Bind as Figure** on an `\includegraphics` l
 
 When a number changes, the sentence around it may need new wording. Acadus asks an AI backend for a rewrite and shows the old and new sentence as a diff. You approve or reject it. Math, citations and references are protected, and only the prose changes. The default backend is the Claude Code CLI with your own login. If no backend works, Acadus replaces the number and leaves the rest alone.
 
+## Keep claims true
+
+A sentence can claim more than a number, for example that one model beats another. State the claim in a comment above the sentence:
+
+```latex
+% acadus:holds acc_ours > acc_base
+Our model beats the baseline.
+```
+
+Acadus tests these rules after every run, without a model. When new results break one, the editor marks it and `acadus status` lists it. A new rule, or one whose sentence you changed, asks for your review: use the quick fix **Accept Rule**, or **Review Text Rules** for all of them. The [text rules reference](../agents/manuscript/text-rules.md) has the whole language.
+
 ## Compile
 
 After new numbers arrive, Acadus can compile the PDF for you. The **PDF sync** setting picks the behavior: ask, always compile, or never. Both editors show the PDF next to the source. Moving the cursor scrolls the PDF to the matching place, and you can jump from the PDF back to the source.

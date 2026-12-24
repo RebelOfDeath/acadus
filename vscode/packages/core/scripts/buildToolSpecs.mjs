@@ -1,6 +1,6 @@
 /**
  * Builds the table of the tool specifications (name, description, input schema, defaults) from
- * `tools/parity/mcp-tools.json`, the 76 tools of the JetBrains plugin, and `tools/parity/mcp-tools-vscode.json`,
+ * `tools/parity/mcp-tools.json`, the tools of the JetBrains plugin, and `tools/parity/mcp-tools-vscode.json`,
  * those it does not have. Used by `generate-tool-specs.mjs`, which writes
  * `src/ops/toolSpecs.ts`, and by the test that checks that file is current.
  */

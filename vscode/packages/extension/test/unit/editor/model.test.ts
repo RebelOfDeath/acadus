@@ -13,6 +13,7 @@ import {
   staleMessage,
   staleValueSpans,
   readableTime,
+  ruleProblemsFor,
 } from '../../../src/editor/model';
 import { type BindingSpan, scanBindings } from '../../../src/editor/scan';
 
@@ -322,5 +323,44 @@ describe('lensesFor (MAN-21, RUN-44)', () => {
       artifact({ id: 'b', reason: 'INPUT_CHANGED' }),
     );
     expect(lensesFor(scanBindings(text), snap, lineOf(text))).toHaveLength(1);
+  });
+});
+
+describe('ruleProblemsFor', () => {
+  const values = (ours: string, base: string): EditorSnapshot => ({
+    ...snapshot(),
+    rules: {
+      accepted: [],
+      lookup: (id) =>
+        id === 'ours' || id === 'base'
+          ? { kind: 'value', raw: id === 'ours' ? ours : base, shown: '0.9' }
+          : { kind: 'unknown' },
+    },
+  });
+  const TEXT = 'Intro.\n  % acadus:holds ours > base\nWe win.\n';
+
+  it('warns on the comment of a broken rule', () => {
+    const [problem, ...more] = ruleProblemsFor(TEXT, values('0.8', '0.9'));
+    expect(problem).toMatchObject({ code: 'text_rule_broken', severity: 'warning' });
+    expect(TEXT.slice(problem?.start, problem?.end)).toBe('% acadus:holds ours > base');
+    expect(more.map((p) => p.code)).toEqual(['text_rule_same_print']);
+  });
+
+  it('hints at a rule nobody accepted yet', () => {
+    expect(ruleProblemsFor(TEXT, values('0.92', '0.9'))[0]).toMatchObject({
+      code: 'text_rule_needs_review',
+      severity: 'information',
+    });
+  });
+
+  it('marks an invalid rule from where it goes wrong, with at least one character', () => {
+    const [problem] = ruleProblemsFor('% acadus:holds ours > ) 1\nA.', values('1', '2'));
+    expect(problem).toMatchObject({ code: 'text_rule_invalid', start: 22 });
+    const [end] = ruleProblemsFor('% acadus:holds ours >\nA.', values('1', '2'));
+    expect((end?.end ?? 0) - (end?.start ?? 0)).toBe(1);
+  });
+
+  it('says nothing before the model is ready', () => {
+    expect(ruleProblemsFor(TEXT, { ...values('0.8', '0.9'), ready: false })).toEqual([]);
   });
 });

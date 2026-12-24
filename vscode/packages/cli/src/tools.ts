@@ -57,7 +57,13 @@ export class LocalTools {
 }
 
 /** The toolsets that read the provenance graph. */
-const GRAPH_TOOLSETS = new Set(['Provenance', 'Regeneration', 'Manuscript', 'Manifest']);
+const GRAPH_TOOLSETS = new Set([
+  'Provenance',
+  'Regeneration',
+  'Manuscript',
+  'Manifest',
+  'TextRules',
+]);
 
 /**
  * The handlers with a first step for those that read the graph: bring it up to date with the files on disk,

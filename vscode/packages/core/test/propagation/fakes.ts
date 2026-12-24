@@ -97,6 +97,22 @@ export class FakeFingerprints implements FingerprintService {
   }
 
   async extractFormattedValue(artifact: ArtifactDecl): Promise<string | undefined> {
+    const raw = await this.numberOf(artifact);
+    if (raw === undefined) return undefined;
+    const format = artifact.format ?? '';
+    const percent = /^\.(\d+)%$/.exec(format);
+    if (percent) return `${(raw * 100).toFixed(Number(percent[1]))}%`;
+    const fixed = /^\.(\d+)f$/.exec(format);
+    if (fixed) return raw.toFixed(Number(fixed[1]));
+    return String(raw);
+  }
+
+  async extractRawValue(artifact: ArtifactDecl): Promise<string | undefined> {
+    const raw = await this.numberOf(artifact);
+    return raw === undefined ? undefined : String(raw);
+  }
+
+  private async numberOf(artifact: ArtifactDecl): Promise<number | undefined> {
     const bytes = await this.read(artifact.path);
     if (bytes === undefined || artifact.selector === null || artifact.selector === undefined)
       return undefined;
@@ -108,13 +124,7 @@ export class FakeFingerprints implements FingerprintService {
     }
     const key = artifact.selector.replace(/^\$\./, '');
     const raw = (json as Record<string, unknown>)[key];
-    if (typeof raw !== 'number') return undefined;
-    const format = artifact.format ?? '';
-    const percent = /^\.(\d+)%$/.exec(format);
-    if (percent) return `${(raw * 100).toFixed(Number(percent[1]))}%`;
-    const fixed = /^\.(\d+)f$/.exec(format);
-    if (fixed) return raw.toFixed(Number(fixed[1]));
-    return String(raw);
+    return typeof raw === 'number' ? raw : undefined;
   }
 
   invalidateCache(): void {

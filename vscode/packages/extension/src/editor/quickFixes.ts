@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { type EditorEnv, isTexDocument } from './env';
-import { type BindingProblem, problemsFor } from './model';
+import { type BindingProblem, problemsFor, ruleProblemsFor } from './model';
 import { DIAGNOSTIC_SOURCE } from './problems';
 import { FIGURE_COMMENT_ON_LINE } from './bindFigure';
 import { lineHasIncludegraphics } from './scan';
@@ -92,6 +92,22 @@ export class TexQuickFixes implements vscode.CodeActionProvider {
         Object.assign(update, attach);
         actions.push(update);
       }
+    }
+
+    for (const problem of ruleProblemsFor(document.getText(), snapshot)) {
+      if (problem.code !== 'text_rule_needs_review') continue;
+      if (document.positionAt(problem.rule.comment.commentStart).line !== line) continue;
+      const accept = new vscode.CodeAction('Accept Rule', vscode.CodeActionKind.QuickFix);
+      accept.command = {
+        title: 'Accept Rule',
+        command: 'acadus.editor.acceptRule',
+        arguments: [document.uri, line],
+      };
+      accept.isPreferred = true;
+      accept.diagnostics = context.diagnostics.filter(
+        (diagnostic) => diagnostic.source === DIAGNOSTIC_SOURCE && diagnostic.code === problem.code,
+      );
+      actions.push(accept);
     }
 
     const text = document.lineAt(line).text;

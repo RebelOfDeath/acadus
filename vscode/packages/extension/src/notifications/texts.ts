@@ -33,7 +33,8 @@ export type NotificationActionId =
   | 'open-pdf'
   | 'show-log'
   | 'pull-overleaf'
-  | 'open-settings-page';
+  | 'open-settings-page'
+  | 'show-rule';
 
 export type Notice = NotifyOptions<NotificationActionId>;
 
@@ -318,6 +319,26 @@ export function graphProblems(problems: readonly ProjectProblem[]): Notice {
 
 export function rewriteSkipped(reason: string): Notice {
   return { level: 'warning', message: `Rewrite skipped: ${reason}` };
+}
+
+/** Most broken claims listed in the notification. */
+export const MAX_LISTED_RULES = 5;
+
+/** The claims of the text that the new values contradict. */
+export function claimsBroken(
+  rules: readonly { file: string; line: number; rule: string }[],
+): Notice {
+  const listed = rules
+    .slice(0, MAX_LISTED_RULES)
+    .map((rule) => `${rule.file}:${rule.line}  ${rule.rule}`);
+  const more = rules.length - listed.length;
+  if (more > 0) listed.push(`and ${more} more`);
+  return {
+    level: 'warning',
+    message: `${count(rules.length, 'claim')} in the text no longer ${rules.length === 1 ? 'holds' : 'hold'}`,
+    detail: listed.join('\n'),
+    actions: [action('show-rule', 'Show')],
+  };
 }
 
 // XC-07

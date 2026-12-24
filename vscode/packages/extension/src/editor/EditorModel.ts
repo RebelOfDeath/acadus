@@ -9,8 +9,11 @@ import {
   GitHeadKey,
   producerRunSummary,
   ProvenanceGraphServiceKey,
+  RULES_PATH,
   StalenessDetectorKey,
   supersededMessage,
+  type RuleContext,
+  TextRuleServiceKey,
   toDisposable,
   type StaleReason,
 } from '@acadus/core';
@@ -61,6 +64,7 @@ export class EditorModel implements Disposable {
       events.on('propagationCompleted', schedule),
       events.on('runsChanged', schedule),
       events.on('experimentsChanged', schedule),
+      events.on('rulesChanged', schedule),
       events.on('filesChanged', ({ paths }) => {
         if (paths.some((path) => this.isRelevantPath(path))) this.schedule();
       }),
@@ -71,6 +75,7 @@ export class EditorModel implements Disposable {
   private isRelevantPath(path: string): boolean {
     return (
       this.outputPaths.has(path) ||
+      path === RULES_PATH ||
       path.startsWith('.acadus/experiments/') ||
       path.startsWith('.acadus/runs/')
     );
@@ -132,7 +137,7 @@ export class EditorModel implements Disposable {
   private async compute(): Promise<void> {
     const graphService = this.workspace.tryGet(ProvenanceGraphServiceKey);
     if (!graphService) {
-      this.publish(new Map(), false);
+      this.publish(new Map(), undefined, false);
       return;
     }
     const graph = graphService.graph();
@@ -182,12 +187,26 @@ export class EditorModel implements Disposable {
 
     const artifacts = new Map<string, ArtifactView>();
     for (const view of views) if (view && !artifacts.has(view.id)) artifacts.set(view.id, view);
-    this.publish(artifacts, true);
+    const rules = await this.ruleContext();
+    if (this.disposed) return;
+    this.publish(artifacts, rules, true);
   }
 
-  private publish(artifacts: Map<string, ArtifactView>, ready: boolean): void {
+  private async ruleContext(): Promise<RuleContext | undefined> {
+    try {
+      return await this.workspace.tryGet(TextRuleServiceKey)?.context();
+    } catch {
+      return undefined;
+    }
+  }
+
+  private publish(
+    artifacts: Map<string, ArtifactView>,
+    rules: RuleContext | undefined,
+    ready: boolean,
+  ): void {
     if (this.disposed) return;
-    this.current = { version: this.current.version + 1, ready, artifacts };
+    this.current = { version: this.current.version + 1, ready, artifacts, rules };
     for (const listener of [...this.listeners]) {
       try {
         listener(this.current);

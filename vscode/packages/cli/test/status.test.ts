@@ -74,4 +74,20 @@ describe('acadus status', () => {
     expect(report.projectDir).toBe(project.dir);
     expect(report.initialized).toBe(true);
   });
+
+  it('lists the claims of the text that do not hold, and fails under --check for them', async () => {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    await writeFile(
+      project.resolve('main.tex'),
+      '\\documentclass{article}\n\\begin{document}\n% acadus:holds accuracy > nobody\nWe win.\n\\end{document}\n',
+    );
+    await mkdir(project.resolve('results'), { recursive: true });
+    const run = await cli(['status'], { cwd: project.dir, home: home.home });
+    expect(run.stdout).toContain('Claims    1 rule(s), 0 hold');
+    expect(run.stdout).toContain('main.tex:3 cannot check: accuracy > nobody');
+    const report = JSON.parse(
+      (await cli(['status', '--json'], { cwd: project.dir, home: home.home })).stdout,
+    ) as StatusReport;
+    expect(report.rules.map((r) => r.state)).toEqual(['cannot_check']);
+  });
 });

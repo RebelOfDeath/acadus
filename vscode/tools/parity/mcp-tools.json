@@ -1,8 +1,8 @@
 {
   "generatedBy": "tools/parity/extract-mcp-tools.mjs",
   "source": "jetbrains/src/main/kotlin/io/acadus/mcp/*Toolset.kt",
-  "toolCount": 76,
-  "toolsetCount": 15,
+  "toolCount": 78,
+  "toolsetCount": 16,
   "serverAddedParameters": [
     {
       "name": "projectPath",
@@ -18,7 +18,7 @@
       "toolset": "AcadusAgentsToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/AgentsToolset.kt",
       "kotlinFunction": "agentJobs",
-      "description": "Lists the recent agent jobs of this project, newest first, from the records in .acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite, a template migration). Each entry has the role, engine, model, status (succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, permission profile, token use and cost when the engine reported them, the files it changed when known, and the error text of a job that did not succeed. A record holds no prompt, no reply and no key. Read-only.",
+      "description": "Lists the recent agent jobs of this project, newest first, from the records in .acadus/agent-jobs/. Every call Acadus makes to a model or an agent is a job (a prose rewrite or a template migration). Each entry has the role, engine, model, status (succeeded, failed, timed_out, cancelled or invalid_output), start and end times, duration, permission profile, token use and cost when the engine reported them, the files it changed when known, and the error text of a job that did not succeed. A record holds no prompt, no reply and no key. Read-only.",
       "parameters": [
         {
           "name": "role",
@@ -3767,7 +3767,7 @@
       "toolset": "AcadusManifestToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/ManifestToolset.kt",
       "kotlinFunction": "detectArtifacts",
-      "description": "Scans a script for calls that write outputs with a relative path literal and suggests artifact ids and kinds, as Register Producer does. Python (.py): savefig, to_csv, json.dump and similar. R (.R, .r): ggsave, pdf, png, svg, write.csv, write_csv, write_json, writeLines. Julia (.jl): savefig, save, CSV.write, JSON.print, JSON3.write, open for writing. MATLAB and Octave (.m): saveas, exportgraphics, print, writetable, writematrix, fopen for writing. Stata (.do): graph export, export delimited, outsheet, esttab, putexcel set. Detection is name-based and, outside Python, reads one line at a time: review the suggestions before registering them.",
+      "description": "Scans a script for calls that write outputs and suggests artifact ids and kinds, as Register Producer does. Understands Python (savefig, to_csv, json.dump and similar; needs the Python plugin), R (.R), Julia (.jl), MATLAB or Octave (.m) and Stata (.do), for calls with a file name in quotes. Detection is name-based: review the suggestions before registering them.",
       "parameters": [
         {
           "name": "script",
@@ -3779,7 +3779,7 @@
           "nullable": false,
           "optional": false,
           "default": null,
-          "description": "Project-relative path of the script (.py, .R, .r, .jl, .m or .do)."
+          "description": "Project-relative path of the script."
         }
       ],
       "resultType": "DetectedArtifacts",
@@ -4081,7 +4081,7 @@
           "nullable": true,
           "optional": true,
           "default": null,
-          "description": "Interpreter path; omit to use the project's Python SDK, or the language's usual interpreter for an R, Julia, MATLAB, Octave or Stata script."
+          "description": "Interpreter path; omit to use the project's Python SDK, or the language's default."
         }
       ],
       "resultType": "ManifestWriteReport",
@@ -5772,6 +5772,19 @@
           "optional": true,
           "default": null,
           "description": "The literature knowledge base, when the project has one; acadus_kb_status has the details."
+        },
+        {
+          "name": "textRules",
+          "kotlinType": "RuleCounts?",
+          "jsonSchemaType": "object",
+          "schema": {
+            "type": "object",
+            "$ref": "#/types/RuleCounts"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "How the manuscript's text rules stand; null when Acadus is not enabled. acadus_check_rules has the details."
         }
       ],
       "requiresConfirmation": false,
@@ -7044,6 +7057,22 @@
           "nullable": false,
           "optional": false,
           "default": null
+        },
+        {
+          "name": "ruleProblems",
+          "kotlinType": "List<RuleInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleInfo"
+            }
+          },
+          "nullable": false,
+          "optional": true,
+          "default": [],
+          "description": "After the runs, the text rules that are broken, cannot be tested, or cannot be read."
         }
       ],
       "requiresConfirmation": true,
@@ -7137,6 +7166,22 @@
           "nullable": false,
           "optional": false,
           "default": null
+        },
+        {
+          "name": "ruleProblems",
+          "kotlinType": "List<RuleInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleInfo"
+            }
+          },
+          "nullable": false,
+          "optional": true,
+          "default": [],
+          "description": "After the runs, the text rules that are broken, cannot be tested, or cannot be read."
         }
       ],
       "requiresConfirmation": true,
@@ -7230,6 +7275,22 @@
           "nullable": false,
           "optional": false,
           "default": null
+        },
+        {
+          "name": "ruleProblems",
+          "kotlinType": "List<RuleInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleInfo"
+            }
+          },
+          "nullable": false,
+          "optional": true,
+          "default": [],
+          "description": "After the runs, the text rules that are broken, cannot be tested, or cannot be read."
         }
       ],
       "requiresConfirmation": false,
@@ -7711,7 +7772,7 @@
       "toolset": "AcadusSettingsToolset",
       "sourceFile": "src/main/kotlin/io/acadus/mcp/SettingsToolset.kt",
       "kotlinFunction": "updateSetting",
-      "description": "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings that choose a program Acadus runs (the Claude CLI and Codex paths, the acadus-kb program) need the user's confirmation unless MCP brave mode is on.",
+      "description": "Changes one Acadus setting by key (see acadus_get_settings), validating the value. Settings that choose a program Acadus runs (the Claude CLI and Codex CLI paths) need the user's confirmation unless MCP brave mode is on.",
       "parameters": [
         {
           "name": "key",
@@ -8044,6 +8105,113 @@
       "mutatesProject": false,
       "callsModel": true,
       "notes": "includeClaudeCli makes a real headless Claude call (up to a minute). No confirmation."
+    },
+    {
+      "name": "acadus_check_rules",
+      "toolset": "AcadusTextRulesToolset",
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "kotlinFunction": "checkRules",
+      "description": "Tests every rule the manuscript states about its values (LaTeX comments like % acadus:holds acc_ours > acc_base above a sentence) against the current result files. No model call. States: holds; broken (the text claims something the values contradict: fix the sentence or the rule); cannot_check (a value is missing or not a number, so nothing is known); needs_review (the rule is new or its sentence changed, and the person has not accepted it); invalid (the rule cannot be read).",
+      "parameters": [],
+      "resultType": "RuleCheckReport",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "#/types/RuleCheckReport"
+      },
+      "resultFields": [
+        {
+          "name": "rules",
+          "kotlinType": "List<RuleInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "problem",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        }
+      ],
+      "requiresConfirmation": false,
+      "confirmation": null,
+      "respectsBraveMode": false,
+      "proposeApply": null,
+      "mutatesProject": false,
+      "callsModel": false,
+      "notes": null
+    },
+    {
+      "name": "acadus_accept_rules",
+      "toolset": "AcadusTextRulesToolset",
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "kotlinFunction": "acceptRules",
+      "description": "Records that the person agrees that rules say what their sentences claim, for the sentences as they are now. Asks the person to confirm. Call it after you wrote rules or changed a sentence that has one.",
+      "parameters": [
+        {
+          "name": "rules",
+          "kotlinType": "List<RuleRef>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleRef"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null,
+          "description": "The rules to accept, by file and line as acadus_check_rules returns them."
+        }
+      ],
+      "resultType": "AcceptedRules",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "#/types/AcceptedRules"
+      },
+      "resultFields": [
+        {
+          "name": "accepted",
+          "kotlinType": "List<RuleInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ],
+      "requiresConfirmation": true,
+      "confirmation": {
+        "mechanism": "confirmWithUser dialog (Allow/Deny)",
+        "calls": 1,
+        "when": "always",
+        "firstTitleKotlin": "Acadus: accept text rules"
+      },
+      "respectsBraveMode": true,
+      "proposeApply": null,
+      "mutatesProject": true,
+      "callsModel": false,
+      "notes": "Writes .acadus/rules.json. The confirmation shows each rule with its sentence."
     },
     {
       "name": "acadus_idea_trajectory",
@@ -8602,6 +8770,39 @@
           "optional": true,
           "default": null,
           "description": "The literature knowledge base, when the project has one; acadus_kb_status has the details."
+        },
+        {
+          "name": "textRules",
+          "kotlinType": "RuleCounts?",
+          "jsonSchemaType": "object",
+          "schema": {
+            "type": "object",
+            "$ref": "#/types/RuleCounts"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null,
+          "description": "How the manuscript's text rules stand; null when Acadus is not enabled. acadus_check_rules has the details."
+        }
+      ]
+    },
+    "AcceptedRules": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": [
+        {
+          "name": "accepted",
+          "kotlinType": "List<RuleInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
         }
       ]
     },
@@ -13711,6 +13912,22 @@
           "nullable": false,
           "optional": false,
           "default": null
+        },
+        {
+          "name": "ruleProblems",
+          "kotlinType": "List<RuleInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleInfo"
+            }
+          },
+          "nullable": false,
+          "optional": true,
+          "default": [],
+          "description": "After the runs, the text rules that are broken, cannot be tested, or cannot be read."
         }
       ]
     },
@@ -13954,6 +14171,186 @@
           "default": null
         }
       ]
+    },
+    "RuleCheckReport": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": [
+        {
+          "name": "rules",
+          "kotlinType": "List<RuleInfo>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "$ref": "#/types/RuleInfo"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "problem",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": true,
+          "default": null
+        }
+      ]
+    },
+    "RuleCounts": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": [
+        {
+          "name": "holds",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "broken",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "cannotCheck",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "needsReview",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "invalid",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
+    "RuleInfo": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": [
+        {
+          "name": "file",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "line",
+          "kotlinType": "Int",
+          "jsonSchemaType": "integer",
+          "schema": {
+            "type": "integer"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "rule",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "state",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "message",
+          "kotlinType": "String",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "warnings",
+          "kotlinType": "List<String>",
+          "jsonSchemaType": "array",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nullable": false,
+          "optional": false,
+          "default": null
+        },
+        {
+          "name": "sentence",
+          "kotlinType": "String?",
+          "jsonSchemaType": "string",
+          "schema": {
+            "type": "string"
+          },
+          "nullable": true,
+          "optional": false,
+          "default": null
+        }
+      ]
+    },
+    "RuleRef": {
+      "sourceFile": "src/main/kotlin/io/acadus/mcp/TextRulesToolset.kt",
+      "fields": []
     },
     "RunExportInfo": {
       "sourceFile": "src/main/kotlin/io/acadus/mcp/IdeationToolset.kt",

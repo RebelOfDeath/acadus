@@ -81,6 +81,8 @@ export interface FingerprintService {
   outputHash(artifact: ArtifactDecl): Promise<string>;
   /** The value of a value artifact as it is written into the manuscript, or `undefined`. */
   extractFormattedValue(artifact: ArtifactDecl): Promise<string | undefined>;
+  /** The value of a value artifact as its file holds it, before the display format, or `undefined`. */
+  extractRawValue(artifact: ArtifactDecl): Promise<string | undefined>;
   /** Forget cached file hashes. */
   invalidateCache(): void;
 }

@@ -9,6 +9,11 @@
       "command": "acadus.goToProducer",
       "title": "Go to Producer",
       "category": "Acadus"
+    },
+    {
+      "command": "acadus.editor.acceptRule",
+      "title": "Accept Rule",
+      "category": "Acadus"
     }
   ],
   "menus": {
@@ -19,6 +24,10 @@
       },
       {
         "command": "acadus.goToProducer",
+        "when": "false"
+      },
+      {
+        "command": "acadus.editor.acceptRule",
         "when": "false"
       }
     ],

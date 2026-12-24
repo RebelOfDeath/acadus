@@ -48,6 +48,8 @@ export interface AcadusEventMap {
   implementationChanged: { id?: string };
   /** Pending rewrites were added, applied or dropped. */
   rewritesChanged: void;
+  /** A person accepted text rules, or rules were added to the manuscript. */
+  rulesChanged: void;
   /** Acadus settings changed. `keys` are setting keys such as `acadus.latex.engine`. */
   settingsChanged: { keys: readonly string[] };
   /** The project's git repository changed (HEAD, branch, index). Kotlin: `GitRepository.GIT_REPO_CHANGE`. */

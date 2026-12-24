@@ -2,6 +2,8 @@ import {
   type AcadusWorkspace,
   type PropagationResult,
   type ProposedRewrite,
+  TextRuleServiceKey,
+  ruleInfo,
   tryApplyRewrite,
 } from '@acadus/core';
 import { countRun, isFailedRun, notificationTexts, type Notifications } from '../notifications';
@@ -17,12 +19,22 @@ export function rewriteReviewTitle(rewrite: ProposedRewrite): string {
   return `Review rewrite in ${rewrite.manuscriptPath}`;
 }
 
+/** Test the rules the text states about its values, and say which the values now contradict. No model call. */
+async function announceBrokenClaims(
+  workspace: AcadusWorkspace,
+  notifications: Notifications,
+): Promise<void> {
+  const report = await workspace.tryGet(TextRuleServiceKey)?.check();
+  const broken = report?.rules.filter((rule) => rule.state === 'broken') ?? [];
+  if (broken.length > 0) void notifications.claimsBroken(workspace.root, broken.map(ruleInfo));
+}
+
 /**
  * What happens after producers ran (Kotlin: `RewriteApprovalFlow.run`, parity items RWR-10, RWR-17, XC-02,
  * XC-03): a notification for each distinct failure, then every proposed rewrite of the others
  * is shown as a diff and approved or rejected, an approved one is applied as one undoable edit that saves the
  * file, one that no longer fits is reported as skipped, and the summary closes the flow (left out when a
- * producer failed and the others changed nothing). Nothing waits for
+ * producer failed and the others changed nothing). Then the text rules are tested, with one warning when some are broken. Nothing waits for
  * the notifications to be dismissed. Rewrites whose proposed text equals the original are not shown.
  */
 export async function reviewResults(
@@ -68,5 +80,6 @@ export async function reviewResults(
   const counts = countRun(successes);
   if (notificationTexts.showRunSummary(counts, failures.length))
     void notifications.runSuccess(counts);
+  if (successes.length > 0) await announceBrokenClaims(workspace, notifications);
   return { failures: failures.length, approved, skipped };
 }

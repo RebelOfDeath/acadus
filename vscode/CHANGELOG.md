@@ -12,6 +12,7 @@ All notable changes to the extension are listed here. The format follows
   icon as TikZ paths with a comment that names its license. Online search is off until you turn it on, and offline packs for
   a field can be downloaded.
 - MCP tool `acadus_tikz_search_icons`, and the operation `addIcon` of `acadus_tikz_edit`.
+- **Text rules.** A comment above a sentence, such as `% acadus:holds mistral_alpha < qwen_alpha`, states what the sentence claims about its values. Acadus tests the rules after every regenerate or propagate and while you edit, without a model call. The editor marks broken rules, the quick fix **Accept Rule** and the command **Acadus: Review Text Rules** record that a person agrees with a rule, and the MCP tools `acadus_check_rules` and `acadus_accept_rules` do the same for agents.
 - Eleven blocks in the diagram editor: a data table, a data split, points in classes, a bar chart, a training curve, a search
   grid, a confusion matrix, a distribution, a small neural network, and icons for a language model and a repository. The
   charts are schematic and have no scale.

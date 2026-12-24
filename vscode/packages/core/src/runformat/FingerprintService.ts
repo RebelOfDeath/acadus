@@ -134,7 +134,13 @@ interface StampedValue<T> {
 }
 
 /** Formatted values by file, selector and format, shared by every instance (highlighting asks for one per pass). */
-const formattedValues = new Map<string, StampedValue<string | null>>();
+const formattedValues = new Map<string, StampedValue<ArtifactValue | null>>();
+
+/** A value as its file holds it and as the manuscript shows it. */
+interface ArtifactValue {
+  readonly raw: string;
+  readonly formatted: string;
+}
 
 export class FingerprintServiceImpl implements FingerprintServiceDetails {
   private readonly diskHashes = new Map<string, string>();
@@ -490,6 +496,14 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
   }
 
   async extractFormattedValue(artifact: ArtifactDecl): Promise<string | undefined> {
+    return (await this.valueOf(artifact))?.formatted;
+  }
+
+  async extractRawValue(artifact: ArtifactDecl): Promise<string | undefined> {
+    return (await this.valueOf(artifact))?.raw;
+  }
+
+  private async valueOf(artifact: ArtifactDecl): Promise<ArtifactValue | undefined> {
     if (artifact.kind !== 'value' || artifact.selector === null || artifact.selector === undefined)
       return undefined;
     const file = this.workspace.resolve(artifact.path);
@@ -507,7 +521,10 @@ export class FingerprintServiceImpl implements FingerprintServiceDetails {
       return undefined;
     }
     const extracted = extractValue(valueFileText(bytes), artifact.selector);
-    const value = extracted === null ? null : formatValue(extracted, artifact.format);
+    const value =
+      extracted === null
+        ? null
+        : { raw: extracted, formatted: formatValue(extracted, artifact.format) };
     if (!racy) {
       if (formattedValues.size > MAX_CACHED_HASHES) formattedValues.clear();
       formattedValues.set(key, { stamp, value });

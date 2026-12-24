@@ -36,7 +36,7 @@ const HELP = `acadus: keep a LaTeX manuscript in step with the code that produce
 
 Usage
   acadus init [--template <name>] [options]     Set up an Acadus project in this folder
-  acadus status [--json] [--check]              Show stale results and problems
+  acadus status [--json] [--check]              Show stale results, broken claims and problems
   acadus regenerate [artifact-id...] [--all-stale]
                                                 Rerun producers and update the manuscript values
   acadus tool <name> [json-args] | --list       Run one Acadus tool and print its JSON result
@@ -60,7 +60,7 @@ acadus init
 
 acadus status
       --json              Print machine-readable JSON.
-      --check             Exit with 1 when something is stale or reported as a problem.
+      --check             Exit with 1 when something is stale, a claim does not hold, or a problem is reported.
       --reindex           Rebuild the provenance graph first.
 
 acadus regenerate

@@ -128,6 +128,12 @@ export const COMMANDS: readonly CommandSpec[] = [
     act: 'ACT-08',
   },
   {
+    id: 'acadus.reviewRules',
+    title: 'Review Text Rules',
+    palette: HAS_MANIFEST,
+    act: 'docs/agents/manuscript/text-rules.md',
+  },
+  {
     id: 'acadus.toggleBold',
     title: 'Toggle Bold',
     palette: 'editorLangId == latex',

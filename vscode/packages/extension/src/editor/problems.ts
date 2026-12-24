@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { type EditorEnv, isTexDocument } from './env';
-import { problemsFor } from './model';
+import { problemsFor, ruleProblemsFor } from './model';
 
 /** The wait after the last edit before the diagnostics of a document are computed again. */
 export const PROBLEMS_DEBOUNCE_MS = 250;
@@ -66,6 +66,18 @@ export class BindingDiagnostics implements vscode.Disposable {
       diagnostic.code = problem.code;
       return diagnostic;
     });
+    for (const problem of ruleProblemsFor(document.getText(), snapshot)) {
+      const diagnostic = new vscode.Diagnostic(
+        new vscode.Range(document.positionAt(problem.start), document.positionAt(problem.end)),
+        problem.message,
+        problem.severity === 'warning'
+          ? vscode.DiagnosticSeverity.Warning
+          : vscode.DiagnosticSeverity.Information,
+      );
+      diagnostic.source = DIAGNOSTIC_SOURCE;
+      diagnostic.code = problem.code;
+      diagnostics.push(diagnostic);
+    }
     this.collection.set(document.uri, diagnostics);
   }
 

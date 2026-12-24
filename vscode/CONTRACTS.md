@@ -122,6 +122,7 @@ Services that only one area or the extension uses (LaTeX, Zotero, Overleaf, know
 | `propagationCompleted()`         | `propagationCompleted`                                                  |
 | `runsChanged()`                  | `runsChanged`, plus `runStarted`, `runProgress`, `runFinished`          |
 | `experimentsChanged()`           | `experimentsChanged { experimentId? }`                                  |
+| `rulesChanged()`                 | `rulesChanged`                                                          |
 | `pdfStateChanged()`              | `pdfStateChanged`                                                       |
 | `knowledgeBaseChanged()`         | `knowledgeBaseChanged`                                                  |
 | `compilationFailed(log)`         | `compileFinished { success: false, log }`, preceded by `compileStarted` |

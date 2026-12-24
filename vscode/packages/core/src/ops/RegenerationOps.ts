@@ -10,6 +10,7 @@ import type { PropagationResult, ProposedRewrite } from '../model/propagation';
 import { tryApplyRewrite } from '../propagation/applyRewrite';
 import { type McpSession, McpSessionKey } from './McpSession';
 import { ProvenanceOps, type StaleArtifactInfo, unknownProducer } from './ProvenanceOps';
+import { type RuleInfo, TextRulesOps } from './TextRulesOps';
 import { lineOf, relativize, requireAcadusProject, tail, toolError } from './support';
 
 /** Kotlin: `ProducerRunReport`. The last four fields are optional in Kotlin and always written here. */
@@ -46,6 +47,8 @@ export interface RegenerationReport {
   runs: ProducerRunReport[];
   proposedRewrites: RewriteInfo[];
   remainingStale: StaleArtifactInfo[];
+  /** The text rules that the values break, or that cannot be tested, after the runs. */
+  ruleProblems: RuleInfo[];
 }
 
 /** Kotlin: `PendingRewrites`. */
@@ -229,6 +232,7 @@ export class RegenerationOps {
       runs,
       proposedRewrites,
       remainingStale: await new ProvenanceOps(this.workspace, this.session).staleArtifacts(),
+      ruleProblems: await new TextRulesOps(this.workspace).problems(),
     };
   }
 

@@ -1,0 +1,703 @@
+{
+  "note": "The shared cases of text rules. vscode/packages/core/test/rules/sharedCases.test.ts and jetbrains TextRuleCasesTest both read this file. A text is a list of lines joined with a line feed.",
+  "values": {
+    "mistral": {
+      "raw": "0.812",
+      "shown": "0.81"
+    },
+    "qwen": {
+      "raw": "0.8149",
+      "shown": "0.81"
+    },
+    "llama": {
+      "raw": "0.84",
+      "shown": "0.84"
+    },
+    "share": {
+      "raw": "0.62",
+      "shown": "62%"
+    },
+    "n": {
+      "raw": "120",
+      "shown": "120"
+    },
+    "zero": {
+      "raw": "0",
+      "shown": "0"
+    },
+    "small": {
+      "raw": "1.5e-3",
+      "shown": "0.0015"
+    },
+    "neg": {
+      "raw": "-0.2",
+      "shown": "-0.2"
+    },
+    "third": {
+      "raw": " 0.3333 ",
+      "shown": "0.33"
+    },
+    "tenth": {
+      "raw": "0.1",
+      "shown": "0.1"
+    },
+    "fifth": {
+      "raw": "0.2",
+      "shown": "0.2"
+    },
+    "3d_accuracy": {
+      "raw": "0.5",
+      "shown": "0.5"
+    },
+    "max": {
+      "raw": "9",
+      "shown": "9"
+    },
+    "label": {
+      "raw": "high",
+      "shown": "high"
+    },
+    "flag": {
+      "raw": "true",
+      "shown": "true"
+    },
+    "pct": {
+      "raw": "62%",
+      "shown": "62%"
+    },
+    "pending": "missing",
+    "fig_loss": "figure"
+  },
+  "syntax": [
+    {
+      "rule": "a<b",
+      "canonical": "a < b",
+      "ids": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "rule": "  not   (a+1)*2>=min( b , c ) and a==a ",
+      "canonical": "not ( a + 1 ) * 2 >= min ( b , c ) and a == a",
+      "ids": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "rule": "a ~ b within 0.02",
+      "canonical": "a ~ b within 0.02",
+      "ids": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "rule": "3d_accuracy > .5e-1",
+      "canonical": "3d_accuracy > .5e-1",
+      "ids": [
+        "3d_accuracy"
+      ]
+    },
+    {
+      "rule": "max > 1",
+      "canonical": "max > 1",
+      "ids": [
+        "max"
+      ]
+    },
+    {
+      "rule": "((a)) < (b)",
+      "canonical": "( ( a ) ) < ( b )",
+      "ids": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "rule": "not not a > 1",
+      "canonical": "not not a > 1",
+      "ids": [
+        "a"
+      ]
+    },
+    {
+      "rule": "--a < 1",
+      "canonical": "- - a < 1",
+      "ids": [
+        "a"
+      ]
+    },
+    {
+      "rule": "",
+      "error": "The rule is empty.",
+      "position": 0
+    },
+    {
+      "rule": "a",
+      "error": "Expected a comparison here, such as a < b.",
+      "position": 0
+    },
+    {
+      "rule": "a <",
+      "error": "The rule ends too early.",
+      "position": 3
+    },
+    {
+      "rule": "a = b",
+      "error": "Use == to compare two values.",
+      "position": 2
+    },
+    {
+      "rule": "a > 50%",
+      "error": "Write a percentage as the number in the result file, without the % sign.",
+      "position": 6
+    },
+    {
+      "rule": "a < b < c",
+      "error": "Join two comparisons with and: a < b and b < c.",
+      "position": 6
+    },
+    {
+      "rule": "a ~ b",
+      "error": "Expected within and a tolerance, such as a ~ b within 0.02.",
+      "position": 5
+    },
+    {
+      "rule": "a < b and c",
+      "error": "Expected a comparison here, such as a < b.",
+      "position": 10
+    },
+    {
+      "rule": "(a < b) + 1 > 2",
+      "error": "Expected a number here, found a comparison.",
+      "position": 0
+    },
+    {
+      "rule": "min(a, b",
+      "error": "The rule ends too early.",
+      "position": 8
+    },
+    {
+      "rule": "min() < 1",
+      "error": "Unexpected ')'.",
+      "position": 4
+    },
+    {
+      "rule": "avg(a) < 1",
+      "error": "Unexpected '('.",
+      "position": 3
+    },
+    {
+      "rule": "a < b c",
+      "error": "Unexpected 'c'.",
+      "position": 6
+    },
+    {
+      "rule": "a & b",
+      "error": "Unexpected '&'.",
+      "position": 2
+    },
+    {
+      "rule": "a ≤ b",
+      "error": "Unexpected '≤'.",
+      "position": 2
+    },
+    {
+      "rule": "a < 1.5x",
+      "error": "Unexpected 'x'.",
+      "position": 7
+    },
+    {
+      "rule": "1 < 2",
+      "error": "The rule names no value. Use the id of a tracked value.",
+      "position": 0
+    },
+    {
+      "rule": "a < and",
+      "error": "Unexpected 'and'.",
+      "position": 4
+    },
+    {
+      "rule": "a < 1e999",
+      "error": "The number is too long.",
+      "position": 4
+    }
+  ],
+  "evaluate": [
+    {
+      "rule": "mistral < qwen",
+      "result": "holds",
+      "warnings": [
+        "mistral and qwen differ, but both print as 0.81."
+      ]
+    },
+    {
+      "rule": "mistral == qwen",
+      "result": "broken",
+      "warnings": [
+        "mistral and qwen differ, but both print as 0.81."
+      ]
+    },
+    {
+      "rule": "mistral ~ qwen within 0.01",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "mistral < min(qwen, llama)",
+      "result": "holds",
+      "warnings": [
+        "mistral and qwen differ, but both print as 0.81."
+      ]
+    },
+    {
+      "rule": "llama == max(mistral, qwen, llama)",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "llama < qwen",
+      "result": "broken",
+      "warnings": []
+    },
+    {
+      "rule": "tenth + fifth == 0.3",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "fifth ~ tenth within 0.1",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "llama - 0.02 == 0.82",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "third * 3 < 1 and share > 0.5",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "share > 0.7 or n >= 100",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "not share > 0.7",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "not share > 0.5 or n < 100",
+      "result": "broken",
+      "warnings": []
+    },
+    {
+      "rule": "n / 3 == 40",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "1 / 3 + 2 / 3 == n / 120",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "small == 0.0015",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "neg < 0 and -neg == 0.2",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "neg - tenth - fifth == -0.5",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "n / 2 / 2 == 30",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "1 + 2 * 3 == 7 and (1 + 2) * 3 == 9 and n > 0",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "n > 200 and n < 300 or share > 0.5",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "3d_accuracy != 0.4 and max <= 9",
+      "result": "holds",
+      "warnings": []
+    },
+    {
+      "rule": "fifth ~ tenth within -1",
+      "result": "broken",
+      "warnings": []
+    },
+    {
+      "rule": "n / zero > 1",
+      "result": "cannot_check",
+      "reasons": [
+        "The rule divides by zero."
+      ]
+    },
+    {
+      "rule": "n > 1 or 1 / zero > 1",
+      "result": "cannot_check",
+      "reasons": [
+        "The rule divides by zero."
+      ]
+    },
+    {
+      "rule": "nope < n",
+      "result": "cannot_check",
+      "reasons": [
+        "Unknown id 'nope'."
+      ]
+    },
+    {
+      "rule": "n > 0 or pending > 0",
+      "result": "cannot_check",
+      "reasons": [
+        "'pending' has no value yet."
+      ]
+    },
+    {
+      "rule": "fig_loss > 0 and label > 0",
+      "result": "cannot_check",
+      "reasons": [
+        "'fig_loss' is a figure and has no value.",
+        "The value of 'label' is not a number: high."
+      ]
+    },
+    {
+      "rule": "flag == 1",
+      "result": "cannot_check",
+      "reasons": [
+        "The value of 'flag' is not a number: true."
+      ]
+    },
+    {
+      "rule": "pct > 0.5",
+      "result": "cannot_check",
+      "reasons": [
+        "The value of 'pct' is not a number: 62%."
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "text": [
+        "Mistral had \\acadusvalue{a}. Qwen had more! Did it? Yes."
+      ],
+      "sentences": [
+        "Mistral had \\acadusvalue{a}.",
+        "Qwen had more!",
+        "Did it?",
+        "Yes."
+      ]
+    },
+    {
+      "text": [
+        "See Fig. 3 and e.g. the work of Smith et al. in 2020. J. Doe agrees, cf. Table 2."
+      ],
+      "sentences": [
+        "See Fig. 3 and e.g. the work of Smith et al. in 2020.",
+        "J. Doe agrees, cf. Table 2."
+      ]
+    },
+    {
+      "text": [
+        "The answer is no. A second one. No. 5 is third."
+      ],
+      "sentences": [
+        "The answer is no.",
+        "A second one.",
+        "No. 5 is third."
+      ]
+    },
+    {
+      "text": [
+        "\\emph{It holds.} ``So it does.'' (Always.) End"
+      ],
+      "sentences": [
+        "\\emph{It holds.}",
+        "``So it does.''",
+        "(Always.)",
+        "End"
+      ]
+    },
+    {
+      "text": [
+        "It is 0.5 of the",
+        "  total, v2.0 included. % a note. Not text",
+        "% more",
+        "Then this."
+      ],
+      "sentences": [
+        "It is 0.5 of the total, v2.0 included.",
+        "Then this."
+      ]
+    },
+    {
+      "text": [
+        "First line",
+        "\\item Second. third",
+        "\\end{itemize}"
+      ],
+      "sentences": [
+        "First line",
+        "\\item Second. third",
+        "\\end{itemize}"
+      ]
+    },
+    {
+      "text": [
+        "A & 1 \\\\",
+        "B & 2\\%. More \\\\ "
+      ],
+      "sentences": [
+        "A & 1 \\\\",
+        "B & 2\\%.",
+        "More \\\\"
+      ]
+    },
+    {
+      "text": [
+        "One",
+        "",
+        "Two"
+      ],
+      "sentences": [
+        "One",
+        "Two"
+      ]
+    }
+  ],
+  "texts": [
+    {
+      "name": "an accepted rule holds, a new one needs review, a changed sentence needs review",
+      "text": [
+        "% acadus:holds mistral < llama",
+        "Mistral is below Llama.",
+        "% acadus:holds share > 0.5",
+        "Most papers propose a tool.",
+        "% acadus:holds n > 100",
+        "We read many papers now."
+      ],
+      "accepted": [
+        {
+          "rule": "mistral < llama",
+          "sentence": "sha256:dc533cbfe49e4775960f2be0cea7b6b0e7639e11e2e98bb44b443dad2d650a97"
+        },
+        {
+          "rule": "n > 100",
+          "sentence": "sha256:e2ac4f896244741a9557defea65eda58288afcd1023e9ba97a2e4b2e41093011"
+        }
+      ],
+      "rules": [
+        {
+          "line": 1,
+          "state": "holds",
+          "message": "",
+          "sentence": "Mistral is below Llama."
+        },
+        {
+          "line": 3,
+          "state": "needs_review",
+          "message": "This rule is new. Accept it if it says what the sentence claims.",
+          "sentence": "Most papers propose a tool."
+        },
+        {
+          "line": 5,
+          "state": "needs_review",
+          "message": "The sentence changed since its rule was accepted. Accept the rule again if it still fits.",
+          "sentence": "We read many papers now."
+        }
+      ]
+    },
+    {
+      "name": "line breaks and comments in the sentence do not count as a change",
+      "text": [
+        "  %% acadus:holds   mistral<llama  ",
+        "  % a remark",
+        "  Mistral is  % here",
+        "    below",
+        "  Llama. Next."
+      ],
+      "accepted": [
+        {
+          "rule": "mistral < llama",
+          "sentence": "sha256:dc533cbfe49e4775960f2be0cea7b6b0e7639e11e2e98bb44b443dad2d650a97"
+        }
+      ],
+      "rules": [
+        {
+          "line": 1,
+          "state": "holds",
+          "message": "",
+          "sentence": "Mistral is below Llama."
+        }
+      ]
+    },
+    {
+      "name": "several rules of one sentence, broken ones first by order",
+      "text": [
+        "% acadus:holds mistral > llama",
+        "% acadus:holds n / 0 > 1",
+        "% acadus:holds nope > 1",
+        "Mistral leads."
+      ],
+      "accepted": [
+        {
+          "rule": "mistral > llama",
+          "sentence": "sha256:e4f5c4b0a03daabd420d42d8202ce8191359e67b20380728068b44973a61c3b7"
+        }
+      ],
+      "rules": [
+        {
+          "line": 1,
+          "state": "broken",
+          "message": "This claim does not hold: mistral > llama (mistral is 0.812, llama is 0.84). The sentence also changed since its rule was accepted.",
+          "sentence": "Mistral leads."
+        },
+        {
+          "line": 2,
+          "state": "cannot_check",
+          "message": "The rule divides by zero.",
+          "sentence": "Mistral leads."
+        },
+        {
+          "line": 3,
+          "state": "cannot_check",
+          "message": "Unknown id 'nope'.",
+          "sentence": "Mistral leads."
+        }
+      ]
+    },
+    {
+      "name": "a rule inside a paragraph belongs to the sentence below it",
+      "text": [
+        "Before it all. And",
+        "% acadus:holds share > 0.7",
+        "most papers do. After."
+      ],
+      "accepted": [],
+      "rules": [
+        {
+          "line": 2,
+          "state": "broken",
+          "message": "This claim does not hold: share > 0.7 (share is 0.62).",
+          "sentence": "most papers do."
+        }
+      ]
+    },
+    {
+      "name": "no sentence, bad syntax, a rule behind text, and verbatim text",
+      "text": [
+        "% acadus:holds n > 1",
+        "",
+        "Text. % acadus:holds n > 1",
+        "% acadus:holds n >",
+        "More.",
+        "\\begin{verbatim}",
+        "% acadus:holds n > 1",
+        "\\end{verbatim}",
+        "100\\% acadus:holds n > 1",
+        "% acadus:holdsnot",
+        "% acadus:holds"
+      ],
+      "accepted": [],
+      "rules": [
+        {
+          "line": 1,
+          "state": "cannot_check",
+          "message": "No sentence follows this rule.",
+          "sentence": null
+        },
+        {
+          "line": 3,
+          "state": "invalid",
+          "message": "Put the rule on a line of its own above the sentence.",
+          "sentence": null,
+          "errorAt": 28
+        },
+        {
+          "line": 4,
+          "state": "invalid",
+          "message": "The rule ends too early.",
+          "sentence": "More.",
+          "errorAt": 67
+        },
+        {
+          "line": 11,
+          "state": "invalid",
+          "message": "The rule is empty.",
+          "sentence": null,
+          "errorAt": 184
+        }
+      ]
+    },
+    {
+      "name": "a CRLF text",
+      "text": [
+        "% acadus:holds n > 1\r",
+        "Many papers\r",
+        "were read.\r",
+        "\r",
+        "Next.\r"
+      ],
+      "accepted": [
+        {
+          "rule": "n > 1",
+          "sentence": "sha256:a65018a477d3244647599342909cf19cb47b15ead27bbf35c63688eca89aa745"
+        }
+      ],
+      "rules": [
+        {
+          "line": 1,
+          "state": "holds",
+          "message": "",
+          "sentence": "Many papers were read."
+        }
+      ]
+    }
+  ],
+  "store": [
+    {
+      "accepted": [
+        {
+          "rule": "n > 1",
+          "sentence": "sha256:b"
+        },
+        {
+          "rule": "a < b",
+          "sentence": "sha256:c"
+        },
+        {
+          "rule": "n > 1",
+          "sentence": "sha256:a"
+        }
+      ],
+      "file": "{\n  \"schema\": \"acadus-rules/1\",\n  \"accepted\": [\n    {\"rule\":\"a < b\",\"sentence\":\"sha256:c\"},\n    {\"rule\":\"n > 1\",\"sentence\":\"sha256:a\"},\n    {\"rule\":\"n > 1\",\"sentence\":\"sha256:b\"}\n  ]\n}\n"
+    },
+    {
+      "accepted": [],
+      "file": "{\n  \"schema\": \"acadus-rules/1\",\n  \"accepted\": []\n}\n"
+    }
+  ]
+}

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { PropagationResult, ProposedRewrite } from '@acadus/core';
+import {
+  type PropagationResult,
+  type ProposedRewrite,
+  type ServiceRegistration,
+  TextRuleServiceKey,
+} from '@acadus/core';
 import { createTestWorkspace, RecordingLogger } from '@acadus/core/testing';
 import { Notifications } from '../../../src/notifications';
 import { bindingIdOnLine } from '../../../src/run/caretBinding';
@@ -50,10 +55,11 @@ function ok(
   };
 }
 
-function setup(text = `${SENTENCE}\n`) {
+function setup(text = `${SENTENCE}\n`, registrations: ServiceRegistration[] = []) {
   const { workspace, platform } = createTestWorkspace({
     root: '/p',
     files: { '/p/paper/main.tex': text },
+    registrations,
   });
   const notifyPrompts = platform.prompts;
   const notifications = new Notifications({
@@ -176,5 +182,36 @@ describe('reviewResults', () => {
     );
     expect(summary).toEqual({ failures: 0, approved: 1, skipped: 1 });
     expect(await platform.fs.readText('/p/paper/main.tex')).toBe(`${SENTENCE} Other 2.\n`);
+  });
+
+  it('names the claims that the new values contradict, once, after a run that succeeded', async () => {
+    const rule = (line: number, state: string) => ({
+      file: 'paper/main.tex',
+      line,
+      state,
+      message: '',
+      warnings: [],
+      comment: { rule: 'a > b', sentence: undefined },
+    });
+    const report = { rules: [rule(3, 'broken'), rule(5, 'holds')] };
+    const { workspace, platform, notifications } = setup(undefined, [
+      (registry) => {
+        registry.register(
+          TextRuleServiceKey,
+          () => ({ check: () => Promise.resolve(report) }) as never,
+        );
+      },
+    ]);
+    platform.prompts.lenient();
+    await reviewResults(workspace, notifications, [ok([])], options);
+    const notices = platform.prompts
+      .callsOf('notify')
+      .map((c) => c.args as { message: string; detail?: string });
+    expect(notices.filter((n) => n.message.includes('claim'))).toEqual([
+      expect.objectContaining({
+        message: '1 claim in the text no longer holds',
+        detail: 'paper/main.tex:3  a > b',
+      }),
+    ]);
   });
 });

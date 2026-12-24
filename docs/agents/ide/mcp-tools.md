@@ -5,9 +5,9 @@ description: The acadus_* MCP tools that the JetBrains plugin and the VS Code ex
 section: IDE plugins
 ---
 
-The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 76 in both, and 5 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 78 in both, and 5 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 65 of these tools without an IDE, and 70 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 67 of these tools without an IDE, and 72 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-76 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 71 of the 82 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+78 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 73 of the 84 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -99,7 +99,7 @@ Entry point. Reports whether the project is initialized, the manifest and manusc
 |---|---|---|---|---|
 | `reindex` | boolean | no | false | Rebuild the provenance graph from the manifest, run records and .tex files first (what the Reindex action does). |
 
-Result: `AcadusStatus` with `acadusEnabled`, `projectDir`, `manifestPath`, `manuscriptRoot`, `rootDocument`, `paperTemplate`, `producerCount`, `artifactCount`, `bindingCount`, `staleArtifacts`, `problems`, `pdfCurrent`, `overleafConnected`, `pendingRewrites`, `onboarding`, `nextSteps`, `knowledgeBase`.
+Result: `AcadusStatus` with `acadusEnabled`, `projectDir`, `manifestPath`, `manuscriptRoot`, `rootDocument`, `paperTemplate`, `producerCount`, `artifactCount`, `bindingCount`, `staleArtifacts`, `problems`, `pdfCurrent`, `overleafConnected`, `pendingRewrites`, `onboarding`, `nextSteps`, `knowledgeBase`, `textRules` (the number of [text rules](../manuscript/text-rules.md) per state, or null).
 
 Behavior: no confirmation; read only.
 
@@ -278,7 +278,7 @@ Reruns one producer's script, records the run, propagates the new values into th
 | `target` | string | no | none | acadus-exp target to run on; see acadus_targets. Default: the producer's or the configured default target. |
 | `params` | map of string | no | none | acadus-exp parameter overrides, parameter name to value, checked against the producer's declared params. |
 
-Result: `RegenerationReport` with `runs`, `proposedRewrites`, `remainingStale`.
+Result: `RegenerationReport` with `runs`, `proposedRewrites`, `remainingStale`, `ruleProblems` (the [text rules](#text-rules) that the values break or that cannot be tested).
 
 Behavior: asks the user first when: after the runner/target check and producer resolution have passed; before any run starts (skipped in brave mode); changes the project, settings or an external system; can start a model or agent call; needs an initialized project.
 
@@ -297,7 +297,7 @@ Reruns every producer with stale artifacts plus the affected downstream producer
 |---|---|---|---|---|
 | `target` | string | no | none | acadus-exp target to run every producer on; see acadus_targets. Default: each producer's own. |
 
-Result: `RegenerationReport` with `runs`, `proposedRewrites`, `remainingStale`.
+Result: `RegenerationReport` with `runs`, `proposedRewrites`, `remainingStale`, `ruleProblems` (the [text rules](#text-rules) that the values break or that cannot be tested).
 
 Behavior: asks the user first (skipped in brave mode); changes the project, settings or an external system; can start a model or agent call; needs an initialized project.
 
@@ -313,7 +313,7 @@ Adopts a producer's outputs as they are on disk without running its script (for 
 |---|---|---|---|---|
 | `producerId` | string | yes |  | Producer whose current outputs to adopt. |
 
-Result: `RegenerationReport` with `runs`, `proposedRewrites`, `remainingStale`.
+Result: `RegenerationReport` with `runs`, `proposedRewrites`, `remainingStale`, `ruleProblems` (the [text rules](#text-rules) that the values break or that cannot be tested).
 
 Behavior: no confirmation; changes the project, settings or an external system; needs an initialized project.
 
@@ -360,6 +360,36 @@ Behavior: no confirmation; read only.
 
 Errors:
 - No pending rewrite '`<id>`'. acadus_list_pending_rewrites lists them.
+
+### Text rules
+
+A [text rule](../manuscript/text-rules.md) is a comment such as `% acadus:holds acc_ours > acc_base` above the sentence that claims it. An agent writes the comment into the `.tex` file like any other text.
+
+#### `acadus_check_rules`
+
+Tests every rule of the manuscript against the current result files, without a model call. States are `holds`, `broken`, `cannot_check`, `needs_review` and `invalid`.
+
+Arguments: none.
+
+Result: `RuleCheckReport` with `rules` and `problem` (why `.acadus/rules.json` could not be read, or null).
+
+Behavior: no confirmation; read only; needs an initialized project.
+
+#### `acadus_accept_rules`
+
+Records that the person agrees that rules say what their sentences claim, for the sentences as they are now.
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `rules` | array of `{file, line}` | yes |  | The rules, by file and line as `acadus_check_rules` returns them. |
+
+Result: `AcceptedRules` with `accepted`. A rule that changed while the prompt was open is left out.
+
+Behavior: asks the person, with every rule and its sentence in the prompt; writes `.acadus/rules.json`; needs an initialized project.
+
+Errors:
+- Pass at least one rule.
+- No rule that can be accepted at `<file>`:`<line>`. acadus_check_rules lists the rules.
 
 ### Runner and targets
 
@@ -1586,7 +1616,11 @@ Every tool except `acadus_read_run_log` and `acadus_set_secret` returns one of t
 | `RecordResultInfo` | `success`: boolean, `supported`: boolean, `message`: string, `exportPath`: string?, `exportFormat`: string?, `resultId`: string?, `acadusKbResult`: string?, `next`: string? |
 | `ReferenceOutcome` | `subject`: string, `success`: boolean, `message`: string, `needsConflictResolution`: boolean? |
 | `ReferenceOutcomes` | `outcomes`: ReferenceOutcome[], `bibliographyDeclared`: boolean |
-| `RegenerationReport` | `runs`: ProducerRunReport[], `proposedRewrites`: RewriteInfo[], `remainingStale`: StaleArtifactInfo[] |
+| `RegenerationReport` | `runs`: ProducerRunReport[], `proposedRewrites`: RewriteInfo[], `remainingStale`: StaleArtifactInfo[], `ruleProblems`: RuleInfo[] |
+| `RuleInfo` | `file`: string, `line`: integer, `rule`: string, `state`: string, `message`: string, `warnings`: string[], `sentence`: string or null |
+| `RuleCheckReport` | `rules`: RuleInfo[], `problem`: string or null |
+| `AcceptedRules` | `accepted`: RuleInfo[] |
+| `RuleCounts` | `holds`, `broken`, `cannotCheck`, `needsReview`, `invalid`: integer |
 | `ResolutionReport` | `applied`: string[], `remainingConflicts`: string[], `note`: string |
 | `ReviewInfo` | `plan`: string, `branch`: string, `baseCommit`: string, `tip`: string, `merged`: boolean, `commits`: string[], `changedFiles`: string[] |
 | `RewriteDecision` | `rewriteId`: string, `applied`: boolean, `reason`: string? |

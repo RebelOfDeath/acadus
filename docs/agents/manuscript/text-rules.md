@@ -1,0 +1,92 @@
+---
+title: Text rules
+order: 165
+description: The acadus:holds comments that state what a sentence claims about its values, with the language, the states, the accepted rules file, where results show and the agent tools.
+section: Manuscript
+---
+
+A text rule states a relation between tracked values that a sentence of the manuscript claims. It is a LaTeX comment on the line above the sentence:
+
+```latex
+% acadus:holds mistral_alpha < qwen_alpha
+% acadus:holds mistral_alpha < llama_alpha
+Mistral had the lowest alpha (\acadusvalue{mistral_alpha}).
+```
+
+Acadus tests every rule against the result files after each regenerate or propagate, and while you edit. Testing reads files and compares numbers. It calls no model. A sentence that only reports a number needs no rule, since `\acadusvalue` keeps the number current.
+
+## The language
+
+A rule is one comparison, or several joined with `and`, `or` and `not`.
+
+| Element | Meaning |
+|---|---|
+| `a < b`, `<=`, `>`, `>=`, `==`, `!=` | Comparison. One per pair: write `a < b and b < c`, since `a < b < c` is refused |
+| `a ~ b within 0.02` | The absolute difference of `a` and `b` is at most 0.02 |
+| `and`, `or`, `not`, `( )` | Logic. `not` binds tightest, then `and`, then `or` |
+| `+ - * /`, unary `-`, `( )` | Arithmetic on numbers |
+| `min(a, b, ...)`, `max(a, b, ...)` | The smallest and largest argument |
+| `0.5`, `12`, `1e-3` | Numbers. A percentage is written as the number in the result file, without `%` |
+| `mistral_alpha` | The id of a value artifact in the manifest |
+
+The words `and`, `or`, `not` and `within` are reserved. There are no variables, loops or functions of your own. A rule names at least one value and has at most 2000 characters.
+
+Examples for common claims:
+
+| Sentence | Rule |
+|---|---|
+| Most papers propose a tool | `tool_papers > all_papers / 2` |
+| Python, Java and Rust lead | `min(python, java, rust) > max(go, c, other)` |
+| Both models perform about the same | `acc_a ~ acc_b within 0.01` |
+| Accuracy improved by more than 5 points | `acc_new - acc_old > 0.05` |
+
+Rules use the raw extracted value, before the display format, so `.1%` in the manifest does not matter. Arithmetic is exact (fractions of whole numbers, not floating point), so both IDEs give the same answer at a boundary. When two compared values differ but print the same, the rule gets a warning, because a reader sees two equal numbers next to a claim that they differ.
+
+## Placement
+
+- A rule stands on a line of its own. Several rules may stand above one sentence. Other comments and blank lines may stand between them and the sentence.
+- The sentence starts at the first text after the comment. It ends at `.`, `!` or `?` before a space, at a blank line, at a line that starts with a block command such as `\item`, `\begin`, `\end` or `\section`, at the next rule, or at a line that ends with `\\`. An abbreviation such as `e.g.` or `Fig.`, or a lower-case letter after the period, does not end it.
+- Text in verbatim environments is skipped.
+
+## States
+
+| State | Meaning | Shown in the editor as |
+|---|---|---|
+| `holds` | The values agree and a person accepted the rule for this sentence | Nothing |
+| `broken` | The values contradict the rule | Warning with the values |
+| `cannot_check` | An id is unknown or a figure, a value is missing or not a number, a division by zero, or no sentence follows. Never counted as passed | Warning with the reason |
+| `needs_review` | The rule holds, and either nobody accepted it or its sentence changed since | Hint with a quick fix |
+| `invalid` | The rule cannot be read, or stands after text on its line | Warning from the position of the error |
+
+A rule that is broken stays `broken` when its sentence also changed, and the message says both. A change of white space, line breaks or comments does not count as a change of the sentence.
+
+## Accepting a rule
+
+A rule and its sentence say the same thing only if a person has read both, so a new rule waits for a review. Accept rules in one of these ways:
+
+- the quick fix **Accept Rule** on the comment,
+- the command **Review Text Rules** (`acadus.reviewRules` in VS Code, `Acadus.ReviewTextRules` in PyCharm), which lists every rule to review with its sentence,
+- the tool `acadus_accept_rules`, after the person agreed.
+
+Accepted rules are kept in `.acadus/rules.json`, which is committed:
+
+```json
+{
+  "schema": "acadus-rules/1",
+  "accepted": [
+    {"rule":"mistral_alpha < qwen_alpha","sentence":"sha256:..."}
+  ]
+}
+```
+
+`rule` is the rule with one space between tokens and `sentence` the SHA-256 of the sentence without comments and with single spaces. The file is sorted and holds one entry per line, so git merges it by line. Moving a sentence to another place or file keeps its entry. Accepting a rule drops the entries of the same rule whose sentence no longer exists. A file that cannot be read (a merge conflict, another schema) counts as no accepted rules, is reported, and is never overwritten.
+
+## Where results show
+
+- **Editors.** Warnings and hints on the comments in open `.tex` files. After a run that succeeded, one notification lists up to five broken claims, with **Show** to open the first.
+- **Terminal.** `acadus status` prints the rules that do not hold with the reason, `--json` has them in `rules`, and `--check` exits with 1 for any rule in a state other than `holds`. `acadus regenerate` ends with the rules that are broken or cannot be tested.
+- **Agents.** `acadus_check_rules` lists every rule with its state, `acadus_status` counts them in `textRules`, and the report of a regeneration lists the broken, untestable and unreadable ones in `ruleProblems`. See [../ide/mcp-tools.md](../ide/mcp-tools.md#text-rules).
+
+## Implementation
+
+The core is in `vscode/packages/core/src/rules/` and `jetbrains/src/main/kotlin/io/acadus/engine/rules/`. Both run the cases of `vscode/packages/test-fixtures/fixtures/text-rules/cases.json`, so a change of the language changes that file and both implementations together.

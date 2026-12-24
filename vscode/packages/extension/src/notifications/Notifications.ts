@@ -112,6 +112,18 @@ export class Notifications {
     await this.show(texts.rewriteSkipped(reason));
   }
 
+  /** After a run: the claims of the text that the new values contradict. `Show` opens the first. */
+  async claimsBroken(
+    projectRoot: string,
+    rules: readonly { file: string; line: number; rule: string }[],
+  ): Promise<void> {
+    const first = rules[0];
+    if (!first) return;
+    await this.show(texts.claimsBroken(rules), {
+      'show-rule': () => this.deps.openFile(path.resolve(projectRoot, first.file), first.line),
+    });
+  }
+
   /** XC-07: a run was exported. */
   async runExported(relativePath: string): Promise<void> {
     await this.show(texts.runExported(relativePath));
