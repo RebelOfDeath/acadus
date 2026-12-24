@@ -12,11 +12,15 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.LocalFileSystem
 import io.acadus.engine.ProvenanceGraphService
+import io.acadus.engine.kb.KnowledgeBaseException
+import io.acadus.engine.kb.SubmissionCheck
 import io.acadus.engine.latex.LaTeXLogEntry
 import io.acadus.engine.latex.LaTeXPdfSyncService
 import io.acadus.engine.latex.LaTeXProjectService
 import io.acadus.model.ArtifactKind
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class LogEntryInfo(val message: String, val file: String?, val line: Int?)
@@ -32,6 +36,21 @@ data class CompileReport(
     val warnings: List<LogEntryInfo>,
     val warningCount: Int,
     val outputTail: String
+)
+
+/** The report of a submission check, in the shape of `acadus-kb submit-check --json`, with the `results` findings added. */
+@Serializable
+data class SubmissionCheckResult(
+    val status: String,
+    val venue: JsonElement,
+    val project: String,
+    val tex: String,
+    val pdf: JsonElement,
+    val warnings: JsonElement,
+    val findings: JsonElement,
+    val notes: JsonElement,
+    val not_checked: JsonElement,
+    val summary: JsonElement
 )
 
 /** LaTeX-side operations: compiling the manuscript and binding figures in `.tex` files. */
@@ -56,6 +75,22 @@ internal class ManuscriptOps(private val project: Project) {
             warningCount = result.warnings.size,
             // Only worth the tokens when the log parser found nothing to explain the failure.
             outputTail = if (!result.success && result.errors.isEmpty()) (result.stdout + "\n" + result.stderr).tail(3000) else ""
+        )
+    }
+
+    /** acadus-kb's submission check with the results findings, as Check Before Submission runs it. */
+    fun submissionCheck(venue: String?, texFile: String?, offline: Boolean, compile: Boolean, indicator: ProgressIndicator): SubmissionCheckResult {
+        val tex = texFile?.let { project.resolveInProject(it) }
+        val report = try {
+            SubmissionCheck.run(project, venue, tex, offline, compile, indicator).toJson()
+        } catch (e: KnowledgeBaseException) {
+            toolError(e.message ?: "Check Before Submission failed.")
+        }
+        fun field(name: String) = report.getValue(name)
+        fun string(name: String) = field(name).jsonPrimitive.content
+        return SubmissionCheckResult(
+            string("status"), field("venue"), string("project"), string("tex"), field("pdf"),
+            field("warnings"), field("findings"), field("notes"), field("not_checked"), field("summary")
         )
     }
 
@@ -109,6 +144,27 @@ class AcadusManuscriptToolset : McpToolset {
     )
     suspend fun compileManuscript(): CompileReport =
         acadusTask("Acadus: compiling manuscript") { project, indicator -> ManuscriptOps(project).compile(indicator) }
+
+    @McpTool(name = "acadus_submission_check")
+    @McpDescription(
+        "Checks the manuscript against a venue's rules before submitting: page limit, margins, font size, anonymity, " +
+        "required sections, references, leftovers (TODOs, placeholders, hidden text) and results (values that differ, " +
+        "stale results, broken text rules). Each finding names the rule with its link, the file and line or PDF page, " +
+        "and is wrong, looks_wrong or could_not_verify. A could_not_verify finding was not tested: do not report it as " +
+        "an error. Compiles first when the PDF is out of date. Needs an acadus-kb with the submit-check command."
+    )
+    suspend fun submissionCheck(
+        @McpDescription("Venue id, such as neurips-2026. Default: guessed from the style file the manuscript loads.")
+        venue: String? = null,
+        @McpDescription("Project-relative path of the main .tex file. Default: the manuscript's root document.")
+        texFile: String? = null,
+        @McpDescription("Look up the references in the cache only; no network.")
+        offline: Boolean = false,
+        @McpDescription("Compile first when the PDF is missing or out of date.")
+        compile: Boolean = true
+    ): SubmissionCheckResult = acadusTask("Acadus: checking before submission") { project, indicator ->
+        ManuscriptOps(project).submissionCheck(venue, texFile, offline, compile, indicator)
+    }
 
     @McpTool(name = "acadus_bind_figure")
     @McpDescription(

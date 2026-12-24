@@ -189,6 +189,9 @@
             <action id="Acadus.CheckCitations"
                     class="io.acadus.actions.CheckCitationsAction"
                     text="Check Citations"/>
+            <action id="Acadus.CheckSubmission"
+                    class="io.acadus.actions.CheckSubmissionAction"
+                    text="Check Before Submission"/>
             <action id="Acadus.SearchZoteroLibrary"
                     class="io.acadus.actions.SearchZoteroLibraryAction"
                     text="Zotero Library…"/>
@@ -332,6 +335,7 @@
             <separator/>
             <reference ref="Acadus.RegenerateAllStale"/>
             <reference ref="Acadus.CheckCitations"/>
+            <reference ref="Acadus.CheckSubmission"/>
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </group>
     </actions>

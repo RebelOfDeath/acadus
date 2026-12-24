@@ -1,0 +1,80 @@
+{
+  "status": "issues",
+  "venue": {
+    "id": "neurips-2026",
+    "name": "NeurIPS 2026, main track submission",
+    "year": 2026,
+    "read": "2026-12-24",
+    "guide": "https://neurips.cc/Conferences/2026/MainTrackHandbook",
+    "old": true
+  },
+  "project": "/work/paper",
+  "tex": "main.tex",
+  "pdf": {
+    "path": "main.pdf",
+    "pages": 1,
+    "stale": false
+  },
+  "warnings": [
+    "These rules are for 2026 and may be old. Read the venue's current instructions."
+  ],
+  "findings": [
+    {
+      "check": "format",
+      "code": "outside-margin",
+      "label": "wrong",
+      "message": "Page 1 has content 112 pt outside the text block.",
+      "rule": {
+        "text": "The text is confined to a rectangle 5.5 in wide and 9 in long, with a 1.5 in left margin and a 1 in top margin. Changing the margins violates the style.",
+        "url": "https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip"
+      },
+      "file": null,
+      "line": null,
+      "page": 1,
+      "evidence": "This line sticks out far into the right margin o"
+    },
+    {
+      "check": "leftovers",
+      "code": "todo",
+      "label": "looks_wrong",
+      "message": "TODO is left in the text.",
+      "rule": {
+        "text": "NeurIPS 2026 publishes no rule for this. A reviewer would see it.",
+        "url": "https://neurips.cc/Conferences/2026/MainTrackHandbook"
+      },
+      "file": "main.tex",
+      "line": 7,
+      "page": null,
+      "evidence": "TODO write this."
+    },
+    {
+      "check": "references",
+      "code": "reference-not-found",
+      "label": "could_not_verify",
+      "message": "kept could not be confirmed. Check it by hand.",
+      "rule": {
+        "text": "NeurIPS 2026 publishes no rule for this. A reviewer would see it.",
+        "url": "https://neurips.cc/Conferences/2026/MainTrackHandbook"
+      },
+      "file": "references.bib",
+      "line": 1,
+      "page": null,
+      "evidence": "No record in OpenAlex or Crossref matches the title, an author, and the year"
+    }
+  ],
+  "notes": [
+    "If you share this repository with the submission, remove or anonymise: CITATION.cff. The git history names its committers as well."
+  ],
+  "not_checked": [
+    "whether the claims and the checklist answers are true",
+    "vector drawings outside the margins",
+    "supplementary files",
+    "the fields of the submission form",
+    "camera-ready rules"
+  ],
+  "summary": {
+    "wrong": 1,
+    "looks_wrong": 1,
+    "could_not_verify": 1
+  }
+}

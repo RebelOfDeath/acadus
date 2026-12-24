@@ -15,6 +15,8 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import io.acadus.adapters.kb.AcadusKbCli
 import io.acadus.adapters.kb.CiteCheckReport
+import io.acadus.adapters.kb.SubmissionReport
+import io.acadus.adapters.kb.SubmissionVenues
 import io.acadus.adapters.kb.KbServerKb
 import io.acadus.adapters.kb.KbServers
 import io.acadus.adapters.kb.KbWebServer
@@ -711,6 +713,49 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         throw KnowledgeBaseException("Check Citations failed: ${res.failureMessage()}")
     }
 
+    // --- Submission check ----------------------------------------------------------------
+
+    /** Why Check Before Submission cannot run here (acadus-kb missing, not running, or without `submit-check`), or null. */
+    fun submitCheckProblem(): String? {
+        val tool = localTool()
+        val exe = tool.executable
+            ?: return "acadus-kb is not installed. Install it with `${AcadusKbCli.INSTALL_COMMAND}`, or set its path in Settings > Tools > Acadus."
+        val version = tool.version ?: return "acadus-kb at $exe does not run (`acadus-kb --version` failed)."
+        // Read from `submit-check --help`, once per executable.
+        val has = submitCheckCommand.getOrPut(toolKey(emptyList(), exe)) { AcadusKbCli.hasCommand(exe, "submit-check") }
+        return if (has) null
+        else "acadus-kb $version has no submit-check command; Check Before Submission needs a newer acadus-kb. Upgrade with `uv tool upgrade acadus-kb`."
+    }
+
+    /** The venues acadus-kb has rules for, with the one whose style [tex] loads. */
+    fun submissionVenues(tex: File, indicator: ProgressIndicator? = null): SubmissionVenues {
+        val res = submitCheckRun(listOf("submit-check", tex.path, "--venues", "--json"), indicator)
+        return SubmissionReport.parseVenues(res.json)
+            ?: throw KnowledgeBaseException("Check Before Submission failed: ${res.failureMessage()}")
+    }
+
+    /**
+     * Runs `acadus-kb submit-check` on [tex]. It reads files of this project, so it uses the acadus-kb of this
+     * machine, without a command prefix. Exit code 1 (findings) is a report like any other.
+     */
+    fun submitCheck(tex: File, venue: String? = null, offline: Boolean = false, indicator: ProgressIndicator? = null): SubmissionReport {
+        val args = buildList {
+            add("submit-check"); add(tex.path); add("--json")
+            if (venue != null) add("--venue=$venue")
+            if (offline) add("--offline")
+        }
+        val res = submitCheckRun(args, indicator)
+        return SubmissionReport.parse(res.json)
+            ?: throw KnowledgeBaseException("Check Before Submission failed: ${res.failureMessage()}")
+    }
+
+    private fun submitCheckRun(args: List<String>, indicator: ProgressIndicator?): AcadusKbCli.Result {
+        submitCheckProblem()?.let { throw KnowledgeBaseException(it) }
+        val res = AcadusKbCli.run(AcadusKbCli.commandLine(localTool().executable!!, null, args, baseDir()), CITE_TIMEOUT_MS, indicator)
+        indicator?.checkCanceled()
+        return res
+    }
+
     // --- Sessions and trajectories -------------------------------------------------------
 
     /** What `acadus-kb ideation trajectory ID` answered, whole. Throws when the idea is not in this knowledge base. */
@@ -1064,6 +1109,7 @@ class KnowledgeBaseService(private val project: Project) : Disposable {
         private val seeding = ConcurrentHashMap<String, Boolean>()
         private val readOnlyMcp = ConcurrentHashMap<String, Boolean>()
         private val citeCheck = ConcurrentHashMap<String, Boolean>()
+        private val submitCheckCommand = ConcurrentHashMap<String, Boolean>()
 
         private fun toolKey(prefix: List<String>, executable: String) = (prefix + executable).joinToString("\u0000")
 
