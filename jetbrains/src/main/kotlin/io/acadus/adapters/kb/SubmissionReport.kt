@@ -59,6 +59,8 @@ data class SubmissionReport(
     /** The folder the findings' files are relative to. */
     val project: String,
     val tex: String,
+    /** The `.tex` files of the manuscript, relative to [project]. */
+    val files: List<String>,
     val pdfPath: String?,
     val pdfStale: Boolean,
     val pdf: JsonElement,
@@ -90,7 +92,9 @@ data class SubmissionReport(
     fun toJson(): JsonObject = buildJsonObject {
         put("status", if (findings.isEmpty()) "success" else "issues")
         put("venue", venue)
-        put("project", project); put("tex", tex); put("pdf", pdf)
+        put("project", project); put("tex", tex)
+        putJsonArray("files") { files.forEach { add(JsonPrimitive(it)) } }
+        put("pdf", pdf)
         putJsonArray("warnings") { warnings.forEach { add(JsonPrimitive(it)) } }
         put("findings", JsonArray(findings.map { it.toJson() }))
         putJsonArray("notes") { notes.forEach { add(JsonPrimitive(it)) } }
@@ -118,6 +122,7 @@ data class SubmissionReport(
                 venue = venue,
                 project = text(json["project"]).orEmpty(),
                 tex = text(json["tex"]).orEmpty(),
+                files = texts(json["files"]),
                 pdfPath = text(pdf?.get("path")),
                 pdfStale = (pdf?.get("stale") as? JsonPrimitive)?.booleanOrNull == true,
                 pdf = json["pdf"] ?: kotlinx.serialization.json.JsonNull,

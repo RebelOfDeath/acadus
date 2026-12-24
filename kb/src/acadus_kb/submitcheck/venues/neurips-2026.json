@@ -63,5 +63,10 @@
     "text": "All submissions are anonymized, including supplementary and linked material. No acknowledgments at submission time.",
     "url": "https://neurips.cc/Conferences/2026/MainTrackHandbook"
   },
-  "references": null
+  "references": {
+      "rule": {
+          "text": "Authors are responsible for the entire content of the paper, references included. Hallucinated citations violate the NeurIPS Code of Conduct.",
+          "url": "https://neurips.cc/Conferences/2026/MainTrackHandbook"
+      }
+  }
 }

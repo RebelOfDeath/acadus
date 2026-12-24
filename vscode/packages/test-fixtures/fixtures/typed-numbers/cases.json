@@ -1,0 +1,317 @@
+{
+  "note": "The shared cases of typed numbers. vscode/packages/core/test/kb/typedNumbers.test.ts and jetbrains TypedNumbersTest both read this file. A text is a list of lines joined with a line feed.",
+  "values": {
+    "acc": "0.953",
+    "f1": "92.4%",
+    "low": "0.9",
+    "err": "0.05",
+    "n": "150",
+    "neg": "-0.25",
+    "lr": "0.01",
+    "pct": "87.5",
+    "again": "0.953"
+  },
+  "cases": [
+    {
+      "name": "prose, caption and a percentage",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "The accuracy is 0.953 on the test set.",
+        "\\caption{F1 of 92.4\\% and error $-0.25$.}",
+        "We reach 87.5\\% here, twice: 87.5\\%.",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [
+        {
+          "line": 4,
+          "number": "0.953",
+          "ids": [
+            "acc",
+            "again"
+          ]
+        },
+        {
+          "line": 5,
+          "number": "92.4%",
+          "ids": [
+            "f1"
+          ]
+        },
+        {
+          "line": 5,
+          "number": "-0.25",
+          "ids": [
+            "neg"
+          ]
+        },
+        {
+          "line": 6,
+          "number": "87.5%",
+          "ids": [
+            "pct"
+          ]
+        }
+      ],
+      "tables": []
+    },
+    {
+      "name": "numbers that are too coarse to match by chance",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "About 0.9 of them, an error of 0.05, 87.5 units, 150 flowers.",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [],
+      "tables": []
+    },
+    {
+      "name": "bound values, comments and the preamble",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "Accuracy \\acadusvalue{acc}. % it was 0.953",
+        "\\begin{verbatim}",
+        "0.953",
+        "\\end{verbatim}",
+        "\\verb|0.953| and",
+        "\\iffalse",
+        "0.953",
+        "\\fi",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [],
+      "tables": []
+    },
+    {
+      "name": "a percent sign that is escaped is no comment",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "Gain of 92.4\\% over 0.953.",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [
+        {
+          "line": 4,
+          "number": "92.4%",
+          "ids": [
+            "f1"
+          ]
+        },
+        {
+          "line": 4,
+          "number": "0.953",
+          "ids": [
+            "acc",
+            "again"
+          ]
+        }
+      ],
+      "tables": []
+    },
+    {
+      "name": "sizes and layout",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "\\includegraphics[width=0.953\\linewidth]{f0.953.pdf}",
+        "\\vspace{0.953em} a 0.953cm gap, 0.953 pt wide",
+        "\\begin{minipage}{0.953\\textwidth}",
+        "\\setlength{\\tabcolsep}{0.953pt}\\renewcommand{\\arraystretch}{0.953}",
+        "\\end{minipage}",
+        "\\resizebox{0.953\\textwidth}{!}{x}",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [],
+      "tables": []
+    },
+    {
+      "name": "versions, references, names and dates",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "Python 0.953, version 0.953, v0.953, GPT-0.953, Section~0.953, release 0.953.1 and 24.12.2026.",
+        "\\cite{smith0.953} \\ref{eq:0.953} \\citep[p.~3]{a0.953} \\url{http://x.org/0.953}",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [],
+      "tables": []
+    },
+    {
+      "name": "definitions and bounds in math",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "We set $\\alpha = 0.953$ and $p < 0.953$, $x \\in [0.953, 1]$.",
+        "\\begin{equation}",
+        "y = 0.953 x",
+        "\\end{equation}",
+        "\\[",
+        "z = 0.953",
+        "\\]",
+        "\\begin{tikzpicture}",
+        "\\draw (0.953,0) -- (1,0);",
+        "\\end{tikzpicture}",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [],
+      "tables": []
+    },
+    {
+      "name": "a result written in inline math",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "It reaches $0.953$ and $92.4\\%$.",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [
+        {
+          "line": 4,
+          "number": "0.953",
+          "ids": [
+            "acc",
+            "again"
+          ]
+        },
+        {
+          "line": 4,
+          "number": "92.4%",
+          "ids": [
+            "f1"
+          ]
+        }
+      ],
+      "tables": []
+    },
+    {
+      "name": "a table with tracked and untracked numbers",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "\\begin{table}",
+        "\\begin{tabular}{lp{0.3\\textwidth}}",
+        "Ours & 0.953 \\\\",
+        "A & 0.81 $\\pm$ 0.02 \\\\",
+        "B & \\multicolumn{2}{c}{78.1\\%} \\\\",
+        "C & \\textbf{0.79} \\\\",
+        "\\end{tabular}",
+        "\\end{table}",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [
+        {
+          "line": 6,
+          "number": "0.953",
+          "ids": [
+            "acc",
+            "again"
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "line": 5,
+          "count": 4,
+          "first": [
+            "0.81",
+            "0.02",
+            "78.1%"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a table without decimals",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "\\begin{tabular}{ll}",
+        "Classes & 3 \\\\",
+        "Samples & 150 \\\\",
+        "\\end{tabular}",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [],
+      "tables": []
+    },
+    {
+      "name": "no tracked value, no table finding",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "\\begin{tabular}{l}",
+        "0.81 \\\\",
+        "\\end{tabular}",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [],
+      "tables": [],
+      "values": {}
+    },
+    {
+      "name": "the checklist is left out",
+      "text": [
+        "\\documentclass{article}",
+        "\\newcommand{\\x}{0.953}",
+        "\\begin{document}",
+        "\\section*{NeurIPS Paper Checklist}",
+        "Accuracy 0.953.",
+        "\\end{document}",
+        "0.953"
+      ],
+      "typed": [],
+      "tables": []
+    },
+    {
+      "name": "an included file has no preamble",
+      "text": [
+        "The accuracy is 0.953.",
+        "Range 0.1--0.953."
+      ],
+      "typed": [
+        {
+          "line": 1,
+          "number": "0.953",
+          "ids": [
+            "acc",
+            "again"
+          ]
+        },
+        {
+          "line": 2,
+          "number": "0.953",
+          "ids": [
+            "acc",
+            "again"
+          ]
+        }
+      ],
+      "tables": []
+    }
+  ]
+}

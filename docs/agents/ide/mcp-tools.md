@@ -503,7 +503,7 @@ Checks the manuscript against a venue's rules before submitting, as **Check Befo
 | `offline` | boolean | no | false | Look up the references in the cache only. |
 | `compile` | boolean | no | true | Compile first when the PDF is missing or out of date. |
 
-Result: `SubmissionCheckResult` with `status`, `venue`, `project`, `tex`, `pdf`, `warnings`, `findings`, `notes`, `not_checked`, `summary`, in the shape of the [report](../manuscript/submission-check.md#report). Findings are a normal result.
+Result: `SubmissionCheckResult` with `status`, `venue`, `project`, `tex`, `files`, `pdf`, `warnings`, `findings`, `notes`, `not_checked`, `summary`, in the shape of the [report](../manuscript/submission-check.md#report). Findings are a normal result.
 
 Behavior: no confirmation; writes build output when it compiles; starts no model; calls Crossref, OpenAlex and arXiv unless `offline` is true.
 

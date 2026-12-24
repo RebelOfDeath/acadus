@@ -10,6 +10,7 @@ import io.acadus.adapters.kb.SubmissionFinding
 import io.acadus.adapters.kb.SubmissionReport
 import io.acadus.engine.AcadusProjectDetector
 import io.acadus.engine.ClaimGroundingService
+import io.acadus.engine.FingerprintService
 import io.acadus.engine.ProvenanceGraphService
 import io.acadus.engine.StalenessDetector
 import io.acadus.engine.latex.LaTeXPdfSyncService
@@ -17,6 +18,8 @@ import io.acadus.engine.latex.LaTeXProjectService
 import io.acadus.engine.rules.RuleState
 import io.acadus.engine.rules.TextRuleService
 import io.acadus.engine.rules.jsTrim
+import io.acadus.model.ArtifactKind
+import io.acadus.settings.AcadusProjectSettings
 import io.acadus.model.StaleReason
 import java.io.File
 
@@ -33,7 +36,6 @@ object SubmissionCheck {
     /** How many artifacts a finding names. */
     private const val NAMED = 8
 
-    const val UNBOUND_NUMBERS = "numbers typed into the text without a binding to a result"
 
     /** The manuscript's root document, or null. */
     fun root(project: Project): File? = ReadAction.compute<String?, RuntimeException> {
@@ -75,7 +77,7 @@ object SubmissionCheck {
         if (!AcadusProjectDetector.hasManifest(project)) return report.plus(emptyList(), notes + NO_MANIFEST)
         val results = Results(project, report)
         results.collect()
-        return report.plus(results.findings, notes + results.notes, listOf(UNBOUND_NUMBERS))
+        return report.plus(results.findings, notes + results.notes)
     }
 
     /** The findings the project's graph gives, with files relative to the report's folder. */
@@ -120,6 +122,7 @@ object SubmissionCheck {
                 else "The paper shows ${shown.size} results, and $many: $names" + (if (shown.size > NAMED) " and ${shown.size - NAMED} more" else "") + "."
                 add("stale-result", label, message, binding.manuscriptPath, lineAt(binding.manuscriptPath, binding.startOffset))
             }
+            typed()
             val rules = project.service<TextRuleService>().check()
             rules.problem?.let { notes += it }
             for (rule in rules.rules) {
@@ -134,12 +137,51 @@ object SubmissionCheck {
             }
         }
 
+        /**
+         * The numbers typed by hand in the manuscript's files. Files that a producer writes, the generated values
+         * file and a venue's checklist are left out.
+         */
+        private fun typed() {
+            val artifacts = project.service<ProvenanceGraphService>().graph().producers.flatMap { it.artifacts }
+            val fingerprints = FingerprintService(project)
+            val values = ReadAction.compute<List<Pair<String, String>>, RuntimeException> {
+                artifacts.filter { it.kind == ArtifactKind.VALUE }
+                    .mapNotNull { a -> fingerprints.extractFormattedValue(a)?.let { a.id to it } }
+            }
+            if (values.isEmpty()) return
+            val written = (artifacts.map { it.path } + AcadusProjectSettings.getInstance(project).generatedValuesPath())
+                .map { File(base, it).canonicalFile }.toSet()
+            for (relative in report.files) {
+                val file = File(folder, relative).canonicalFile
+                if (file in written || file.name.contains("checklist", ignoreCase = true)) continue
+                val path = if (file.startsWith(base.canonicalFile)) file.toRelativeString(base.canonicalFile) else continue
+                val found = TypedNumbers.scan(text(path) ?: continue, values)
+                for (typed in found.typed) {
+                    add(
+                        "typed-number", SubmissionReport.LOOKS_WRONG,
+                        "${typed.number} is typed by hand and equals the value of ${typed.ids.take(NAMED).joinToString(", ")}. A new run will not change it.",
+                        path, typed.line
+                    )
+                }
+                for (table in found.tables) {
+                    val rest = table.count - table.first.size
+                    val numbers = if (table.count == 1) "decimal number that matches" else "decimal numbers that match"
+                    add(
+                        "untracked-numbers", SubmissionReport.COULD_NOT_VERIFY,
+                        "A table has ${table.count} $numbers no tracked value: ${table.first.joinToString(", ")}" +
+                            (if (rest > 0) " and $rest more" else "") + ".",
+                        path, table.line
+                    )
+                }
+            }
+        }
+
         private fun add(code: String, label: String, message: String, path: String, line: Int?) {
             val file = File(base, path).canonicalFile
             val relative = if (file.startsWith(folder)) file.toRelativeString(folder).replace(File.separatorChar, '/') else file.path
             findings += SubmissionFinding(
                 check = "results", code = code, label = label, message = message,
-                ruleText = "${report.shortName} publishes no rule for this. A reviewer would see it.", ruleUrl = report.guide,
+                ruleText = "Acadus has no recorded rule of ${report.shortName} for this.", ruleUrl = report.guide,
                 file = relative, line = line, evidence = line?.let { lineText(path, it) }
             )
         }

@@ -76,7 +76,6 @@ class SubmissionCheckTest : TextRuleTestCase() {
         assertEquals(2, broken.line)
         assertEquals("% acadus:holds a > c", broken.evidence)
         assertEquals("https://neurips.cc/Conferences/2026/MainTrackHandbook", broken.ruleUrl)
-        assertTrue(SubmissionCheck.UNBOUND_NUMBERS in report.notChecked)
         assertTrue(kbFake.runs().single(), "--venue=neurips-2026" in kbFake.runs().single())
     }
 
@@ -90,6 +89,25 @@ class SubmissionCheckTest : TextRuleTestCase() {
         val stale = report.findings.single { it.code == "stale-result" }
         assertEquals("could_not_verify", stale.label)
         assertEquals("The paper shows 2 results, and no run of them is recorded: a, b.", stale.message)
+    }
+
+    fun testNumbersTypedByHandAreReportedAndTheFileIsLeftAlone() {
+        declareValues()
+        val tex = manuscript("C is 0.90 here.", "\\begin{tabular}{l}", "0.77 \\\\", "\\end{tabular}")
+        project.service<ProvenanceGraphService>().rebuild()
+        val before = tex.readText()
+
+        val report = SubmissionCheck.run(project, "neurips-2026", tex, compile = false)
+
+        val typed = report.findings.filter { it.code == "typed-number" || it.code == "untracked-numbers" }
+        assertEquals(
+            listOf(
+                Triple("looks_wrong", 1, "0.90 is typed by hand and equals the value of c. A new run will not change it."),
+                Triple("could_not_verify", 2, "A table has 1 decimal number that matches no tracked value: 0.77.")
+            ),
+            typed.map { Triple(it.label, it.line, it.message) }
+        )
+        assertEquals(before, tex.readText())
     }
 
     fun testFindingsAreMarkedUntilTheirLineChanges() {

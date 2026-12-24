@@ -45,6 +45,7 @@ data class SubmissionCheckResult(
     val venue: JsonElement,
     val project: String,
     val tex: String,
+    val files: JsonElement,
     val pdf: JsonElement,
     val warnings: JsonElement,
     val findings: JsonElement,
@@ -89,7 +90,7 @@ internal class ManuscriptOps(private val project: Project) {
         fun field(name: String) = report.getValue(name)
         fun string(name: String) = field(name).jsonPrimitive.content
         return SubmissionCheckResult(
-            string("status"), field("venue"), string("project"), string("tex"), field("pdf"),
+            string("status"), field("venue"), string("project"), string("tex"), field("files"), field("pdf"),
             field("warnings"), field("findings"), field("notes"), field("not_checked"), field("summary")
         )
     }

@@ -119,7 +119,7 @@ def run(tex: str | Path, venue: str | None = None, *, pdf: str | Path | None = N
     return {"status": "issues" if items else "success",
             "venue": {"id": rule_set["id"], "name": rule_set["name"], "year": rule_set["year"], "read": rule_set["read"],
                       "guide": rule_set["guide"], "old": rules.is_old(rule_set, today)},
-            "project": str(ms.root), "tex": ms.rel(ms.main),
+            "project": str(ms.root), "tex": ms.rel(ms.main), "files": [ms.rel(p) for p in ms.files],
             "pdf": None if pdf_path is None else
             {"path": ms.rel(pdf_path.resolve()), "pages": document.page_count if document else None, "stale": stale},
             "warnings": warnings, "findings": items, "notes": out.notes, "not_checked": NOT_CHECKED,

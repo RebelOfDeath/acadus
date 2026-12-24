@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import type { AcadusWorkspace, Operation } from '../contracts';
 import {
   CancelledError,
+  FingerprintServiceKey,
   NO_OPERATION,
   ProvenanceGraphServiceKey,
   StalenessDetectorKey,
@@ -10,6 +11,7 @@ import { ClaimGroundingServiceKey } from '../grounding/ClaimGroundingService';
 import { compileSucceeded } from '../latex/CompilationResult';
 import { LaTeXPdfSyncServiceKey } from '../latex/LaTeXPdfSyncService';
 import { LaTeXProjectServiceKey } from '../latex/LaTeXProjectService';
+import { LaTeXValuePropagator } from '../latex/LaTeXValuePropagator';
 import { TexFilesKey } from '../latex/TexFiles';
 import type { Binding, StaleReason } from '../model/provenance';
 import { AcadusProjectDetector } from '../manifest/AcadusProjectDetector';
@@ -23,6 +25,7 @@ import {
   extendSubmission,
   submissionShortName,
 } from './SubmissionReport';
+import { typedNumbers } from './typedNumbers';
 
 /**
  * What the Check Before Submission command and the `acadus_submission_check` tool share. acadus-kb checks
@@ -36,7 +39,6 @@ export const NOT_COMPILED =
   'The manuscript did not compile, so the PDF that was checked may be old.';
 export const RESULTS_NOT_CHECKED =
   'The results were not checked, because this folder has no Acadus manifest.';
-export const UNBOUND_NUMBERS = 'numbers typed into the text without a binding to a result';
 
 /** The venues acadus-kb has rules for, with the one whose style the root document loads. */
 export async function submissionVenues(
@@ -108,12 +110,71 @@ export async function runSubmissionCheck(
     return extendSubmission(report, [], [...notes, RESULTS_NOT_CHECKED]);
   }
   const results = await resultFindings(workspace, report);
-  return extendSubmission(
-    report,
-    results.findings,
-    [...notes, ...results.notes],
-    [UNBOUND_NUMBERS],
-  );
+  return extendSubmission(report, results.findings, [...notes, ...results.notes]);
+}
+
+type Add = (
+  code: string,
+  label: string,
+  message: string,
+  file: string,
+  line: number | null,
+) => Promise<void>;
+
+/**
+ * The numbers typed by hand in the manuscript's files. Files that a producer writes, the generated values
+ * file and a venue's checklist are left out.
+ */
+async function typedFindings(
+  workspace: AcadusWorkspace,
+  report: SubmissionReport,
+  add: Add,
+): Promise<void> {
+  const fingerprints = workspace.get(FingerprintServiceKey);
+  const artifacts = workspace
+    .get(ProvenanceGraphServiceKey)
+    .graph()
+    .producers.flatMap((producer) => producer.artifacts);
+  const values: { id: string; shown: string }[] = [];
+  for (const artifact of artifacts) {
+    if (artifact.kind !== 'value') continue;
+    const shown = await fingerprints.extractFormattedValue(artifact).catch(() => undefined);
+    if (shown !== undefined) values.push({ id: artifact.id, shown });
+  }
+  if (values.length === 0) return;
+  const written = new Set(artifacts.map((a) => path.resolve(workspace.root, a.path)));
+  const generated = new LaTeXValuePropagator(workspace).generatedValuesFile();
+  if (generated !== undefined) written.add(path.resolve(generated));
+  for (const relative of report.files) {
+    const file = path.resolve(report.project, relative);
+    const inProject = path.resolve(workspace.root, path.relative(report.project, file));
+    if (written.has(file) || written.has(inProject)) continue;
+    if (/checklist/i.test(path.basename(file))) continue;
+    const content = await workspace.platform.documents.readText(file).catch(() => undefined);
+    if (content === undefined) continue;
+    const found = typedNumbers(content, values);
+    for (const typed of found.typed) {
+      await add(
+        'typed-number',
+        'looks_wrong',
+        `${typed.number} is typed by hand and equals the value of ${typed.ids.slice(0, NAMED).join(', ')}. A new run will not change it.`,
+        file,
+        typed.line,
+      );
+    }
+    for (const table of found.tables) {
+      const rest = table.count - table.first.length;
+      const numbers =
+        table.count === 1 ? 'decimal number that matches' : 'decimal numbers that match';
+      await add(
+        'untracked-numbers',
+        'could_not_verify',
+        `A table has ${table.count} ${numbers} no tracked value: ${table.first.join(', ')}${rest > 0 ? ` and ${rest} more` : ''}.`,
+        file,
+        table.line,
+      );
+    }
+  }
 }
 
 /** How many artifacts a finding names. */
@@ -180,7 +241,7 @@ async function resultFindings(
       label,
       message,
       rule: {
-        text: `${submissionShortName(report)} publishes no rule for this. A reviewer would see it.`,
+        text: `Acadus has no recorded rule of ${submissionShortName(report)} for this.`,
         url: report.guide,
       },
       file: relative.split(path.sep).join('/'),
@@ -227,6 +288,7 @@ async function resultFindings(
       await lineAt(first.binding.manuscriptPath, first.binding.startOffset),
     );
   }
+  await typedFindings(workspace, report, add);
   const rules = await workspace.get(TextRuleServiceKey).check();
   const RULES = {
     broken: ['rule-broken', 'wrong'],

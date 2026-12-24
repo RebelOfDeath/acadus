@@ -67,5 +67,10 @@
     "text": "All submissions are anonymized: no author information, acknowledgements, grant numbers or links to non-anonymized repositories.",
     "url": "https://icml.cc/Conferences/2027/AuthorInstructions"
   },
-  "references": null
+  "references": {
+      "rule": {
+          "text": "Authors are responsible for the correctness of citations and references. A fabricated citation remains their responsibility when a generative AI system produced it.",
+          "url": "https://icml.cc/Conferences/2027/UseOfGenerativeAIByAuthors"
+      }
+  }
 }

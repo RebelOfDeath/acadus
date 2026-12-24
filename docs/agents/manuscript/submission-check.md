@@ -44,9 +44,11 @@ The short name in parentheses means the newest year of the venue in the installe
 
 Comments, `verbatim`, `lstlisting`, `minted` and `\iffalse` blocks are not read as text. Which files belong to the manuscript follows `\input`, `\include`, `\subfile` and `\import` from the main file.
 
+A cause that shows on several pages is one finding, which names the pages and points at the first one (margins, hidden text).
+
 **Where the main text ends.** The check looks for the first heading in the PDF that starts the material the venue does not count: the references, the appendix, or a run of uncounted sections before the references (acknowledgements, ACL's Limitations and ethics, ICML's impact and AI disclosure statements, ICLR's AI use, ethics and reproducibility statements). The headings come from the source, so a section called Limitations in the middle of the paper still counts. When the PDF has no more pages than the limit, nothing needs to be found.
 
-**References.** The entries that the manuscript cites are looked up as by [`acadus-kb cite-check`](../kb/citation-check.md). ACL Rolling Review publishes which reference errors it counts as severe and which as mild, and the finding says which one applies. NeurIPS, ICML and ICLR publish no such grading. A lookup that finds nothing means `could_not_verify`: the paper may be real and absent from Crossref, OpenAlex and arXiv.
+**References.** The entries that the manuscript cites are looked up as by [`acadus-kb cite-check`](../kb/citation-check.md). ACL Rolling Review publishes which reference errors it counts as severe and which as mild, and the finding says which one applies. NeurIPS, ICML and ICLR publish no such grading. A lookup that finds nothing means `could_not_verify`: the paper may be real and absent from Crossref, OpenAlex and arXiv. The findings for the other venues name what each says about who answers for references ([NeurIPS handbook](https://neurips.cc/Conferences/2026/MainTrackHandbook), [ICML policy for authors](https://icml.cc/Conferences/2027/UseOfGenerativeAIByAuthors), [ICLR AI policy](https://iclr.cc/Conferences/2027/AIPolicyForAuthors)).
 
 **Never checked:** whether the claims and checklist answers are true, vector drawings outside the margins, supplementary files, the fields of the submission form, and camera-ready rules. The report lists these under `not_checked`.
 
@@ -97,7 +99,18 @@ acadus-kb does not know the project's graph, so the editors add these findings f
 | A result the paper shows has no recorded run, a missing output file or a record with another fingerprint version | `could_not_verify` |
 | A text rule cannot be tested or read, or waits for review | `could_not_verify` |
 
-Stale results give one finding for each reason, which names the artifacts. A number typed into the text without a binding is not compared with any result, and the report lists this under `not_checked`.
+Stale results give one finding for each reason, which names the artifacts.
+
+### Numbers typed by hand
+
+The editors read the manuscript's `.tex` files (the report's `files`) and compare decimal numbers with the displayed values of the tracked results. Nothing is edited.
+
+| Finding | Label |
+|---|---|
+| A number in the prose, a caption or a table that equals a tracked value, typed without `\acadusvalue` | `looks_wrong` |
+| Decimal numbers in a table that equal no tracked value, one finding for each table with the count and the first three | `could_not_verify` |
+
+A match counts when the number has at least two significant digits after the point (`0.953`, `12.05`), or is a percentage with at least one (`92.4\%`). Coarser numbers such as `0.9` or `0.05` and whole numbers are not compared, since they match by chance. Left out are comments, `verbatim` and `\iffalse` blocks, the preamble and macro definitions, display math, definitions and bounds in inline math (`$\alpha = 0.95$`), TikZ pictures, lengths and other command arguments, citations, references and links, versions and dates, the venue checklist, the bibliography, and files that a producer writes. A project without a tracked value gets neither finding.
 
 ### Agents and the CLI
 
@@ -111,6 +124,7 @@ The MCP tool [`acadus_submission_check`](../ide/mcp-tools.md#acadus_submission_c
   "venue": {"id": "icml-2027", "name": "ICML 2027, main track submission", "year": 2027, "read": "2026-12-24", "guide": "https://...", "old": false},
   "project": "/path/to/project",
   "tex": "paper/main.tex",
+  "files": ["paper/main.tex"],
   "pdf": {"path": "paper/main.pdf", "pages": 9, "stale": false},
   "warnings": [],
   "findings": [

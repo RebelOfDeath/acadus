@@ -17,9 +17,9 @@ class Findings:
     def add(self, check: str, code: str, label: str, message: str, rule: dict | None = None, *,
             file: str | None = None, line: int | None = None, page: int | None = None, evidence: str | None = None) -> None:
         """`rule` is a rule object of the venue file. Without one, the finding
-        names the venue's author instructions and says it publishes no rule."""
+        names the venue's author instructions and says that none is recorded."""
         if rule is None:
-            rule = {"text": f"{short_name(self.venue)} publishes no rule for this. A reviewer would see it.", "url": self.venue["guide"]}
+            rule = {"text": f"Acadus has no recorded rule of {short_name(self.venue)} for this.", "url": self.venue["guide"]}
         if evidence:
             evidence = " ".join(evidence.split())
             if len(evidence) > MAX_EVIDENCE:

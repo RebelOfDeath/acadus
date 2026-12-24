@@ -61,5 +61,10 @@
     "text": "Submissions are anonymous. A paper that reveals the authors in the text or supplementary material is desk rejected.",
     "url": "https://iclr.cc/Conferences/2027/AuthorGuidelines"
   },
-  "references": null
+  "references": {
+      "rule": {
+          "text": "Authors are responsible for their submissions. A substantial falsehood or misrepresentation produced by an LLM is a Code of Ethics violation and might lead to desk rejection.",
+          "url": "https://iclr.cc/Conferences/2027/AIPolicyForAuthors"
+      }
+  }
 }

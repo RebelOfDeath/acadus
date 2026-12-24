@@ -53,6 +53,7 @@ if "--venue=nope" in args:
     sys.exit(2)
 report = json.loads((here / "report.json").read_text())
 report["project"] = str(tex.parent.parent if tex.parent.name == "paper" else tex.parent)
+report["files"] = [tex.relative_to(report["project"]).as_posix()]
 print(json.dumps(report))
 sys.exit(1)
 """.trimStart()

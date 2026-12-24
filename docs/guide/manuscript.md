@@ -85,7 +85,7 @@ After new numbers arrive, Acadus can compile the PDF for you. The **PDF sync** s
 
 ## Check before submitting
 
-**Check Before Submission** checks the paper against the rules of NeurIPS, ICML, ICLR or ACL. Pick the venue, and Acadus compiles the PDF if it is out of date. One report lists what it found: the page limit and margins, anonymity, required sections, references, leftover TODOs, and values that differ from their results. Each finding links to the line and to the venue's rule.
+**Check Before Submission** checks the paper against the rules of NeurIPS, ICML, ICLR or ACL. Pick the venue, and Acadus compiles the PDF if it is out of date. One report lists what it found: the page limit and margins, anonymity, required sections, references, leftover TODOs, values that differ from their results, and numbers you typed by hand. Each finding links to the line and to the venue's rule.
 
 Read the labels. `wrong` was measured exactly, `looks wrong` needs your judgment, and `could not be verified` was not tested. A report without findings does not mean that the paper meets every rule. It needs a newer [acadus-kb](../agents/kb/getting-started.md) than 3.2.0.
 

@@ -42,6 +42,8 @@ export interface SubmissionReport {
   /** The folder the findings' files are relative to. */
   readonly project: string;
   readonly tex: string;
+  /** The `.tex` files of the manuscript, relative to `project`. */
+  readonly files: readonly string[];
   readonly pdfPath: string | undefined;
   readonly warnings: readonly string[];
   readonly findings: readonly SubmissionFinding[];
@@ -111,6 +113,7 @@ export function submissionJson(report: SubmissionReport): JsonObject {
     venue: report.raw['venue'] ?? null,
     project: report.project,
     tex: report.tex,
+    files: [...report.files],
     pdf: report.raw['pdf'] ?? null,
     warnings: [...report.warnings],
     findings: report.findings.map((f) => ({ ...f, rule: { ...f.rule } })),
@@ -139,6 +142,7 @@ export function parseSubmissionReport(json: JsonObject | undefined): SubmissionR
     guide: text(venue['guide']),
     project: text(json['project']),
     tex: text(json['tex']),
+    files: texts(json['files']),
     pdfPath: optional(asObject(json['pdf'])?.['path']) ?? undefined,
     warnings: texts(json['warnings']),
     findings: objectsOf(json['findings']).map((f) => {

@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ProvenanceGraphServiceKey,
   RESULTS_NOT_CHECKED,
-  UNBOUND_NUMBERS,
   parseSubmissionReport,
   runSubmissionCheck,
   submissionJson,
@@ -50,6 +49,7 @@ if (rest.includes('--venue=nope')) { console.error("acadus-kb submit-check: no r
 const report = JSON.parse(fs.readFileSync(${JSON.stringify(FIXTURE)}, 'utf8'));
 const folder = path.dirname(rest[1]);
 report.project = path.basename(folder) === 'paper' ? path.dirname(folder) : folder;
+report.files = ['paper/main.tex'];
 console.log(JSON.stringify(report));
 process.exit(1);
 `;
@@ -141,7 +141,6 @@ describe('Check Before Submission', () => {
       evidence: '% acadus:holds base > ours',
     });
     expect(report.findings).toHaveLength(4);
-    expect(report.notChecked).toContain(UNBOUND_NUMBERS);
     expect((await runs(fake))[0]).toContain('--venue=neurips-2026');
   });
 
@@ -157,6 +156,31 @@ describe('Check Before Submission', () => {
     expect(stale.map((f) => f.message)).toEqual([
       'The paper shows 2 results, and no run of them is recorded: ours, base.',
     ]);
+  });
+
+  it('reports numbers typed by hand, and leaves the files alone', async () => {
+    const { t } = await setup();
+    const text = MAIN.replace(
+      'The baseline is better.',
+      'Ours reaches 2.00.\n\\begin{tabular}{l}\n0.81 \\\\\n\\end{tabular}',
+    );
+    const main = path.join(t.root, 'paper/main.tex');
+    await writeFile(main, text);
+    await writeFile(path.join(t.root, 'results/m.json'), '{"ours": "2.00", "base": 1}');
+    await t.workspace.get(ProvenanceGraphServiceKey).rebuild();
+    const report = await runSubmissionCheck(t.workspace, { compile: false });
+    const typed = report.findings.filter((f) =>
+      ['typed-number', 'untracked-numbers'].includes(f.code),
+    );
+    expect(typed.map((f) => [f.label, f.line, f.message])).toEqual([
+      [
+        'looks_wrong',
+        4,
+        '2.00 is typed by hand and equals the value of ours. A new run will not change it.',
+      ],
+      ['could_not_verify', 5, 'A table has 1 decimal number that matches no tracked value: 0.81.'],
+    ]);
+    expect(await readFile(main, 'utf8')).toBe(text);
   });
 
   it('says that the results were not checked without a manifest', async () => {

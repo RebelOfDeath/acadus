@@ -10,6 +10,9 @@
   },
   "project": "/work/paper",
   "tex": "main.tex",
+  "files": [
+    "main.tex"
+  ],
   "pdf": {
     "path": "main.pdf",
     "pages": 1,
@@ -39,7 +42,7 @@
       "label": "looks_wrong",
       "message": "TODO is left in the text.",
       "rule": {
-        "text": "NeurIPS 2026 publishes no rule for this. A reviewer would see it.",
+        "text": "Acadus has no recorded rule of NeurIPS 2026 for this.",
         "url": "https://neurips.cc/Conferences/2026/MainTrackHandbook"
       },
       "file": "main.tex",
@@ -53,7 +56,7 @@
       "label": "could_not_verify",
       "message": "kept could not be confirmed. Check it by hand.",
       "rule": {
-        "text": "NeurIPS 2026 publishes no rule for this. A reviewer would see it.",
+        "text": "Authors are responsible for the entire content of the paper, references included. Hallucinated citations violate the NeurIPS Code of Conduct.",
         "url": "https://neurips.cc/Conferences/2026/MainTrackHandbook"
       },
       "file": "references.bib",
