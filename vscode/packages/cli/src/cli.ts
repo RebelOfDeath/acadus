@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
@@ -5,6 +6,7 @@ import { CancellationTokenSource, ToolError } from '@acadus/core';
 import { type CommandIo, UsageError } from './commands/common';
 import { runInit } from './commands/init';
 import { runRegenerate } from './commands/regenerate';
+import { runSetup } from './commands/setup';
 import { runStatus } from './commands/status';
 import { runTool } from './commands/tool';
 import { CliHost, findProjectRoot } from './host';
@@ -35,6 +37,7 @@ export interface CliEnvironment {
 const HELP = `acadus: keep a LaTeX manuscript in step with the code that produced its results
 
 Usage
+  acadus setup [name] [--json]                  Show what Acadus can do here, or set up one part of it
   acadus init [--template <name>] [options]     Set up an Acadus project in this folder
   acadus status [--json] [--check]              Show stale results, broken claims and problems
   acadus regenerate [artifact-id...] [--all-stale]
@@ -47,6 +50,11 @@ Options for every command
                           nearest folder at or above the current one that has .acadus/.
   -h, --help              Show this text.
   -v, --version           Show the version.
+
+acadus setup
+  Without a name it lists every part with its state and changes nothing. With one it sets up that part alone.
+      --url <link>        For overleaf: the project's git link. The token comes from ACADUS_OVERLEAF_TOKEN.
+      --json              Print machine-readable JSON.
 
 acadus init
   -t, --template <name>   Venue template (plain by default). --list-templates shows the choices.
@@ -98,7 +106,12 @@ function projectDirFor(command: string, given: string | undefined, env: CliEnvir
   const named = given ?? env.env['ACADUS_PROJECT_DIR'] ?? env.env['CLAUDE_PROJECT_DIR'];
   if (named !== undefined && named.trim() !== '') return path.resolve(env.cwd, named);
   // `init` works on the folder the person is in; the others look for the project above it.
-  return command === 'init' ? env.cwd : findProjectRoot(env.cwd);
+  if (command === 'init') return env.cwd;
+  const root = findProjectRoot(env.cwd);
+  // `setup` can write files, so a parent counts only when it is a project (`~/.acadus` makes home no project).
+  if (command === 'setup' && !existsSync(path.join(root, '.acadus', 'manifest.yaml')))
+    return env.cwd;
+  return root;
 }
 
 /** Run one command line. Resolves with the exit code. */
@@ -122,6 +135,23 @@ export async function runCli(environment: CliEnvironment): Promise<number> {
   try {
     const io: CommandIo = { out, err, interactive: environment.interactive };
     switch (command) {
+      case 'setup': {
+        const { values, positionals } = parseArgs({
+          args: [...rest],
+          allowPositionals: true,
+          options: { ...COMMON, url: { type: 'string' }, json: { type: 'boolean' } },
+        });
+        if (values.help) return help(out);
+        if (positionals.length > 1) throw new UsageError('Name one part at a time.');
+        host = newHost(environment, projectDirFor(command, values.project, environment), cancel);
+        const result = await runSetup(
+          host,
+          io,
+          { feature: positionals[0], url: values.url, json: values.json === true },
+          environment.env['ACADUS_OVERLEAF_TOKEN'],
+        );
+        return result.code;
+      }
       case 'init': {
         const { values } = parseArgs({
           args: [...rest],
