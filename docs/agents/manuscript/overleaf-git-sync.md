@@ -71,7 +71,7 @@ A change of the sync root makes the paths of the stored base mean other files. A
 
 `.aux`, `.log`, `.fls`, `.fdb_latexmk`, `.synctex.gz`, `.out`, `.toc`, `.lof`, `.lot`, `.bbl`, `.blg`, `.bcf`, `.run.xml`, `.nav`, `.snm`, `.vrb`, and a `.pdf` next to a `.tex` file of the same name.
 
-The `.git` folder is never synced, and folders reached through symbolic links are not entered.
+The `.git` folder and the `.acadus/` folder are never synced, and folders reached through symbolic links are not entered. `.acadus/` matters when the manuscript root is the project folder. A file of the Overleaf project under `.acadus/` is not pulled, and the next push removes it from Overleaf.
 
 ### Pulling automatically
 

@@ -283,6 +283,38 @@ describe('OverleafSyncService pull and push', () => {
   });
 });
 
+describe('the project records stay off Overleaf', () => {
+  const comment = '.acadus/comments/t1/t1.json';
+
+  /** A project whose manuscript is the project folder itself. */
+  async function rootManuscript() {
+    const t = await setup();
+    await t.platform.settings.update('acadus.manuscript.root', '.', 'workspace');
+    await mkdir(path.join(t.project.dir, path.dirname(comment)), { recursive: true });
+    await writeFile(path.join(t.project.dir, comment), '{}');
+    await writeFile(path.join(t.project.dir, 'notes.tex'), 'mine');
+    return t;
+  }
+
+  it('does not push .acadus/, comments among it', async () => {
+    const t = await rootManuscript();
+    await t.sync.pull();
+    expect((await t.sync.push()).success).toBe(true);
+    expect(await t.remote.read('notes.tex')).toBe('mine');
+    expect(await t.remote.read(comment)).toBeUndefined();
+  });
+
+  it('does not pull .acadus/ from Overleaf, and takes it off with the next push', async () => {
+    const t = await rootManuscript();
+    await t.remote.commit({ '.acadus/comments/t2/t2.json': '{}' });
+    await t.sync.pull();
+    await expect(stat(path.join(t.project.dir, '.acadus/comments/t2/t2.json'))).rejects.toThrow();
+    expect((await t.sync.push()).success).toBe(true);
+    expect(await t.remote.read('.acadus/comments/t2/t2.json')).toBeUndefined();
+    expect(await readFile(path.join(t.project.dir, comment), 'utf8')).toBe('{}');
+  });
+});
+
 describe('conflicts (OVL-11)', () => {
   async function conflicted() {
     const t = await setup();

@@ -186,6 +186,11 @@ const BINARY_EXTENSIONS = new Set([
   '.db',
 ]);
 
+/** Whether a path of the Overleaf project lies in Acadus's own folder. */
+function isAcadusPath(rel: string): boolean {
+  return rel.startsWith('.acadus/');
+}
+
 const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true });
 
 /**
@@ -395,7 +400,9 @@ export class OverleafSyncService {
           // A link to a file counts as that file; a link to a folder is not entered (no loops).
           if (type === 'symlink') type = (await fs.stat(full))?.type === 'file' ? 'file' : 'other';
           if (type === 'directory') {
-            if (entry.name !== '.git') await visit(full);
+            // `.acadus/` holds the project's records, comments among them: co-authors on Overleaf
+            // do not get them, also when the manuscript is the project folder itself.
+            if (entry.name !== '.git' && entry.name !== '.acadus') await visit(full);
           } else if (type === 'file' && !(await this.isBuildArtifact(full))) {
             found.push(full);
           }
@@ -755,7 +762,11 @@ export class OverleafSyncService {
 
     await this.git(ctx.shadowDir, ['checkout', '-B', 'main', 'origin/main'], operation);
 
-    const remoteSnapshot = await snapshotDir(fs, ctx.shadowDir);
+    // `.acadus/` is never synced, also when an earlier push put it on Overleaf: it is not pulled, and the
+    // next push takes it off Overleaf.
+    const remoteSnapshot = new Map(
+      [...(await snapshotDir(fs, ctx.shadowDir))].filter(([rel]) => !isAcadusPath(rel)),
+    );
     // A file of the Overleaf project that lies outside the manuscript folder (the sync root is wider) belongs
     // to the sync set as soon as it exists locally. Without it a pulled README.txt looks deleted (OVL-05).
     const entries = [
@@ -901,6 +912,7 @@ export class OverleafSyncService {
   private async existingRemoteEntries(ctx: SyncContext, remotePaths: string[]): Promise<string[]> {
     const found: string[] = [];
     for (const rel of remotePaths) {
+      if (isAcadusPath(rel)) continue;
       const absolute = path.join(ctx.syncRoot, ...rel.split('/'));
       if (isAncestorOrSelf(ctx.manuscriptDir, absolute)) continue;
       if ((await this.platform.fs.stat(absolute))?.type === 'file') found.push(absolute);

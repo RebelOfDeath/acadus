@@ -76,6 +76,26 @@ class OverleafSyncAdapterTest : BasePlatformTestCase() {
         assertEquals("local edit", readFileFromRemote("main.tex"))
     }
 
+    fun testRecordsUnderAcadusStayOffOverleafWhenTheManuscriptIsTheProject() {
+        AcadusProjectSettings.getInstance(project).state.manuscriptRoot = "."
+        commitDirectlyToRemote(".acadus/comments/t2/t2.json", "{}")
+        val comment = File(realBaseDir, ".acadus/comments/t1/t1.json").apply {
+            parentFile.mkdirs()
+            writeText("{}")
+        }
+        val adapter = newAdapter()
+        adapter.pull(EmptyProgressIndicator())
+        File(realBaseDir, "notes.tex").writeText("mine")
+
+        val result = adapter.push(EmptyProgressIndicator())
+
+        assertTrue(result.success)
+        assertFalse(File(realBaseDir, ".acadus/comments/t2/t2.json").exists())
+        assertTrue(comment.exists())
+        assertEquals("mine", readFileFromRemote("notes.tex"))
+        assertFalse(result.changedFiles.any { it.startsWith(".acadus/comments/t1") })
+    }
+
     fun testPullImportsNestedMultiFileStructureFromRemote() {
         // A paper split into per-section .tex files linked via \input/\include from main.tex;
         // the common case for longer papers; must land in full, not just the root file.

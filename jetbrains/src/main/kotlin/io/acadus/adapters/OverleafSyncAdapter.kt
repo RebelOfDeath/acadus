@@ -481,8 +481,10 @@ open class OverleafSyncAdapter(private val project: Project) {
 
     private fun snapshotOfDir(dir: File): Map<String, String> {
         if (!dir.exists()) return emptyMap()
+        // `.acadus/` is never synced, also when an earlier push put it on Overleaf: it is not pulled, and the
+        // next push takes it off Overleaf.
         return dir.walkTopDown()
-            .onEnter { it.name != ".git" }
+            .onEnter { it.name != ".git" && it.name != ".acadus" }
             .filter { it.isFile }
             .associate { f -> f.relativeTo(dir).path.replace(File.separatorChar, '/') to sha256(f.readBytes()) }
     }
@@ -509,7 +511,9 @@ open class OverleafSyncAdapter(private val project: Project) {
     private fun localSyncEntries(manuscriptDir: File, extras: List<File>): List<File> {
         val fromManuscript = if (manuscriptDir.exists()) {
             manuscriptDir.walkTopDown()
-                .onEnter { it.name != ".git" }
+                // `.acadus/` holds the project's records, comments among them: co-authors on Overleaf do
+                // not get them, also when the manuscript is the project folder itself.
+                .onEnter { it.name != ".git" && it.name != ".acadus" }
                 .filter { it.isFile && !isBuildArtifact(it) }
                 .toList()
         } else emptyList()

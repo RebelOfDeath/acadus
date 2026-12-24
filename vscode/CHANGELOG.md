@@ -40,6 +40,11 @@ All notable changes to the extension are listed here. The format follows
   can be edited. It was treated as a loop.
 - Diagram editor and tools: a color such as `{rgb,255:red,51;green,136;blue,187}` inside `\tikzset` no longer loses the styles.
 
+### Fixed
+
+- Overleaf sync leaves out `.acadus/` when the manuscript folder is the project folder. It sent the project's records before.
+  The next push removes them from the Overleaf project.
+
 ## [3.2.0] - 2026-12-23
 
 ### Added
