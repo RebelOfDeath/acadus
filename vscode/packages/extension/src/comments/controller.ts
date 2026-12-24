@@ -3,6 +3,7 @@ import {
   type AcadusWorkspace,
   COMMENTABLE,
   type CommentMessage,
+  type CommentProblem,
   CommentServiceKey,
   type LocatedThread,
 } from '@acadus/core';
@@ -51,6 +52,7 @@ export class CommentsController implements vscode.Disposable {
   private queue: Promise<unknown> = Promise.resolve();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly lost = new Map<string, string>();
+  private readonly reported = new Set<string>();
 
   constructor(private readonly shell: AcadusShell) {
     this.controller = vscode.comments.createCommentController('acadus.comments', 'Acadus');
@@ -148,7 +150,8 @@ export class CommentsController implements vscode.Disposable {
     const seen = new Set<string>();
     for (const workspace of this.shell.workspaces.list()) {
       const service = workspace.get(CommentServiceKey);
-      const { threads } = await service.list();
+      const { threads, problems } = await service.list();
+      this.report(problems);
       if (threads.length === 0) continue;
       const me = (await service.author()).name;
       for (const thread of threads) {
@@ -161,6 +164,16 @@ export class CommentsController implements vscode.Disposable {
       if (seen.has(key)) continue;
       shown.thread.dispose();
       this.shown.delete(key);
+    }
+  }
+
+  /** A file that cannot be read stays as it is; the log says so once. */
+  private report(problems: readonly CommentProblem[]): void {
+    for (const problem of problems) {
+      const line = `Comment file ${problem.file} ${problem.reason}.`;
+      if (this.reported.has(line)) continue;
+      this.reported.add(line);
+      this.shell.log.warn(line);
     }
   }
 
@@ -384,11 +397,11 @@ export class CommentsController implements vscode.Disposable {
   async showAll(): Promise<void> {
     await this.refresh();
     const items = [];
+    let unread = 0;
     for (const workspace of this.shell.workspaces.list()) {
       const { threads, problems } = await workspace.get(CommentServiceKey).list();
-      for (const problem of problems) {
-        this.shell.log.warn(`Comment file ${problem.file}: ${problem.reason}`);
-      }
+      this.report(problems);
+      unread += problems.length;
       for (const thread of threads) {
         const first = thread.messages.find((m) => !m.deleted);
         const state = thread.place === null ? 'text removed' : `line ${thread.place.line}`;
@@ -399,6 +412,13 @@ export class CommentsController implements vscode.Disposable {
           detail: thread.anchor.quote,
         });
       }
+    }
+    if (unread > 0) {
+      // Not awaited: the list opens at once.
+      void this.shell.platform.prompts.notify({
+        level: 'warning',
+        message: `${unread} comment ${unread === 1 ? 'file' : 'files'} could not be read. The Acadus log names them.`,
+      });
     }
     if (items.length === 0) {
       await this.shell.platform.prompts.notify({

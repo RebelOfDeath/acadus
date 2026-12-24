@@ -37,7 +37,16 @@ const OUR_THREADS = 'commentController == acadus.comments';
 /** The buttons of the comment threads: under the comment box, on the thread and on each message. */
 const COMMENT_MENUS: Readonly<Record<string, readonly MenuItem[]>> = {
   'comments/commentThread/context': [
-    { command: 'acadus.comments.reply', when: OUR_THREADS, group: 'inline@1' },
+    {
+      command: 'acadus.comments.create',
+      when: `${OUR_THREADS} && commentThreadIsEmpty`,
+      group: 'inline@1',
+    },
+    {
+      command: 'acadus.comments.reply',
+      when: `${OUR_THREADS} && !commentThreadIsEmpty`,
+      group: 'inline@1',
+    },
     {
       command: 'acadus.comments.resolve',
       when: `${OUR_THREADS} && commentThread == open`,

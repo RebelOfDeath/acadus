@@ -30,6 +30,7 @@ export const area: Area = {
       [
         'acadus.comments.add',
         'acadus.comments.show',
+        'acadus.comments.create',
         'acadus.comments.reply',
         'acadus.comments.resolve',
         'acadus.comments.reopen',

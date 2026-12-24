@@ -4,6 +4,8 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.testFramework.PlatformTestUtil
+import io.acadus.actions.CommentOnSelectionAction
 import io.acadus.engine.comments.CommentTestCase
 import java.io.File
 
@@ -55,6 +57,23 @@ class CommentUiTest : CommentTestCase() {
         // Only the person's own message can be changed; the agent's cannot.
         assertEquals(1, Regex("href='edit:").findAll(html).count())
         assertFalse(CommentHtml.thread(thread, "Grace Hopper").contains("href='edit:"))
+    }
+
+    fun testCommentOnSelectionStartsAThreadOnTheSelectedText() {
+        val editor = openManuscript()
+        val at = editor.document.text.indexOf("It is fast")
+        editor.selectionModel.setSelection(at, at + "It is fast".length)
+
+        CommentOnSelectionAction().comment(project, editor, "paper/main.tex") { "  How fast?  " }
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+
+        val thread = comments.list().threads.single().thread
+        assertEquals("It is fast", thread.anchor.quote)
+        assertEquals("How fast?", thread.messages.single().text)
+
+        CommentOnSelectionAction().comment(project, editor, "paper/main.tex") { null }
+        assertEquals(1, comments.list().threads.size)
+        FileEditorManager.getInstance(project).closeFile(LocalFileSystem.getInstance().findFileByIoFile(tex)!!)
     }
 
     fun testALinkCannotLeaveTheProject() {

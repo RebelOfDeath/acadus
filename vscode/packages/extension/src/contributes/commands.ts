@@ -50,6 +50,12 @@ export const COMMANDS: readonly CommandSpec[] = [
     act: 'docs/agents/manuscript/comments.md',
   },
   {
+    id: 'acadus.comments.create',
+    title: 'Comment',
+    palette: false,
+    act: 'docs/agents/manuscript/comments.md',
+  },
+  {
     id: 'acadus.comments.reply',
     title: 'Reply',
     palette: false,

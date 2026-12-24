@@ -1,16 +1,21 @@
 package io.acadus.ui.comments
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.DoubleClickListener
 import com.intellij.ui.SimpleTextAttributes
+import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.Alarm
+import com.intellij.util.ui.JBUI
 import io.acadus.AcadusBundle
 import io.acadus.engine.AcadusEvents
+import io.acadus.engine.comments.CommentList
 import io.acadus.engine.comments.CommentService
 import io.acadus.engine.comments.LocatedThread
 import java.awt.BorderLayout
@@ -26,6 +31,13 @@ class CommentsPanel(private val project: Project, parent: Disposable) : JPanel(B
 
     private val model = DefaultListModel<LocatedThread>()
     private val list = JBList(model)
+
+    /** Comment files that do not count, which the person should know about. */
+    private val unread = JBLabel().apply {
+        isVisible = false
+        border = JBUI.Borders.empty(4, 8)
+        icon = AllIcons.General.Warning
+    }
     private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, parent)
 
     init {
@@ -38,7 +50,7 @@ class CommentsPanel(private val project: Project, parent: Disposable) : JPanel(B
                 append(main)
                 append("  $details", SimpleTextAttributes.GRAYED_ATTRIBUTES)
                 toolTipText = value.thread.anchor.quote.take(300)
-                    .let { com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(it) }
+                    .let { StringUtil.escapeXmlEntities(it) }
             }
         }
         object : DoubleClickListener() {
@@ -49,6 +61,7 @@ class CommentsPanel(private val project: Project, parent: Disposable) : JPanel(B
                 if (e.keyCode == KeyEvent.VK_ENTER) openSelected()
             }
         })
+        add(unread, BorderLayout.NORTH)
         add(JBScrollPane(list), BorderLayout.CENTER)
         project.messageBus.connect(parent).subscribe(AcadusEvents.TOPIC, object : AcadusEvents {
             override fun commentsChanged() = reload()
@@ -60,13 +73,19 @@ class CommentsPanel(private val project: Project, parent: Disposable) : JPanel(B
         alarm.cancelAllRequests()
         alarm.addRequest({
             if (project.isDisposed) return@addRequest
-            val threads = runCatching { project.service<CommentService>().list().threads }.getOrNull() ?: return@addRequest
+            val found = runCatching { project.service<CommentService>().list() }.getOrNull() ?: return@addRequest
             com.intellij.openapi.application.ApplicationManager.getApplication()
-                .invokeLater({ show(threads) }, { project.isDisposed })
+                .invokeLater({ show(found) }, { project.isDisposed })
         }, 150)
     }
 
-    private fun show(threads: List<LocatedThread>) {
+    internal fun show(found: CommentList) {
+        val threads = found.threads
+        unread.isVisible = found.problems.isNotEmpty()
+        unread.text = AcadusBundle.message("comments.unread", found.problems.size)
+        unread.toolTipText = found.problems.take(20).joinToString("<br>", "<html>", "</html>") {
+            StringUtil.escapeXmlEntities("${it.file} ${it.reason}")
+        }
         val selected = list.selectedValue?.thread?.id
         model.clear()
         threads.forEach(model::addElement)

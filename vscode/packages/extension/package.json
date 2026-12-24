@@ -642,6 +642,11 @@
         "category": "Acadus"
       },
       {
+        "command": "acadus.comments.create",
+        "title": "Comment",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.comments.reply",
         "title": "Reply",
         "category": "Acadus"
@@ -1386,6 +1391,10 @@
           "when": "acadus.hasManifest"
         },
         {
+          "command": "acadus.comments.create",
+          "when": "false"
+        },
+        {
           "command": "acadus.comments.reply",
           "when": "false"
         },
@@ -1947,8 +1956,13 @@
       ],
       "comments/commentThread/context": [
         {
+          "command": "acadus.comments.create",
+          "when": "commentController == acadus.comments && commentThreadIsEmpty",
+          "group": "inline@1"
+        },
+        {
           "command": "acadus.comments.reply",
-          "when": "commentController == acadus.comments",
+          "when": "commentController == acadus.comments && !commentThreadIsEmpty",
           "group": "inline@1"
         },
         {

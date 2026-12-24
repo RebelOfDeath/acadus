@@ -22,6 +22,7 @@ function handler(title: string, run: Run): CommandHandler<AcadusShell> {
 export const commentHandlers: Readonly<Record<string, CommandHandler<AcadusShell>>> = {
   'acadus.comments.add': handler('Comment on Selection', (c) => c.add()),
   'acadus.comments.show': handler('Show Comment Threads', (c) => c.showAll()),
+  'acadus.comments.create': handler('Comment', (c, a) => c.reply(a)),
   'acadus.comments.reply': handler('Reply', (c, a) => c.reply(a)),
   'acadus.comments.resolve': handler('Resolve Thread', (c, a) => c.setResolved(a, true)),
   'acadus.comments.reopen': handler('Reopen Thread', (c, a) => c.setResolved(a, false)),

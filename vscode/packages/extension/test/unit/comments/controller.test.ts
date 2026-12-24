@@ -76,6 +76,15 @@ const fake = vi.hoisted(() => {
     },
     commands: { registerCommand: () => new Disposable() },
     workspace: {
+      openTextDocument: () => {
+        const lines = ['We train the model.', 'Our model beats the baseline.', ''];
+        const offset = (p: Position) =>
+          lines.slice(0, p.line).join('\r\n').length + (p.line > 0 ? 2 : 0) + p.character;
+        return Promise.resolve({
+          getText: (r: Range) => lines.join('\r\n').slice(offset(r.start), offset(r.end)),
+          lineAt: (line: number) => ({ range: new Range(line, 0, line, lines[line]!.length) }),
+        });
+      },
       registerTextDocumentContentProvider: () => new Disposable(),
       onDidChangeTextDocument: () => new Disposable(),
       createFileSystemWatcher: () => ({
@@ -149,6 +158,24 @@ describe('the comment threads in the editor', () => {
     expect(t.thread().contextValue).toBe('resolved');
     expect(t.thread().comments).toHaveLength(2);
     expect(fake.threads.size).toBe(1);
+  });
+
+  it('start from the gutter on the whole line, also in a file with CRLF line ends', async () => {
+    const t = await setup();
+    let disposed = false;
+    const fresh = {
+      uri: fake.module.Uri.file('/p/paper/main.tex'),
+      range: new fake.module.Range(1, 0, 1, 0),
+      comments: [],
+      dispose: () => {
+        disposed = true;
+      },
+    };
+    await t.controller.reply({ thread: fresh, text: 'Which baseline?' });
+    const quotes = (await t.comments.list()).threads.map((thread) => thread.anchor.quote);
+    expect(quotes).toContain('Our model beats the baseline.');
+    expect(disposed).toBe(true);
+    expect(fake.threads.size).toBe(2);
   });
 
   it('keep a thread whose text is gone on the file, without a line', async () => {
