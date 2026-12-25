@@ -27,6 +27,7 @@ class Candidate:
     tags: list[str] = field(default_factory=list)
     consume: list[Path] = field(default_factory=list)
     metadata_guessed: bool = False
+    title_from_pdf: bool = False       # title, authors, and year were read off a PDF and nothing has confirmed them
     decision: str | None = None
     enriched: bool = False
     arxiv_version: str | None = None   # the `v3` of `2401.00001v3`, which `source_ids` leaves out

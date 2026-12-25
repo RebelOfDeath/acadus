@@ -13,7 +13,7 @@ def candidate_from_pdf(path: Path, consume: bool = True) -> Candidate:
     return Candidate(
         source="folder", origin=str(path), title=meta.get("title") or path.stem.replace("_", " "),
         authors=meta.get("authors") or [], year=meta.get("year"), source_ids=ids, pdf_path=path,
-        consume=[path] if consume else [], metadata_guessed=not ids,
+        consume=[path] if consume else [], metadata_guessed=not ids, title_from_pdf=True,
     )
 
 

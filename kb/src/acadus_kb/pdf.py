@@ -96,7 +96,7 @@ def guess_metadata(path: Path) -> dict:
             info_author = (doc.metadata or {}).get("author") or ""
             if info_author and not re.search(r"^(unknown|admin|user|author)$", info_author.strip(), re.I):
                 out["authors"] = [a.strip() for a in re.split(r";|\band\b|,(?=\s*[A-Z][a-z]+\s+[A-Z])", info_author) if a.strip()]
-            if info_title and len(info_title) > 8 and not re.search(r"\.(docx?|pdf|tex)$|^untitled|^microsoft", info_title, re.I):
+            if info_title and len(info_title) > 8 and not re.search(r"\.(docx?|pdf|tex|dvi|ps)$|^untitled|^microsoft", info_title, re.I):
                 out["title"] = info_title.strip()
             if not out["title"] and len(doc):
                 spans = []
@@ -104,7 +104,7 @@ def guess_metadata(path: Path) -> dict:
                     for line in block.get("lines", []):
                         line_text = " ".join(s["text"] for s in line.get("spans", [])).strip()
                         sizes = [s["size"] for s in line.get("spans", []) if s["text"].strip()]
-                        if line_text and sizes:
+                        if line_text and sizes and not re.match(r"arXiv:\d", line_text):     # the stamp in the margin
                             spans.append((max(sizes), line["bbox"][1], line_text))
                 if spans:
                     biggest = max(s[0] for s in spans)

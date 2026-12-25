@@ -93,6 +93,14 @@ def enrich(cand: Candidate, net) -> Candidate:
             if page.get("pdf_url") and not cand.pdf_url:
                 cand.pdf_url = page["pdf_url"]
     ids = cand.ids()
+    if cand.title_from_pdf and cand.pdf_path and (ids.get("doi") or ids.get("arxiv")):
+        # The online record beats what was read off the PDF. The title has to be on the first page, because
+        # the id found there can belong to a paper that this one cites.
+        meta = metadata.lookup(net, ids)
+        if meta.get("title") and _on_first_page(meta["title"], cand.pdf_path):
+            cand.warnings.extend(meta.get("warnings") or [])
+            cand.title, cand.authors, cand.year, cand.title_from_pdf = None, [], None, False
+            return _apply_meta(cand, meta)
     if ids.get("doi") or ids.get("arxiv"):
         need = not cand.title or not cand.authors or not cand.abstract or not cand.year or cand.metadata_guessed
         if need:
@@ -109,6 +117,15 @@ def enrich(cand: Candidate, net) -> Candidate:
                 cand.title, cand.year, cand.metadata_guessed = None, None, False
             cand = _apply_meta(cand, meta)
     return cand
+
+
+def _on_first_page(title: str, pdf_path) -> bool:
+    """Whether a PDF's first page shows this title. Spaces do not count, since a PDF breaks lines and words
+    where it likes."""
+    from .pdf import first_pages_text
+    page = normalize_label(first_pages_text(pdf_path, pages=1)).replace(" ", "")
+    key = normalize_label(title).replace(" ", "")[:60]
+    return len(key) >= 8 and key in page
 
 
 def _apply_meta(cand: Candidate, meta: dict) -> Candidate:
@@ -161,6 +178,12 @@ def stash_pdf(kb, path: Path) -> str:
 
 def warnings_path(kb, pid: str):
     return kb.meta_cache / f"{pid}.metadata-warnings.json"
+
+
+def guessed_path(kb, pid: str):
+    """Exists while a new paper's title, authors, and year are only a reading of its PDF. Its first card,
+    made from the full text, replaces them."""
+    return kb.meta_cache / f"{pid}.metadata-guessed"
 
 
 def stash_extras(kb, pid: str, cand: Candidate) -> None:
@@ -237,6 +260,8 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
                                                   if m.level == "likely"]
         put_paper(store, fm, labels, initial_prose(cand.abstract))
         stash_extras(kb, new_id, cand)
+        if cand.title_from_pdf:
+            guessed_path(kb, new_id).write_text("", encoding="utf-8")
         _note_warnings(result, new_id, cand)
         index.add(new_id, fm)
         result["new"].append(new_id)

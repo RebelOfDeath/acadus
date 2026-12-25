@@ -60,11 +60,15 @@ def apply_card(ctx, vocab: Vocabulary, pid: str, card: dict, reuse: dict | None 
         return pid
     first = not ((fm.get("extraction") or {}).get("stages") or {}).get("card")
     ids = fm.get("source_ids") or {}
+    from .intake import guessed_path
+    flag = guessed_path(ctx.kb, pid)
+    guessed = first and flag.exists()
     # Only an id this tool derived from guessed PDF metadata follows the card;
-    # papers with an external id keep theirs.
-    guessed_id = first and not any(ids.get(k) for k in ("doi", "arxiv", "zotero", "openalex", "s2")) and \
+    # papers with an external id that was looked up keep theirs.
+    guessed_id = first and (guessed or not any(ids.get(k) for k in ("doi", "arxiv", "zotero", "openalex", "s2"))) and \
         fm["paper_id"] == derive_paper_id(fm.get("authors") or [], fm.get("year"), fm.get("title") or "", ids)
-    fm = apply_card_fields(ctx.kb, fm, card, reuse)
+    fm = apply_card_fields(ctx.kb, fm, card, reuse, guessed=guessed)
+    flag.unlink(missing_ok=True)
     if guessed_id:
         new_id = rederived_id(fm)
         if new_id and store.paper_rel(new_id) is None:

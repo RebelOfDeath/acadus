@@ -9,6 +9,11 @@
 - Optional API keys for Semantic Scholar and OpenAlex, read from `SEMANTIC_SCHOLAR_API_KEY` and `OPENALEX_API_KEY`. The keys `sources.semantic_scholar.api_key_env` and `sources.openalex.api_key_env` change the names of the variables.
 - When OpenAlex names a paper's references but refuses to list them, the references come from Semantic Scholar. Before, the paper was stored as having none.
 
+### Titles, authors and years of imported PDFs
+
+- A PDF with a DOI or arXiv id gets its title, authors and year from the online record when that title is on the PDF's first page. Before, the PDF's own document properties and the first year found in its text won.
+- For other PDFs the first card, made from the full text, replaces what was read off the PDF, and the paper's id follows it. The arXiv stamp in the margin and `.dvi` or `.ps` file names are no longer taken as titles.
+
 ### Submission check
 
 - `acadus-kb submit-check PAPER.tex --venue ID` checks a manuscript against the rules of NeurIPS 2026, ICML 2027, ICLR 2027 or ACL Rolling Review (long and short papers) before it is submitted. It measures the page limit, margins, page size and font size in the compiled PDF, compares the style file with the official one, and looks for author names, links to repositories, leftover text, hidden text, missing sections and doubtful references. Each finding names the rule with its link and is `wrong`, `looks_wrong` or `could_not_verify`. `--venues` lists the venues.

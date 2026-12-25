@@ -198,16 +198,21 @@ def prose_sections(card: dict) -> dict[str, str]:
             "Conclusions": card["conclusions"].strip()}
 
 
-def apply_card_fields(kb, fm: dict, card: dict, reuse: dict | None = None) -> dict:
+def apply_card_fields(kb, fm: dict, card: dict, reuse: dict | None = None,
+                      guessed: bool = False) -> dict:
     """The card writer's fields: affiliations, missing metadata, claims, and
     the stage record. Links are written by resolve and link. A reused card
     (`reuse`, from the paper cache) records the model that made it, and
-    under `reused` where it came from and what it saved."""
+    under `reused` where it came from and what it saved. `guessed` says that
+    the title, authors, and year were only read off the PDF, so the card's
+    replace them; a year the card could not find is dropped."""
     ex = fm["extraction"]
     if card.get("affiliations"):
         fm["affiliations"] = card["affiliations"]
     meta = card.get("metadata") or {}
     ids = fm.get("source_ids") or {}
+    if guessed and meta.get("title"):
+        fm["title"], fm["authors"], fm["year"] = None, [], None
     guessed = not ids.get("doi") and not ids.get("arxiv") and not fm.get("authors")
     if meta.get("title") and (fm.get("title") in (None, "", "Untitled") or guessed):
         fm["title"] = meta["title"].strip()
