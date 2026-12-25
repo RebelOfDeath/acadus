@@ -384,6 +384,7 @@ class CheckHTTP:
     session, user agent, contact email, and retry with backoff on 429), plus
     a disk cache of responses, per-host pacing, and a breaker that stops
     asking a host that keeps failing. With `offline` it only reads the cache."""
+    cache_ttl_missing_s = CACHE_TTL_MISSING_S
 
     def __init__(self, net: Net | None, cache_dir: Path | None = None, offline: bool = False,
                  pace: dict | None = None, sleep=time.sleep, clock=time.time):
@@ -412,7 +413,7 @@ class CheckHTTP:
             data = json.loads((self.cache_dir / f"{key}.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
-        ttl = CACHE_TTL_S if data.get("status") == 200 else CACHE_TTL_MISSING_S
+        ttl = CACHE_TTL_S if data.get("status") == 200 else self.cache_ttl_missing_s
         if not self.offline and self.clock() - float(data.get("fetched", 0)) > ttl:
             return None
         return data.get("status"), data.get("body")
@@ -429,6 +430,9 @@ class CheckHTTP:
             pass      # a read-only knowledge base or cache folder costs the cache, not the check
 
     # requests
+    def _failed(self, host: str, status: int | None) -> None:
+        self._failures[host] = self._failures.get(host, 0) + 1
+
     def _wait(self, host: str) -> None:
         gap = self.pace.get(host, self.pace.get("*", 0))
         last = self._last.get(host)
@@ -459,7 +463,7 @@ class CheckHTTP:
             self.misses += 1
             return None
         if resp is None:
-            self._failures[host] = self._failures.get(host, 0) + 1
+            self._failed(host, None)
             self.errors.append({"url": url, "error": "no answer"})
             return None
         if resp.status_code == 404:
@@ -467,7 +471,7 @@ class CheckHTTP:
             self._write(key, url, 404, None)
             return 404, None
         if resp.status_code != 200:
-            self._failures[host] = self._failures.get(host, 0) + 1
+            self._failed(host, resp.status_code)
             self.errors.append({"url": url, "error": f"HTTP {resp.status_code}"})
             return None
         self._failures[host] = 0

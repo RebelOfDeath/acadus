@@ -166,6 +166,16 @@ arXiv id (set one), no open-access copy (upload the PDF), no
 `sources.email` (Unpaywall refuses requests without one), or a sync that ran
 offline (retry). `acadus-kb heal --list` lists them all.
 
+**Adding many papers takes long before the first card.** The metadata lookups
+run then. Crossref, arXiv, and Semantic Scholar are asked for many papers per
+request, OpenAlex for four papers at a time, and the answers are kept in
+`.acadus-kb/cache/lookups/`, so the run after a plan does not ask again. A
+service that still refuses after three tries, or that asks for a wait of more
+than ten seconds, is skipped for the rest of the lookups. A paper then lacks
+the fields only that service had, usually the abstract, and the next `add`
+asks again. If Semantic Scholar or OpenAlex refuses often, put a free API key
+in `SEMANTIC_SCHOLAR_API_KEY` or `OPENALEX_API_KEY`.
+
 **A PDF I dropped in was ignored.** If it matched a paper that already has
 full text, its ids were merged and its text was not used. If it matched a
 `human_reviewed` paper, nothing was attached and the file stays in

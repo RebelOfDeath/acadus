@@ -370,6 +370,8 @@ also the label similarity at which a lexical match becomes an `exactMatch`.
 | `sources.zotero.data_dir` | `~/Zotero` | Local mode only |
 | `sources.zotero.user_id`, `sources.zotero.api_key_env` | `""`, `ZOTERO_API_KEY` | API mode |
 | `sources.zotero.collections` | `[]` | Restrict to these collection names or keys; changing the list rescans from the start |
+| `sources.semantic_scholar.api_key_env` | `SEMANTIC_SCHOLAR_API_KEY` | The environment variable that holds an optional Semantic Scholar API key. Keyless requests share one rate limit with everybody |
+| `sources.openalex.api_key_env` | `OPENALEX_API_KEY` | The environment variable that holds an optional OpenAlex API key. Without one, the reference lists of new papers draw on a small daily budget that everyone on your network shares |
 | `acquire.unpaywall` | `true` | Try Unpaywall for papers with a DOI |
 | `acquire.publisher_proxy` | `""` | URL template with `{doi}` and `{url}`, for example `https://proxy.example.edu/login?url={url}` |
 | `acquire.publisher_headers` | `{}` | Extra headers (cookies) for the proxy |

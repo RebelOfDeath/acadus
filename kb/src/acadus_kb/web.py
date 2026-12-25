@@ -453,20 +453,23 @@ def plan_duplicates(kb, items: list[dict]) -> list[dict]:
     from .intake import check_duplicates
     from .net import Net
     from .sources import candidates_from_arguments
-    out = []
+    found = []
     for i, it in enumerate(items):
         arg = str((kb.root / it["path"]).resolve()) if it.get("path") else it.get("label")
         if not arg:
             continue
         try:
-            cands = candidates_from_arguments([arg])
+            found += [(i, c) for c in candidates_from_arguments([arg])]
         except ValueError:
             continue
-        for c in check_duplicates(kb, Store(kb), cands, Net(kb.config)):
-            matches = [m for m in c["matches"] if m["paper_id"] != c["merges_into"]]
-            if c["merges_into"] or matches:
-                out.append({"item": i, "origin": c["origin"], "title": c["title"], "merges_into": c["merges_into"],
-                            "merge_reason": c["merge_reason"], "matches": matches})
+    out = []
+    # One call for the whole page, so the metadata lookups go out together.
+    checked = check_duplicates(kb, Store(kb), [c for _, c in found], Net(kb.config))
+    for (i, _), c in zip(found, checked):
+        matches = [m for m in c["matches"] if m["paper_id"] != c["merges_into"]]
+        if c["merges_into"] or matches:
+            out.append({"item": i, "origin": c["origin"], "title": c["title"], "merges_into": c["merges_into"],
+                        "merge_reason": c["merge_reason"], "matches": matches})
     return out
 
 

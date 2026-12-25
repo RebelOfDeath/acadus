@@ -126,8 +126,9 @@ def openalex(net: Net, source_ids: dict) -> dict | None:
     return _openalex_work(w) if w and w.get("id") else None
 
 
-def openalex_batch(net: Net, openalex_ids: list[str]) -> list[dict]:
-    """Resolves referenced_works ids to titles, DOIs, and years, 50 per call."""
+def openalex_batch(net: Net, openalex_ids: list[str]) -> list[dict] | None:
+    """Resolves referenced_works ids to titles, DOIs, and years, 50 per call.
+    None when a call fails, so a partial list never passes for the whole one."""
     out = []
     for i in range(0, len(openalex_ids), 50):
         chunk = openalex_ids[i:i + 50]
@@ -136,7 +137,9 @@ def openalex_batch(net: Net, openalex_ids: list[str]) -> list[dict]:
         if net.email:
             params["mailto"] = net.email
         data = net.get_json(f"{OPENALEX}/works", params=params)
-        for w in (data or {}).get("results", []):
+        if data is None:
+            return None
+        for w in data.get("results") or []:
             out.append(_openalex_work(w))
     return out
 
@@ -229,8 +232,11 @@ def openalex_references(net: Net, source_ids: dict) -> tuple[list[dict] | None, 
     if work is None:
         return None, None
     ids = work.get("referenced_works") or []
+    works = openalex_batch(net, ids)
+    if works is None:
+        return None, work.get("cited_by_count")
     refs = []
-    for w in openalex_batch(net, ids):
+    for w in works:
         sid = w["source_ids"]
         refs.append({"doi": sid.get("doi"), "arxiv": sid.get("arxiv"), "title": w.get("title"), "year": w.get("year"),
                      "openalex": sid.get("openalex"), "s2": None})

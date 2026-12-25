@@ -181,6 +181,8 @@ def intake(kb, store, candidates: list[Candidate], net, log=None) -> dict:
     """Candidates into records. A candidate's `decision` (set by `add` after
     asking about a possible duplicate) overrides the automatic choice:
     `skip`, `add`, or `attach:<paper_id>`."""
+    from .lookups import prefetched
+    net = prefetched(kb, net, [c for c in candidates if c.decision != "skip"])
     labels = Labels.from_store(store)
     index = DedupeIndex(store)
     result = {"new": [], "merged": [], "proposals": [], "skipped": [], "consumed": [], "origins": {}}
@@ -288,6 +290,8 @@ def check_duplicates(kb, store, candidates: list[Candidate], net) -> list[dict]:
     """For `add` and the Drop page, before anything is written: each
     candidate (enriched once, so intake does not look it up again) with the
     papers it may duplicate."""
+    from .lookups import prefetched
+    net = prefetched(kb, net, candidates)
     index = DedupeIndex(store)
     out = []
     for cand in candidates:

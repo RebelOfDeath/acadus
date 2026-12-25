@@ -80,6 +80,8 @@ DEFAULTS: dict = {
             "user_id": "",
             "collections": [],
         },
+        "semantic_scholar": {"api_key_env": "SEMANTIC_SCHOLAR_API_KEY"},
+        "openalex": {"api_key_env": "OPENALEX_API_KEY"},
     },
     "acquire": {
         "unpaywall": True,

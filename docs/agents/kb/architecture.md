@@ -148,6 +148,7 @@ my-kb/
     ├── cache/text/          acquired full text, by hash
     ├── cache/pdf/           PDFs from inbox/, by SHA-256
     ├── cache/meta/          per-paper extras: pasted text, PDF URLs, acquire logs
+    ├── cache/lookups/       answers of the metadata services, kept 30 days (1 day for an unknown id)
     ├── cache/refs/          reference lists from OpenAlex and Semantic Scholar
     ├── cache/provider-capabilities.json   the structured-output mode and token limit that worked per endpoint and model
     ├── staging/             files of a run the validation gate rejected

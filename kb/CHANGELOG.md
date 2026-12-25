@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Faster start of an import
+
+- The metadata lookups before an import are made for all papers together. Crossref, arXiv and Semantic Scholar get one request for many papers, and OpenAlex gets four at a time. The answers are kept in `.acadus-kb/cache/lookups/`, so the import does not repeat the lookups of `--plan`.
+- A service that keeps answering "too many requests" no longer holds up a run. The last retry is not followed by a wait, a request is given up when the service asks for a wait longer than the limit (10 seconds before an import, 60 elsewhere), and a service that refused through all retries is not retried again until it answers.
+- Optional API keys for Semantic Scholar and OpenAlex, read from `SEMANTIC_SCHOLAR_API_KEY` and `OPENALEX_API_KEY`. The keys `sources.semantic_scholar.api_key_env` and `sources.openalex.api_key_env` change the names of the variables.
+- When OpenAlex names a paper's references but refuses to list them, the references come from Semantic Scholar. Before, the paper was stored as having none.
+
 ### Submission check
 
 - `acadus-kb submit-check PAPER.tex --venue ID` checks a manuscript against the rules of NeurIPS 2026, ICML 2027, ICLR 2027 or ACL Rolling Review (long and short papers) before it is submitted. It measures the page limit, margins, page size and font size in the compiled PDF, compares the style file with the official one, and looks for author names, links to repositories, leftover text, hidden text, missing sections and doubtful references. Each finding names the rule with its link and is `wrong`, `looks_wrong` or `could_not_verify`. `--venues` lists the venues.
