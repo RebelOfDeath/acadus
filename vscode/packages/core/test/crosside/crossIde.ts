@@ -27,6 +27,7 @@ import {
   registerReferencesServices,
   registerRunFormatServices,
   registerScaffoldServices,
+  registerSetupServices,
   registerSkillServices,
   registerStalenessServices,
   registerTikzServices,
@@ -119,6 +120,7 @@ export const REGISTRATIONS: readonly (readonly [string, ServiceRegistration])[] 
   ['registerReferencesServices', registerReferencesServices],
   ['registerOverleafServices', registerOverleafServices],
   ['registerScaffoldServices', registerScaffoldServices],
+  ['registerSetupServices', registerSetupServices],
   ['registerMigrationServices', registerMigrationServices],
   ['registerSkillServices', registerSkillServices],
   [

@@ -74,6 +74,8 @@ describe('iris example end to end (real latexmk, fake services)', () => {
       path.join(project.dir, 'home'),
     );
     await platform.settings.update('acadus.latex.pdfSync', 'off', 'workspace');
+    // Off by default: with a model behind the rewrite service it costs a call per paragraph.
+    await platform.settings.update('acadus.ai.rewriteOnRegenerate', true, 'user');
     const graph = workspace.get(ProvenanceGraphServiceKey) as FakeGraph;
     const execution = workspace.get(ExecutionServiceKey) as FakeExecution;
     const rewrite = workspace.get(AiRewriteServiceKey) as FakeRewrite;
