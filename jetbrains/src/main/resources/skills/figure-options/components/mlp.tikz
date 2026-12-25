@@ -1,0 +1,23 @@
+% name: Neural network
+% category: Machine learning
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[neuron] (x1) at (0,1.75) {};
+\node[neuron] (x2) at (0,1.05) {};
+\node[neuron] (x3) at (0,0.35) {};
+\node[neuron] (h1) at (1.5,2.1) {};
+\node[neuron] (h2) at (1.5,1.4) {};
+\node[neuron] (h3) at (1.5,0.7) {};
+\node[neuron] (h4) at (1.5,0) {};
+\node[neuron] (y1) at (3,1.4) {};
+\node[neuron] (y2) at (3,0.7) {};
+\path[link] (x1) edge (h1) edge (h2) edge (h3) edge (h4);
+\path[link] (x2) edge (h1) edge (h2) edge (h3) edge (h4);
+\path[link] (x3) edge (h1) edge (h2) edge (h3) edge (h4);
+\path[link] (y1) edge (h1) edge (h2) edge (h3) edge (h4);
+\path[link] (y2) edge (h1) edge (h2) edge (h3) edge (h4);
+\node[note] at (0,-0.55) {Input};
+\node[note] at (1.5,-0.55) {Hidden};
+\node[note] at (3,-0.55) {Output};
+\end{tikzpicture}

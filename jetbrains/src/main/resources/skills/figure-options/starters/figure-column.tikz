@@ -1,0 +1,19 @@
+% name: Pipeline, one column
+% width: 8.25 cm
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module, minimum width=4.5cm] (tokens) at (0,0) {Input tokens};
+\node[embedding, minimum width=4.5cm] (embed) at (0,1.15) {Embedding};
+\node[attention, minimum width=4.5cm] (att) at (0,2.3) {Masked attention};
+\node[mlp, minimum width=4.5cm] (ffn) at (0,3.45) {Feed-forward};
+\node[module, minimum width=4.5cm] (head) at (0,4.6) {Linear and softmax};
+\node (next) at (0,5.6) {Next token};
+\draw[flow] (tokens) -- (embed);
+\draw[flow] (embed) -- (att);
+\draw[flow] (att) -- (ffn);
+\draw[flow] (ffn) -- (head);
+\draw[flow] (head) -- (next);
+\draw[phase] (-2.45,1.73) rectangle (2.45,4.02);
+\node[note, anchor=west] at (2.6,2.875) {$\times N$};
+\end{tikzpicture}

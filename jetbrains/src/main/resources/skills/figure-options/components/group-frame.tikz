@@ -1,0 +1,11 @@
+% name: Group, title inside
+% category: Groups
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[frame] (0,0) rectangle (5.4,2.2);
+\node[title, anchor=north west] at (0.15,2.1) {Stage title};
+\node[module] (first) at (1.35,0.75) {Module A};
+\node[module] (second) at (4.05,0.75) {Module B};
+\draw[flow] (first) -- (second);
+\end{tikzpicture}

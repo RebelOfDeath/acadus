@@ -1,0 +1,15 @@
+% name: Agent loop, one column
+% width: 8.25 cm
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[artifact] (task) at (0,4.3) {Task};
+\node[agent] (model) at (0,2.6) {Agent};
+\node[artifact] (tools) at (4.6,2.6) {Tools};
+\node[artifact] (repo) at (4.6,0.6) {Repository};
+\draw[flow] (task) -- node[edgelabel, right] {describe} (model);
+\draw[flow] (model) -- node[edgelabel, above] {call} (tools);
+\draw[flow] (tools) -- node[edgelabel, right] {run} (repo);
+\draw[feedback] (repo) -| (model);
+\node[edgelabel, anchor=south] at (1.7,0.6) {observation};
+\end{tikzpicture}

@@ -1,0 +1,9 @@
+% name: Document icon
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[ink] (0,0) -- (0,0.55) -- (0.28,0.55) -- (0.42,0.41) -- (0.42,0) -- cycle;
+\draw[ink] (0.28,0.55) -- (0.28,0.41) -- (0.42,0.41);
+\draw[ink] (0.09,0.26) -- (0.33,0.26) (0.09,0.13) -- (0.33,0.13);
+\end{tikzpicture}

@@ -1,0 +1,25 @@
+% name: Existing and proposed approach
+% width: 13.9 cm
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[title, anchor=west] at (0,1.7) {Existing};
+\node[title, anchor=west] at (0,0) {Ours};
+\draw[divider] (4.2,0.85) -- (13,0.85);
+\node[module] (input) at (2.55,0.85) {Input};
+\node[module] (retrieve1) at (5.7,1.7) {Retrieve};
+\node[module] (answer1) at (8.8,1.7) {Generate};
+\node[module] (output1) at (11.9,1.7) {Answer};
+\node[module] (retrieve2) at (5.7,0) {Retrieve};
+\node[attention] (verify) at (8.8,0) {Verify};
+\node[module] (output2) at (11.9,0) {Answer};
+\draw[wire] (input.east) -- (3.9,0.85);
+\draw[skip] (3.9,0.85) |- (retrieve1.west);
+\draw[skip] (3.9,0.85) |- (retrieve2.west);
+\draw[flow] (retrieve1) -- (answer1);
+\draw[flow] (answer1) -- (output1);
+\draw[flow] (retrieve2) -- (verify);
+\draw[flow] (verify) -- (output2);
+\draw[yes] (13.15,0) -- (13.24,-0.09) -- (13.42,0.15);
+\draw[no] (13.17,1.59) -- (13.39,1.81) (13.17,1.81) -- (13.39,1.59);
+\end{tikzpicture}

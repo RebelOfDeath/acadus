@@ -1,0 +1,17 @@
+% name: Small neural network
+% category: Machine learning
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[unit] (a1) at (0,0.8) {};
+\node[unit] (a2) at (0,0.4) {};
+\node[unit] (b1) at (0.7,1) {};
+\node[unit] (b2) at (0.7,0.6) {};
+\node[unit] (b3) at (0.7,0.2) {};
+\node[unit] (c1) at (1.4,0.8) {};
+\node[unit] (c2) at (1.4,0.4) {};
+\path[link] (a1) edge (b1) edge (b2) edge (b3);
+\path[link] (a2) edge (b1) edge (b2) edge (b3);
+\path[link] (c1) edge (b1) edge (b2) edge (b3);
+\path[link] (c2) edge (b1) edge (b2) edge (b3);
+\end{tikzpicture}

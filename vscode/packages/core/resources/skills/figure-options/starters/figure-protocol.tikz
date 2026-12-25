@@ -1,0 +1,26 @@
+% name: Study protocol
+% width: 13.9 cm
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[title, anchor=west] at (0,2.8) {Collect};
+\node[title, anchor=west] at (0,0.9) {Analyze};
+\draw[divider] (0,1.85) -- (13.7,1.85);
+\node[artifact] (search) at (3.3,2.8) {Search\\$n = 3{,}102$};
+\node[artifact] (dedup) at (6.4,2.8) {Deduplicate\\$n = 2{,}480$};
+\node[artifact] (filter) at (9.5,2.8) {Filter\\$n = 412$};
+\node[artifact] (sample) at (12.6,2.8) {Sample\\$n = 200$};
+\node[artifact] (label) at (3.3,0.9) {Label};
+\node[artifact] (agree) at (6.4,0.9) {Agreement\\$\kappa = 0.81$};
+\node[artifact] (themes) at (9.5,0.9) {Themes};
+\node[artifact] (answers) at (12.6,0.9) {Answers};
+\draw[flow] (search) -- (dedup);
+\draw[flow] (dedup) -- (filter);
+\draw[flow] (filter) -- (sample);
+\draw[skip] (sample.south) -- (12.6,1.65) -| (label.north);
+\draw[flow] (label) -- (agree);
+\draw[flow] (agree) -- (themes);
+\draw[flow] (themes) -- (answers);
+\node[badge] at (2.25,3.22) {1};
+\node[badge] at (2.25,1.32) {2};
+\end{tikzpicture}

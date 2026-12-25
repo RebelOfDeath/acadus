@@ -1,0 +1,7 @@
+% name: Decoder
+% category: Machine learning
+% libraries: shapes.geometric
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[decoder] (dec) at (0,0) {Decoder};
+\end{tikzpicture}

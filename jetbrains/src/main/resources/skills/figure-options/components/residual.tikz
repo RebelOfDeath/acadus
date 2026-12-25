@@ -1,0 +1,12 @@
+% name: Residual connection
+% category: Machine learning
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[mlp] (fn) at (0,0) {Layer $f$};
+\node[op] (sum) at (0,1.15) {$+$};
+\draw[flow] (0,-1.15) -- (fn);
+\draw[flow] (fn) -- (sum);
+\draw[flow] (sum) -- (0,1.95);
+\draw[skip] (0,-0.75) -- (1.6,-0.75) |- (sum.east);
+\end{tikzpicture}

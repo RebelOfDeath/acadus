@@ -1,0 +1,9 @@
+% name: Block arrow between stages
+% category: Connectors and marks
+% libraries: shapes.arrows
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[module] (first) at (0,0) {Stage 1};
+\node[blockarrow] at (1.55,0) {};
+\node[module] (second) at (3.1,0) {Stage 2};
+\end{tikzpicture}

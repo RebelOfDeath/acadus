@@ -1,0 +1,8 @@
+% name: Person icon
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[ink] (0.23,0.42) circle (0.12);
+\draw[ink] (0,0) -- (0,0.04) arc (180:0:0.23 and 0.2) -- (0.46,0) -- cycle;
+\end{tikzpicture}

@@ -1,0 +1,9 @@
+% name: Stack of layers
+% category: Boxes and data
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[back] at (0.2,0.2) {};
+\node[back] at (0.1,0.1) {};
+\node[front] (copies) at (0,0) {Experts};
+\end{tikzpicture}

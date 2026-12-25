@@ -1,0 +1,10 @@
+% name: Logo row
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[slot] at (0,0) {logo};
+\node[slot] at (1.1,0) {logo};
+\node[slot] at (2.2,0) {logo};
+\node[note] at (1.1,-0.7) {Subject projects};
+\end{tikzpicture}

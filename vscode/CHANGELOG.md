@@ -8,6 +8,7 @@ All notable changes to the extension are listed here. The format follows
 
 ### Added
 
+- The **Skill Registry** offers five more skills: Figure Options, TikZ Diagrams, Plain Writing, Style Counts and Citation Check. They are the ones of the Claude Code plugin, and adding one copies all its files into `.claude/skills/`.
 - **One first question.** The Overview of a folder without a project asks **What do you want to do?** with six jobs: keep numbers current, check references, draw a figure, ask your papers, run experiments, and sync with Overleaf. Each job sets up only itself. **Also available** lists every other feature with what it still needs. In a project the list shows the features you do not use yet.
 - **Acadus: Set Up Experiments** offers to install acadus-exp and writes a manifest without a manuscript.
 - Initialize finds a manuscript that is already in the folder and keeps its root document. It also adds the Acadus section to `AGENTS.md`.

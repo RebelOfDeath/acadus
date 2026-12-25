@@ -1,0 +1,9 @@
+% name: Dashed divider
+% category: Groups
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[divider] (0,0) -- (6,0);
+\node[note, anchor=south west] at (0,0.08) {Training};
+\node[note, anchor=north west] at (0,-0.08) {Inference};
+\end{tikzpicture}

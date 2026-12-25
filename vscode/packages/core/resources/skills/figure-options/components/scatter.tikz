@@ -1,0 +1,17 @@
+% name: Points in classes
+% category: Data and results
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[axis] (0,0) -- (2.5,0);
+\draw[axis] (0,0) -- (0,2);
+\node[point] at (0.4,1.45) {};
+\node[point] at (0.7,1.7) {};
+\node[point] at (0.85,1.3) {};
+\node[point] at (0.5,1.05) {};
+\node[pointother] at (1.45,0.75) {};
+\node[pointother] at (1.75,0.45) {};
+\node[pointother] at (2.05,0.8) {};
+\node[pointother] at (1.8,1.05) {};
+\draw[divider] (0.35,0.25) -- (2.05,1.85);
+\end{tikzpicture}

@@ -33,15 +33,31 @@ export class SkillRegistryService {
     return (await this.workspace.platform.fs.stat(this.skillFile(skill))) !== undefined;
   }
 
-  /** Copy the bundled `SKILL.md` into the project, replacing a previous install. `false` when the bundled file is missing. */
+  /**
+   * Copy the files of the skill into the project, replacing a previous install. `false`, with nothing written,
+   * when a bundled file is missing.
+   */
   async install(skill: AcadusSkill): Promise<boolean> {
-    let content: string;
+    const { fs, resources } = this.workspace.platform;
+    let files: [name: string, content: string][];
     try {
-      content = await this.workspace.platform.resources.readText(`skills/${skill.id}/SKILL.md`);
+      const listed = JSON.parse(await resources.readText('skills/files.json')) as Partial<
+        Record<string, string[]>
+      >;
+      files = await Promise.all(
+        (listed[skill.id] ?? []).map(async (name): Promise<[string, string]> => [
+          name,
+          await resources.readText(`skills/${skill.id}/${name}`),
+        ]),
+      );
     } catch {
       return false;
     }
-    await this.workspace.platform.fs.writeFile(this.skillFile(skill), content);
+    if (files.length === 0) return false;
+    // SKILL.md last: it is what marks the skill as installed.
+    files.sort(([a], [b]) => Number(a === 'SKILL.md') - Number(b === 'SKILL.md'));
+    const dir = path.dirname(this.skillFile(skill));
+    for (const [name, content] of files) await fs.writeFile(path.join(dir, name), content);
     return true;
   }
 

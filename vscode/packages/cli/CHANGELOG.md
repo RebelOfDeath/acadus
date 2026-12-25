@@ -8,6 +8,7 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
 
 ### Added
 
+- `acadus_list_skills` and `acadus_install_skill` offer five more skills: `figure-options`, `tikz-diagrams`, `plain-writing`, `style-counts` and `citations`, each with its scripts and other files.
 - `acadus setup` lists every part of Acadus with its state, and `acadus setup <name>` sets up one of them. `--json` is for scripts and agents.
 - `acadus init` keeps the root document of a manuscript that is already there and adds the Acadus section to `AGENTS.md`.
 - `acadus submit-check` checks the manuscript against a venue's rules, and `acadus mcp` serves `acadus_submission_check`, which makes 71 tools, and 77 with `@acadus-io/tikz`. It needs an acadus-kb with `submit-check`.

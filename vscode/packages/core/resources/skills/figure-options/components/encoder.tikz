@@ -1,0 +1,7 @@
+% name: Encoder
+% category: Machine learning
+% libraries: shapes.geometric
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[encoder] (enc) at (0,0) {Encoder};
+\end{tikzpicture}

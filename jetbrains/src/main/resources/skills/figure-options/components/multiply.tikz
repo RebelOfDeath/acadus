@@ -1,0 +1,10 @@
+% name: Multiply
+% category: Machine learning
+% libraries: arrows.meta
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[op] (times) at (0,0) {$\times$};
+\draw[flow] (-1,0) -- (times);
+\draw[flow] (0,-1) -- (times);
+\draw[flow] (times) -- (1,0);
+\end{tikzpicture}

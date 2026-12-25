@@ -163,6 +163,10 @@ stays in the background.
   `python3 scripts/sync-setup-catalogue.py`, then `npm run generate -w packages/extension` in `vscode/` and
   `python3 scripts/sync-codex-plugins.py`. CI and the tests of each surface fail when one is stale.
 
+- The Skill Registry of both editors offers copies of the skills in `claude/acadus/skills/` (all but `acadus`). After a
+  change to one, run `python3 scripts/sync-registry-skills.py`. A new skill also needs an entry in `SkillRegistry.kt`,
+  `SkillRegistry.ts` and the script's list, and a test fails without them.
+
 ### codex/ (Codex plugins)
 
 - Generated. `python3 scripts/sync-codex-plugins.py` writes `codex/*/plugin.json`, `mcp.json`, `skills/`,

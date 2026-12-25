@@ -1,0 +1,10 @@
+% name: Thumbnail
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[image] (img) at (0,0) {};
+\path[glyph] (-0.95,-0.65) -- (-0.4,0.1) -- (-0.02,-0.35) -- (0.3,-0.05) -- (0.85,-0.65) -- cycle;
+\path[glyph] (0.6,0.45) circle (0.17);
+\node[note] at (0,-1.15) {Image};
+\end{tikzpicture}

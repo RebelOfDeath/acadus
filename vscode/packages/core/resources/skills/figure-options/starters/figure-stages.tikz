@@ -1,0 +1,25 @@
+% name: Method overview in stages
+% width: 13.9 cm
+% libraries: arrows.meta, shapes.geometric, shapes.arrows
+% The labels and numbers are samples.
+\begin{tikzpicture}
+% four stage bands
+\draw[band] (0,0) rectangle (2.8,3.7);
+\draw[band] (3.6,0) rectangle (6.4,3.7);
+\draw[band] (7.2,0) rectangle (10,3.7);
+\draw[band] (10.8,0) rectangle (13.6,3.7);
+\node[title] at (1.4,3.35) {Data};
+\node[title] at (5,3.35) {Encoding};
+\node[title] at (8.6,3.35) {Generation};
+\node[title] at (12.2,3.35) {Evaluation};
+\node[dataset] (corpus) at (1.4,2.25) {Corpus};
+\node[module] (prepare) at (1.4,0.75) {Preprocess};
+\node[encoder] (enc) at (5,1.6) {Encoder};
+\node[decoder] (dec) at (8.6,1.6) {Decoder};
+\node[loss] (objective) at (12.2,2.25) {$\mathcal{L}$};
+\node[module] (metrics) at (12.2,0.75) {Metrics};
+\draw[flow] (corpus) -- (prepare);
+\node[blockarrow] at (3.2,1.6) {};
+\node[blockarrow] at (6.8,1.6) {};
+\node[blockarrow] at (10.4,1.6) {};
+\end{tikzpicture}

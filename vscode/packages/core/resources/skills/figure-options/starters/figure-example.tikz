@@ -1,0 +1,25 @@
+% name: Worked example in columns
+% width: 13.9 cm
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[title] at (2.2,2.1) {Original};
+\node[title] at (6.9,2.1) {Baseline};
+\node[title] at (11.6,2.1) {Ours};
+\node[codeline] at (0.34,1.44) {def head(xs):};
+\node[codeline, marked] at (0.34,1.08) {\ \ return xs[0]};
+\node[codeline] at (5.04,1.44) {def head(xs):};
+\node[codeline, added] at (5.04,1.08) {+ \ return xs[:1]};
+\node[codeline] at (9.74,1.44) {def head(xs):};
+\node[codeline, added] at (9.74,1.08) {+ \ if not xs: return};
+\node[codeline, added] at (9.74,0.72) {+ \ return xs[0]};
+\draw[codebox] (0.34,0.44) rectangle (4.06,1.72);
+\draw[codebox] (5.04,0.44) rectangle (8.76,1.72);
+\draw[codebox] (9.74,0.44) rectangle (13.46,1.72);
+\draw[no] (1.5,-0.11) -- (1.72,0.11) (1.5,0.11) -- (1.72,-0.11);
+\node[note, anchor=west] at (1.9,0) {Crashes};
+\draw[no] (6.2,-0.11) -- (6.42,0.11) (6.2,0.11) -- (6.42,-0.11);
+\node[note, anchor=west] at (6.6,0) {Wrong type};
+\draw[yes] (10.9,0) -- (10.99,-0.09) -- (11.17,0.15);
+\node[note, anchor=west] at (11.3,0) {Passes};
+\end{tikzpicture}

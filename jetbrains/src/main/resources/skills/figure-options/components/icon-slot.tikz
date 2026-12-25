@@ -1,0 +1,8 @@
+% name: Icon with a label
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\node[slot] (icon) at (0,0) {icon};
+\node[note] at (0,-0.7) {Model};
+\end{tikzpicture}

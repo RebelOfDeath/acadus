@@ -1,0 +1,10 @@
+% name: Data split
+% category: Data and results
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[bar] (0,0) rectangle (2.8,0.55);
+\draw[barother] (2.8,0) rectangle (4,0.55);
+\node[note] at (1.4,0.275) {Train};
+\node[note] at (3.4,0.275) {Test};
+\end{tikzpicture}

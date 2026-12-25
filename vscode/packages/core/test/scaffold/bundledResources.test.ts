@@ -5,6 +5,7 @@ import {
   ACADUS_CLAUDE_MD_SNIPPET,
   ACADUS_CONF_TEMPLATE,
   ACADUS_SKILL_MD,
+  ACADUS_SKILLS,
   EXAMPLE_PRODUCER_SCRIPT,
   GITIGNORE_BLOCK,
   MANIFEST_SKELETON,
@@ -42,7 +43,16 @@ describe('bundled resources', () => {
       ...(await walk(path.join(root, 'templates'), root)),
       ...(await walk(path.join(root, 'skills'), root)),
     ].sort();
-    expect(present).toEqual(Object.keys(hashes.files).sort());
+    // The skills that are copies of the Claude Code plugin's: scripts/sync-registry-skills.py compares their content.
+    const listed = JSON.parse(
+      await readFile(path.join(root, 'skills/files.json'), 'utf8'),
+    ) as Record<string, string[]>;
+    const copied = Object.entries(listed).flatMap(([id, files]) =>
+      files.map((file) => `skills/${id}/${file}`),
+    );
+    expect(present).toEqual(
+      [...new Set([...Object.keys(hashes.files), 'skills/files.json', ...copied])].sort(),
+    );
     for (const leftover of [
       'main.aux',
       'main.log',
@@ -59,7 +69,7 @@ describe('bundled resources', () => {
     }
   });
 
-  it('holds the six venue folders and the registry skill', async () => {
+  it('holds the six venue folders and the registry skills', async () => {
     expect((await readdir(path.join(root, 'templates'))).sort()).toEqual([
       'aaai',
       'acm',
@@ -68,7 +78,9 @@ describe('bundled resources', () => {
       'ieee',
       'neurips',
     ]);
-    expect((await readdir(path.join(root, 'skills'))).sort()).toEqual(['latex-advice']);
+    expect((await readdir(path.join(root, 'skills'))).sort()).toEqual(
+      ['files.json', ...ACADUS_SKILLS.map((skill) => skill.id)].sort(),
+    );
     expect((await readdir(path.join(root, 'skills/latex-advice'))).sort()).toEqual([
       'NOTICE.md',
       'SKILL.md',

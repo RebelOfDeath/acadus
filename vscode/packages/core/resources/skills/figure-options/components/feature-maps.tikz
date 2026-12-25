@@ -1,0 +1,11 @@
+% name: Feature map stack
+% category: Machine learning
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[face] (0.54,0.54) rectangle ++(1.4,1.4);
+\draw[face] (0.36,0.36) rectangle ++(1.4,1.4);
+\draw[face] (0.18,0.18) rectangle ++(1.4,1.4);
+\draw[face] (0,0) rectangle ++(1.4,1.4);
+\node[note] at (0.97,-0.35) {$64\times32\times32$};
+\end{tikzpicture}

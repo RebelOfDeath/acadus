@@ -37,6 +37,18 @@ class SkillRegistryServiceTest : BasePlatformTestCase() {
         assertTrue(service.listSkills().first { it.skill == AcadusSkill.LATEX_ADVICE }.installed)
     }
 
+    fun testEverySkillInstallsWithAllItsFiles() {
+        val service = project.service<SkillRegistryService>()
+        AcadusSkill.entries.forEach { skill -> assertTrue(skill.id, service.install(skill)) }
+
+        assertTrue(service.listSkills().all { it.installed })
+        val figures = skillFile(AcadusSkill.FIGURE_OPTIONS).parentFile
+        assertTrue(File(figures, "scripts/new-options.mjs").readText().isNotBlank())
+        assertTrue(File(figures, "components").listFiles().orEmpty().size > 20)
+        assertTrue(File(skillFile(AcadusSkill.STYLE_COUNTS).parentFile, "scripts/style_counts.py").exists())
+        assertFalse(File(skillFile(AcadusSkill.LATEX_ADVICE).parentFile, "NOTICE.md").exists())
+    }
+
     fun testUninstallRemovesTheSkillDirectory() {
         val service = project.service<SkillRegistryService>()
         service.install(AcadusSkill.LATEX_ADVICE)

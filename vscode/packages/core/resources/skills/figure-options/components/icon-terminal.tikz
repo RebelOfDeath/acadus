@@ -1,0 +1,9 @@
+% name: Terminal icon
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[ink] (0,0) rectangle (0.6,0.45);
+\draw[ink] (0.1,0.31) -- (0.2,0.23) -- (0.1,0.15);
+\draw[ink] (0.27,0.13) -- (0.45,0.13);
+\end{tikzpicture}

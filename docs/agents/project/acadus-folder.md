@@ -49,7 +49,7 @@ The `.gitignore` entries that Initialize adds are `.acadus/runs/`, `.acadus/expo
 | `acadus-values.tex` | The generated values file, at `acadus.latex.generatedValuesPath`. Written by Acadus, committed, never edited by hand. |
 | `scripts/`, `results/`, `figures/` | The scaffold's folders for producers and their outputs. |
 | `CLAUDE.md` | Your file, with sections that the IDEs add for Acadus and for the knowledge base. |
-| `.claude/skills/acadus/SKILL.md`, `.claude/skills/style-<template>/SKILL.md`, `.claude/skills/latex-advice/SKILL.md`, `.claude/skills/acadus-kb/SKILL.md` | Agent skills the IDEs write ([Agents](../ide/agents.md)). |
+| `.claude/skills/acadus/SKILL.md`, `.claude/skills/style-<template>/SKILL.md`, `.claude/skills/<id>/` for each skill added from the Skill Registry, `.claude/skills/acadus-kb/SKILL.md` | Agent skills the IDEs write ([Agents](../ide/agents.md)). |
 | `requirements.txt` | Receives an `acadus-exp` line when the project is initialized (unless disabled). |
 | `.acadus-worktrees/<project>/<plan id>/` (in the parent of the project) | The git worktree of an implementation, on branch `acadus/<plan id>`. |
 | The knowledge base folder, `literature/` by default | `acadus-kb.toml`, `papers/`, `ideas/`, `results/`, `sessions/`, `proposals/`, `.acadus-kb/` ([acadus-kb architecture](../kb/architecture.md)). |

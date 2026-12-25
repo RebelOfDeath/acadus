@@ -30,5 +30,7 @@ jobs:
         run: python3 scripts/sync-codex-plugins.py --check
       - name: Check that every surface has the same list of features
         run: python3 scripts/sync-setup-catalogue.py --check
+      - name: Check that both editors have the current skills of the Skill Registry
+        run: python3 scripts/sync-registry-skills.py --check
       - name: Test the release and plugin scripts
         run: python3 -m unittest discover -s scripts

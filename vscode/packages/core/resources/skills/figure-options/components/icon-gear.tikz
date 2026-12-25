@@ -1,0 +1,10 @@
+% name: Gear icon
+% category: Icons and images
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[ink] (0.28,0.28) circle (0.17);
+\draw[ink] (0.28,0.28) circle (0.06);
+\draw[ink] (0.45,0.28) -- (0.55,0.28) (0.4,0.4) -- (0.47,0.47) (0.28,0.45) -- (0.28,0.55) (0.16,0.4) -- (0.09,0.47);
+\draw[ink] (0.11,0.28) -- (0.01,0.28) (0.16,0.16) -- (0.09,0.09) (0.28,0.11) -- (0.28,0.01) (0.4,0.16) -- (0.47,0.09);
+\end{tikzpicture}

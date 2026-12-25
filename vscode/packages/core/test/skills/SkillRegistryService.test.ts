@@ -97,7 +97,14 @@ describe('SkillRegistryService', () => {
   });
 
   it('describes the registry entry', () => {
-    expect(ACADUS_SKILLS).toEqual([LATEX_ADVICE_SKILL]);
+    expect(ACADUS_SKILLS.map((skill) => skill.id)).toEqual([
+      'latex-advice',
+      'figure-options',
+      'tikz-diagrams',
+      'plain-writing',
+      'style-counts',
+      'citations',
+    ]);
     expect(LATEX_ADVICE_SKILL).toEqual({
       id: 'latex-advice',
       displayName: 'LaTeX Writing Advice',
@@ -109,6 +116,44 @@ describe('SkillRegistryService', () => {
     });
     expect(skillFromId('latex-advice')).toBe(LATEX_ADVICE_SKILL);
     expect(skillFromId('nope')).toBeUndefined();
+  });
+
+  it('installs and removes every skill with all its files, byte for byte', async () => {
+    const t = await setup();
+    const files = JSON.parse(await sourceResources().readText('skills/files.json')) as Record<
+      string,
+      string[]
+    >;
+    for (const skill of ACADUS_SKILLS) {
+      const dir = path.join(t.project.dir, '.claude/skills', skill.id);
+      expect(await t.service.install(skill), skill.id).toBe(true);
+      expect(files[skill.id]).toContain('SKILL.md');
+      for (const file of files[skill.id]!) {
+        expect(await readFile(path.join(dir, file), 'utf8'), file).toBe(
+          await sourceResources().readText(`skills/${skill.id}/${file}`),
+        );
+      }
+    }
+    expect(files['figure-options']).toContain('scripts/new-options.mjs');
+    expect(files['style-counts']).toContain('scripts/style_counts.py');
+    expect((await t.service.listSkills()).every((s) => s.installed)).toBe(true);
+    for (const skill of ACADUS_SKILLS) expect(await t.service.uninstall(skill)).toBe(true);
+    expect((await t.service.listSkills()).some((s) => s.installed)).toBe(false);
+  });
+
+  it('writes nothing when one of the files is missing', async () => {
+    const project = await projects.create();
+    const { workspace } = createRealWorkspace(project.dir, {
+      registrations: [registerSkillServices],
+      platform: {
+        resources: new InMemoryResources({
+          'skills/files.json': '{"latex-advice": ["SKILL.md", "scripts/gone.py"]}',
+          'skills/latex-advice/SKILL.md': 'x',
+        }),
+      },
+    });
+    expect(await workspace.get(SkillRegistryServiceKey).install(LATEX_ADVICE_SKILL)).toBe(false);
+    await expect(stat(path.join(project.dir, '.claude'))).rejects.toThrow();
   });
 
   it('works in a folder with spaces and non-ASCII characters', async () => {

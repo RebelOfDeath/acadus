@@ -1,0 +1,11 @@
+% name: Group with header bar
+% category: Groups
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\path[header] (0,1.9) rectangle (3,2.45);
+\node[title] at (1.5,2.175) {Component};
+\draw[frame, sharp corners] (0,0) rectangle (3,2.45);
+\node[module] (first) at (1.5,1.4) {Module A};
+\node[module] (second) at (1.5,0.5) {Module B};
+\end{tikzpicture}

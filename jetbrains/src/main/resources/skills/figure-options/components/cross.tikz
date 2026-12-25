@@ -1,0 +1,8 @@
+% name: Cross mark
+% category: Connectors and marks
+% libraries:
+% The labels and numbers are samples.
+\begin{tikzpicture}
+\draw[no] (0,0) -- (0.22,0.22) (0,0.22) -- (0.22,0);
+\node[note, anchor=west] at (0.38,0.11) {Wrong};
+\end{tikzpicture}

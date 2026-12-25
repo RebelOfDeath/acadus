@@ -1,0 +1,29 @@
+% name: Overview with a zoomed module
+% width: 13.9 cm
+% libraries: arrows.meta, shapes.geometric
+% The labels and numbers are samples.
+\begin{tikzpicture}
+% (a) overview
+\draw[frame] (0,0) rectangle (8,3.9);
+\node[title, anchor=north west] at (0.15,3.8) {(a) Overview};
+\node[latent] (input) at (0.75,1.7) {$x$};
+\node[encoder] (enc) at (2.35,1.7) {Enc.};
+\node[latent] (code) at (3.95,1.7) {$z$};
+\node[decoder] (dec) at (5.55,1.7) {Dec.};
+\node[latent] (output) at (7.15,1.7) {$\hat{x}$};
+\draw[flow] (input) -- (enc);
+\draw[flow] (enc) -- (code);
+\draw[flow] (code) -- (dec);
+\draw[flow] (dec) -- (output);
+% (b) zoomed module
+\draw[phase] (9,0) rectangle (13.8,3.9);
+\node[title, anchor=north west] at (9.15,3.8) {(b) Encoder layer};
+\node[attention] (att) at (11.4,0.85) {Self-attention};
+\node[norm] (norm1) at (11.4,1.7) {Add \& norm};
+\node[mlp] (ffn) at (11.4,2.55) {Feed-forward};
+\draw[flow] (11.4,0.12) -- (att);
+\draw[wire] (att) -- (norm1);
+\draw[flow] (norm1) -- (ffn);
+\draw[guide] (2.95,2.2) -- (9,3.75);
+\draw[guide] (2.95,1.2) -- (9,0.15);
+\end{tikzpicture}
