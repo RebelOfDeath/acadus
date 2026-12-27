@@ -1,6 +1,6 @@
 # Acadus Changelog
 
-## [Unreleased]
+## [3.3.0] - 2026-12-27
 
 ### Added
 
@@ -38,9 +38,8 @@
 - Diagram editor: a node whose text or place uses a macro of the paper, such as `\acadusvalue`, is a node again and can be
   edited. It was treated as a loop.
 - Diagram editor: a color such as `{rgb,255:red,51;green,136;blue,187}` inside `\tikzset` no longer loses the styles.
-- PDF preview: a source line that takes several lines in the PDF is marked on each of them, inside its own column. The mark starts at the
-  first word of the source line and ends at its last. The mark was one
-  band across the whole page before.
+- PDF preview: a source line that takes several lines in the PDF is marked on each of them, inside its own column. The
+  mark starts at the first word of the source line and ends at its last. It was one band across the whole page before.
 - Overleaf sync leaves out `.acadus/` when the manuscript folder is the project folder. It sent the project's records before. The next push removes them from the Overleaf project.
 
 ## [3.2.0] - 2026-12-23

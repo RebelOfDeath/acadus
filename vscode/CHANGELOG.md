@@ -4,7 +4,7 @@ All notable changes to the extension are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.3.0] - 2026-12-27
 
 ### Added
 
@@ -41,12 +41,9 @@ All notable changes to the extension are listed here. The format follows
 - Diagram editor and tools: a node whose text or place uses a macro of the paper, such as `\acadusvalue`, is a node again and
   can be edited. It was treated as a loop.
 - Diagram editor and tools: a color such as `{rgb,255:red,51;green,136;blue,187}` inside `\tikzset` no longer loses the styles.
-
-### Fixed
-
-- PDF preview: a source line that takes several lines in the PDF is marked on each of them, inside its own column. The mark starts at the
-  first word of the source line and ends at its last. The mark was one
-  band before, which ran into the next column or the margin.
+- PDF preview: a source line that takes several lines in the PDF is marked on each of them, inside its own column. The
+  mark starts at the first word of the source line and ends at its last. It was one band before, which ran into the next
+  column or the margin.
 - Overleaf sync leaves out `.acadus/` when the manuscript folder is the project folder. It sent the project's records before.
   The next push removes them from the Overleaf project.
 

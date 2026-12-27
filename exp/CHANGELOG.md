@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3.0 (2026-12-27)
+
+No changes. Released with the other Acadus packages, which share one version.
+
 ## 3.2.0 (2026-12-23)
 
 No changes. Released with the other Acadus packages, which share one version.
