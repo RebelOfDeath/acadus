@@ -110,7 +110,7 @@ class AcadusLaTeXEditorWithPreview(
         val location = syncService.forward(texFile, line, pdf) ?: return
         lastSynced = synced
         ApplicationManager.getApplication().invokeLater({
-            pdfPreviewEditor.scrollTo(location.page, location.y, highlight = isCaret)
+            pdfPreviewEditor.scrollTo(location.page, location.y, highlight = isCaret, boxes = location.boxes)
         }, { project.isDisposed })
     }
 

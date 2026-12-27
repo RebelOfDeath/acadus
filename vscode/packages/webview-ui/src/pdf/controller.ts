@@ -114,7 +114,7 @@ export class PdfController {
     on('compileError', (m) =>
       this.o.store.set({ compileError: { summary: m.summary, log: m.log }, compiling: false }),
     );
-    on('forward', (m) => this.viewer.forward(m.page, m.x, m.y, m.h, m.w, m.highlight));
+    on('forward', (m) => this.viewer.forward(m.page, m.x, m.y, m.h, m.w, m.highlight, m.boxes));
     on('visibility', (m) => this.viewer.setVisible(m.visible));
     on('followCaret', (m) => this.o.store.set({ followCaret: m.value }));
     on('hint', (m) => this.o.store.set({ hint: m.text }));

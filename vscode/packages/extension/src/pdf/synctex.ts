@@ -1,8 +1,8 @@
 import path from 'node:path';
-import type { FileSystem, ProcessRunner } from '@acadus/core';
+import { parseViewBoxes, type FileSystem, type ProcessRunner } from '@acadus/core';
 import type { PdfLocation, SourceLocation } from './PdfBackend';
 
-/** Port of `SyncTeXService.kt`: the same CLI calls, the same parsing, the same cache (MAN-62, XC-41). */
+/** Port of `SyncTeXService.kt`: the same CLI calls, the same parsing (core's `parseViewBoxes`), the same cache (MAN-62, XC-41). */
 
 const INTEGER = /^[+-]?\d+$/;
 const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
@@ -113,8 +113,10 @@ export class SyncTex {
     const out =
       (await this.runView(line, column, relPath, pdf)) ??
       (relPath === texFile ? undefined : await this.runView(line, column, texFile, pdf));
-    const loc = out === undefined ? undefined : parseViewOutput(out);
-    if (!loc) return undefined;
+    const first = out === undefined ? undefined : parseViewOutput(out);
+    if (out === undefined || !first) return undefined;
+    const boxes = parseViewBoxes(out);
+    const loc: PdfLocation = boxes.length > 0 ? { ...first, boxes } : first;
     this.cache.set(key, loc);
     if (this.cache.size > FORWARD_CACHE_SIZE) {
       const eldest = this.cache.keys().next();

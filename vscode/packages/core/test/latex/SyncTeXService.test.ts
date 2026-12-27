@@ -3,6 +3,7 @@ import {
   LaTeXPdfViewStateService,
   LaTeXPdfViewStateServiceKey,
   parseEditOutput,
+  parseViewBoxes,
   parseViewOutput,
   SyncTeXService,
   SyncTeXServiceKey,
@@ -90,6 +91,53 @@ describe('parseViewOutput (MAN-62)', () => {
   });
 });
 
+describe('parseViewBoxes', () => {
+  const record = (page: number, x: number, h: number, v: number, W: number, H: number): string =>
+    `Page:${page}\nx:${x}\ny:${v - 2}\nh:${h}\nv:${v}\nW:${W}\nH:${H}\nbefore:\noffset:-1\nmiddle:\nafter:\n`;
+
+  it('returns the box of every line a wrapped source line takes, at its left edge and not at the match', () => {
+    // From a two-column article: one source line on three lines of the first column and one of the second.
+    const output =
+      record(1, 80.02, 72, 183.23, 228.64, 8.86) +
+      record(1, 97.18, 72, 171.28, 228.64, 8.86) +
+      record(1, 148.08, 72, 159.32, 228.64, 8.86) +
+      record(1, 330.8, 310.61, 95.2, 228.64, 8.86);
+    expect(parseViewBoxes(output)).toEqual([
+      { page: 1, x: 72, y: 183.23, width: 228.64, height: 8.86 },
+      { page: 1, x: 72, y: 171.28, width: 228.64, height: 8.86 },
+      { page: 1, x: 72, y: 159.32, width: 228.64, height: 8.86 },
+      { page: 1, x: 310.61, y: 95.2, width: 228.64, height: 8.86 },
+    ]);
+  });
+
+  it('leaves out repeated boxes, the column around a line and a box inside a line', () => {
+    const line = { page: 1, x: 310.61, y: 460.04, width: 228.64, height: 9.96 };
+    const output =
+      record(1, 413, 310.61, 460.04, 228.64, 9.96) +
+      record(1, 413, 310.61, 672.75, 228.64, 547.95) +
+      record(1, 526, 310.61, 460.04, 228.64, 9.96) +
+      record(1, 400, 390, 459, 20, 6);
+    expect(parseViewBoxes(output)).toEqual([line]);
+  });
+
+  it('marks a line at the matched point when synctex only names the column', () => {
+    const output = record(1, 80, 72, 672, 228, 548).replace('y:670', 'y:300');
+    expect(parseViewBoxes(output)).toEqual([{ page: 1, x: 72, y: 302, width: 228, height: 10 }]);
+  });
+
+  it('keeps a high box with no line in it, and a box of the same place on another page', () => {
+    const output = record(1, 80, 72, 400, 228, 200) + record(2, 80, 72, 300, 228, 9);
+    expect(parseViewBoxes(output)).toHaveLength(2);
+  });
+
+  it('skips records without a complete box or with an empty one, and reads CRLF', () => {
+    expect(parseViewBoxes(VIEW_OUTPUT.replace('W:343.711060\n', ''))).toEqual([]);
+    expect(parseViewBoxes(record(1, 1, 1, 9, 0, 5) + record(1, 1, 1, 9, 5, 0))).toEqual([]);
+    expect(parseViewBoxes(record(3, 1, 1, 9, 5, 5).replace(/\n/g, '\r\n'))).toHaveLength(1);
+    expect(parseViewBoxes('')).toEqual([]);
+  });
+});
+
 describe('parseEditOutput (MAN-62)', () => {
   it('reads input, line and column from real output', () => {
     expect(parseEditOutput(EDIT_OUTPUT)).toEqual({
@@ -167,6 +215,7 @@ describe('SyncTeXService', () => {
       y: 134.764618,
       height: 6.918498,
       width: 343.71106,
+      boxes: [{ page: 1, x: 133.768356, y: 134.764618, width: 343.71106, height: 6.918498 }],
     });
     expect(runner.calls[0]).toMatchObject({ cwd: '/project/paper', timeoutMs: 10_000 });
     expect(

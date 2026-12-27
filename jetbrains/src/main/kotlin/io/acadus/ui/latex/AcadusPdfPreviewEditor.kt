@@ -17,6 +17,7 @@ import io.acadus.engine.AcadusEvents
 import io.acadus.engine.latex.LaTeXPdfSyncService
 import io.acadus.engine.latex.LaTeXPdfViewStateService
 import io.acadus.engine.latex.LaTeXProjectService
+import io.acadus.engine.latex.PdfBox
 import java.awt.Point as AwtPoint
 import java.beans.PropertyChangeListener
 import java.beans.PropertyChangeSupport
@@ -55,10 +56,10 @@ class AcadusPdfPreviewEditor(
 
     // --- V4/V5 pass-throughs ---
 
-    fun scrollTo(page: Int, yPt: Double, highlight: Boolean) {
+    fun scrollTo(page: Int, yPt: Double, highlight: Boolean, boxes: List<PdfBox> = emptyList()) {
         ApplicationManager.getApplication().invokeLater {
             if (!project.isDisposed) {
-                panel.scrollTo(page, yPt, highlight)
+                panel.scrollTo(page, yPt, highlight, boxes)
                 resolvedPdfFile?.let {
                     project.service<LaTeXPdfViewStateService>().record(it.absolutePath, page, yPt)
                 }

@@ -51,19 +51,36 @@ export function forwardTarget(
     xCss < viewport.scrollLeft || xCss > viewport.scrollLeft + viewport.width
       ? Math.max(0, xCss - viewport.width / 2)
       : undefined;
-  const bandH = Math.max(loc.h * cssScale + 2, 8);
-  const top = clamp(yCss - loc.h * cssScale - 1, 0, Math.max(0, page.height - bandH));
   const hasWidth = loc.w !== undefined && loc.w > 0;
   return {
     scrollTop,
     scrollLeft,
     band: {
-      top,
-      height: bandH,
+      ...bandSpan(loc, page, cssScale),
       left: hasWidth ? loc.x * cssScale : undefined,
       width: hasWidth ? (loc.w ?? 0) * cssScale : undefined,
     },
   };
+}
+
+/** The band's place from top to bottom: from `H` above `y` down to `y`, with 1 px of padding and at least 8 px high. */
+function bandSpan(
+  loc: { y: number; h: number },
+  page: { height: number; hPt: number },
+  cssScale: number,
+): { top: number; height: number } {
+  const height = Math.max(loc.h * cssScale + 2, 8);
+  const top = (loc.y / page.hPt) * page.height - loc.h * cssScale - 1;
+  return { top: clamp(top, 0, Math.max(0, page.height - height)), height };
+}
+
+/** The band over the box of one typeset line, in CSS pixels relative to its page. */
+export function boxBand(
+  box: { x: number; y: number; w: number; h: number },
+  page: { height: number; hPt: number },
+  cssScale: number,
+): { top: number; height: number; left: number; width: number } {
+  return { ...bandSpan(box, page, cssScale), left: box.x * cssScale, width: box.w * cssScale };
 }
 
 export interface ClickLike {

@@ -13,6 +13,16 @@ export interface PdfLocation {
   y: number;
   height: number;
   width?: number;
+  /** One box per typeset line of the source line, for the highlight: `x` is the left edge and `y` the bottom edge. */
+  boxes?: PdfBox[];
+}
+
+export interface PdfBox {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** A place in a source file: `line` is 1-based, `column` 0-based (or synctex's -1). */

@@ -389,6 +389,33 @@ describe('forward SyncTeX display', () => {
     expect(h.pages.children[1]?.querySelectorAll('.sync-hl')).toHaveLength(1);
   });
 
+  it('marks each line of a wrapped source line with the box of that line, also on the next page', async () => {
+    const v = make({}, [800, 600]);
+    v.setDocument(fakeDoc(pagesOf(3)), { wPt: 612, hPt: 792 }, false, 1, {
+      zoom: 1,
+      page: 1,
+      fraction: 0,
+    });
+    await settle();
+    v.forward(1, 148, 700, 9, 229, true, [
+      { page: 1, x: 72, y: 702, w: 229, h: 9 },
+      { page: 1, x: 72, y: 714, w: 229, h: 9 },
+      { page: 2, x: 72, y: 80, w: 229, h: 9 },
+      { page: 9, x: 72, y: 80, w: 229, h: 9 },
+    ]);
+    const bands = (n: number): HTMLElement[] => [
+      ...(h.pages.children[n - 1]?.querySelectorAll<HTMLElement>('.sync-hl') ?? []),
+    ];
+    expect(bands(1)).toHaveLength(2);
+    expect(bands(2)).toHaveLength(1);
+    for (const band of [...bands(1), ...bands(2)]) {
+      expect(parseFloat(band.style.left)).toBeCloseTo(72 * CSS_UNITS, 3);
+      expect(parseFloat(band.style.width)).toBeCloseTo(229 * CSS_UNITS, 3);
+    }
+    v.forward(1, 148, 700, 9, 229, true, [{ page: 1, x: 72, y: 702, w: 229, h: 9 }]);
+    expect(h.pages.querySelectorAll('.sync-hl')).toHaveLength(1);
+  });
+
   it('draws no band when asked not to, and ignores a page that does not exist', async () => {
     const v = make();
     v.setDocument(fakeDoc(pagesOf(3)), { wPt: 612, hPt: 792 }, false, 1, undefined);

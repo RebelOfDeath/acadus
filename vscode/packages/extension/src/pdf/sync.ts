@@ -27,6 +27,17 @@ export async function showForward(
       y: loc.y,
       h: loc.height,
       ...(loc.width !== undefined ? { w: loc.width } : {}),
+      ...(loc.boxes !== undefined
+        ? {
+            boxes: loc.boxes.map((b) => ({
+              page: b.page,
+              x: b.x,
+              y: b.y,
+              w: b.width,
+              h: b.height,
+            })),
+          }
+        : {}),
       highlight,
     });
   return true;

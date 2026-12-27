@@ -22,6 +22,15 @@ export interface ViewState {
   pdf?: string;
 }
 
+/** The box of one typeset line in PDF points from the page's top left: `x` is its left edge, `y` its bottom edge. */
+export interface SyncBox {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /** Why the viewer is not showing pages. */
 export type StatusKind = 'info' | 'error' | 'clear';
 
@@ -83,7 +92,16 @@ export interface PdfProtocol extends ProtocolSpec {
     status: { kind: StatusKind; text: string; log?: string };
     stale: { stale: boolean; compiling: boolean };
     compileError: { summary: string; log: string };
-    forward: { page: number; x: number; y: number; h: number; w?: number; highlight: boolean };
+    /** `boxes` holds one box per typeset line, from its left (`x`) and bottom (`y`) edge; they are what gets marked. */
+    forward: {
+      page: number;
+      x: number;
+      y: number;
+      h: number;
+      w?: number;
+      boxes?: SyncBox[];
+      highlight: boolean;
+    };
     visibility: { visible: boolean };
     followCaret: { value: boolean };
     viewerCommand: { command: ViewerCommand };

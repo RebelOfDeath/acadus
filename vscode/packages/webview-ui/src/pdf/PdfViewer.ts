@@ -18,8 +18,8 @@ import {
   type ZoomMode,
 } from './model/layout';
 import { fitToDocument } from './model/viewState';
-import { forwardTarget } from './model/syncMath';
-import type { ReloadReport, ViewState } from './protocol';
+import { boxBand, forwardTarget, type ForwardTarget } from './model/syncMath';
+import type { ReloadReport, SyncBox, ViewState } from './protocol';
 
 /** The part of pdf.js the viewer uses, so tests can pass a small fake. */
 export interface PdfjsApi {
@@ -423,7 +423,8 @@ export class PdfViewer {
     if (s) this.viewer.scrollTop = Math.max(0, s.place.top - PAD);
   }
 
-  /** Scroll so a forward SyncTeX result is a third down the pane, and mark it with a fading band when asked. */
+  /** Scroll so a forward SyncTeX result is a third down the pane, and mark it with a fading bands when asked: one per box, so a
+   * source line that wraps is marked on each of its lines. Without boxes the band is that of the result itself. */
   forward(
     page: number,
     x: number,
@@ -431,6 +432,7 @@ export class PdfViewer {
     h: number,
     w: number | undefined,
     highlight: boolean,
+    boxes: SyncBox[] = [],
   ): void {
     const s = this.slots[page - 1];
     if (!s) return;
@@ -447,20 +449,30 @@ export class PdfViewer {
     this.viewer.scrollTop = t.scrollTop;
     if (t.scrollLeft !== undefined) this.viewer.scrollLeft = t.scrollLeft;
     if (!highlight) return;
-    s.el.querySelectorAll('.sync-hl').forEach((n) => n.remove());
+    this.pagesEl.querySelectorAll('.sync-hl').forEach((n) => n.remove());
+    if (boxes.length === 0) this.addBand(s, t.band);
+    for (const box of boxes) {
+      const slot = this.slots[box.page - 1];
+      if (!slot) continue;
+      const size = { height: slot.place.height, hPt: slot.size.hPt };
+      this.addBand(slot, boxBand(box, size, this.cssScale()));
+    }
+    this.scheduleUpdate();
+  }
+
+  private addBand(s: Slot, at: ForwardTarget['band']): void {
     const band = document.createElement('div');
     band.className = 'sync-hl';
-    band.style.top = `${t.band.top}px`;
-    band.style.height = `${t.band.height}px`;
-    if (t.band.left !== undefined && t.band.width !== undefined) {
-      band.style.left = `${t.band.left}px`;
+    band.style.top = `${at.top}px`;
+    band.style.height = `${at.height}px`;
+    if (at.left !== undefined && at.width !== undefined) {
+      band.style.left = `${at.left}px`;
       band.style.right = 'auto';
-      band.style.width = `${t.band.width}px`;
+      band.style.width = `${at.width}px`;
     }
     s.el.appendChild(band);
     band.addEventListener('animationend', () => band.remove());
     window.setTimeout(() => band.remove(), 2000);
-    this.scheduleUpdate();
   }
 
   /** The page element and size under a client point, for inverse sync. */

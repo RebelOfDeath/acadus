@@ -11,6 +11,17 @@ export interface PdfLocation {
   y: number;
   height: number;
   width?: number;
+  /** The boxes to mark, one per typeset line. Absent when synctex printed no complete box. */
+  boxes?: PdfBox[];
+}
+
+/** The box of one typeset line, in PDF points from the page's top left: `x` is its left edge and `y` its bottom edge. */
+export interface PdfBox {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** A place in a source file. `filePath` is absolute when it could be resolved. `line` is 1-based, `column` 0-based or synctex's -1. */
@@ -62,6 +73,77 @@ export function parseViewOutput(output: string): PdfLocation | undefined {
   return page !== undefined && x !== undefined && y !== undefined && height !== undefined
     ? { page, x, y, height, ...(width === undefined ? {} : { width }) }
     : undefined;
+}
+
+/** A box counts as a container of a line when it is this many times higher, and higher than {@link CONTAINER_MIN_PT}. */
+const CONTAINER_RATIO = 3;
+const CONTAINER_MIN_PT = 72;
+const BOX_TOLERANCE_PT = 0.5;
+/** A box this high is the text block or a column. It says nothing about the line, so the matched point is marked in it. */
+const TEXT_BLOCK_MIN_PT = 300;
+const LINE_ABOVE_PT = 8;
+const LINE_BELOW_PT = 2;
+
+function isInside(inner: PdfBox, outer: PdfBox): boolean {
+  return (
+    inner.page === outer.page &&
+    inner.x >= outer.x - BOX_TOLERANCE_PT &&
+    inner.x + inner.width <= outer.x + outer.width + BOX_TOLERANCE_PT &&
+    inner.y <= outer.y + BOX_TOLERANCE_PT &&
+    inner.y - inner.height >= outer.y - outer.height - BOX_TOLERANCE_PT
+  );
+}
+
+/**
+ * The boxes of every record in `synctex view` output, in reading order of the output. A source line that wraps
+ * has one record per typeset line, and each names the box of that line: `h` and `v` are its left and bottom
+ * edge, `W` and `H` its size (`x` and `y` are a point inside it). A box around other results, such as the whole
+ * column, is left out, and so is a box inside another result. When there is only the column, as for a blank
+ * line or a macro that makes whole paragraphs, the box is one line of text at the matched point. Kotlin: `parseViewBoxes`.
+ */
+export function parseViewBoxes(output: string): PdfBox[] {
+  const all: PdfBox[] = [];
+  const baselines = new Map<PdfBox, number>();
+  let page: number | undefined;
+  let fields = new Map<string, number | undefined>();
+  const finish = (): void => {
+    const x = fields.get('h');
+    const y = fields.get('v');
+    const width = fields.get('W');
+    const height = fields.get('H');
+    if (page === undefined || x === undefined || y === undefined) return;
+    if (width === undefined || height === undefined || width <= 0 || height <= 0) return;
+    const box = { page, x, y, width, height };
+    all.push(box);
+    const baseline = fields.get('y');
+    if (baseline !== undefined) baselines.set(box, baseline);
+  };
+  for (const line of output.split(/\r\n|\r|\n/)) {
+    if (line.startsWith('Page:')) {
+      finish();
+      fields = new Map();
+      page = toInt(line.slice('Page:'.length));
+    } else if (/^[hvyWH]:/.test(line)) fields.set(line.charAt(0), toDouble(line.slice(2)));
+  }
+  finish();
+
+  const lines = all
+    .filter(
+      (box) =>
+        box.height <= CONTAINER_MIN_PT ||
+        !all.some((other) => box.height > CONTAINER_RATIO * other.height && isInside(other, box)),
+    )
+    .map((box) => {
+      const baseline = baselines.get(box);
+      return box.height < TEXT_BLOCK_MIN_PT || baseline === undefined
+        ? box
+        : { ...box, y: baseline + LINE_BELOW_PT, height: LINE_ABOVE_PT + LINE_BELOW_PT };
+    });
+  // Largest first, so that of two equal boxes the first one stays.
+  const kept = new Set<PdfBox>();
+  for (const box of [...lines].sort((a, b) => b.width * b.height - a.width * a.height))
+    if (![...kept].some((other) => isInside(box, other))) kept.add(box);
+  return lines.filter((box) => kept.has(box));
 }
 
 /**
@@ -127,8 +209,10 @@ export class SyncTeXService {
       (await this.runView(line, texRelPath, pdf, pdfDir)) ??
       (await this.runView(line, texFile, pdf, pdfDir));
     if (output === undefined) return undefined;
-    const location = parseViewOutput(output);
-    if (!location) return undefined;
+    const first = parseViewOutput(output);
+    if (!first) return undefined;
+    const boxes = parseViewBoxes(output);
+    const location: PdfLocation = boxes.length > 0 ? { ...first, boxes } : first;
     this.forwardCache.set(cacheKey, location);
     if (this.forwardCache.size > FORWARD_CACHE_SIZE) {
       const eldest = this.forwardCache.keys().next();

@@ -5,6 +5,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBScrollPane
+import io.acadus.engine.latex.PdfBox
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.rendering.PDFRenderer
@@ -17,6 +18,17 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import javax.swing.*
 import javax.swing.border.CompoundBorder
+
+/** Where [box] is on a page drawn at [page] whose size is [widthPt] by [heightPt], with 1 px above and below. */
+internal fun boxBand(box: PdfBox, page: Rectangle, widthPt: Double, heightPt: Double): Rectangle {
+    val sx = page.width / widthPt
+    val sy = page.height / heightPt
+    val left = page.x + Math.floor(box.x * sx).toInt()
+    val top = page.y + Math.floor((box.y - box.height) * sy).toInt() - 1
+    val right = page.x + Math.ceil((box.x + box.width) * sx).toInt()
+    val bottom = page.y + Math.ceil(box.y * sy).toInt() + 1
+    return Rectangle(left, top, right - left, bottom - top).intersection(page)
+}
 
 typealias ClickListener = (page: Int, xPt: Double, yPt: Double) -> Unit
 
@@ -34,6 +46,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
     private var zoom = 1.0f
     private var highlightPage: Int = -1
     private var highlightYFrac: Double = 0.0
+    private var highlightBoxes: List<PdfBox> = emptyList()
     private var highlightFadeTimer: Timer? = null
     private var highlightAlpha = 0f
 
@@ -201,7 +214,11 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
         staleBanner.isVisible = show
     }
 
-    fun scrollTo(page: Int, yPt: Double, highlight: Boolean) {
+    /**
+     * Puts [yPt] of [page] a third down the pane. With [highlight] it marks [boxes], one per typeset line and
+     * possibly on several pages, or a band across the page when there are none.
+     */
+    fun scrollTo(page: Int, yPt: Double, highlight: Boolean, boxes: List<PdfBox> = emptyList()) {
         val doc = document ?: return
         if (page < 1 || page > doc.numberOfPages) return
 
@@ -216,6 +233,7 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
         if (highlight) {
             highlightPage = page - 1
             highlightYFrac = yFrac
+            highlightBoxes = boxes
             highlightAlpha = 0.35f
             highlightFadeTimer?.stop()
             val timer = Timer(50, null)
@@ -354,14 +372,22 @@ class PdfPreviewPanel : JPanel(BorderLayout()), Disposable {
                     scheduleRender(i, dpi, zoomBucket)
                 }
 
-                // Highlight band
-                if (highlightPage == i && highlightAlpha > 0f) {
-                    val bandH = (bounds.height * 0.025).toInt().coerceAtLeast(4)
-                    val rawBandY = bounds.y + (highlightYFrac * bounds.height).toInt() - bandH / 2
-                    val bandY = rawBandY.coerceIn(bounds.y, bounds.y + bounds.height - bandH)
+                // Highlight bands
+                if (highlightPage >= 0 && highlightAlpha > 0f) {
                     g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, highlightAlpha)
                     g2.color = Color(255, 200, 0)
-                    g2.fillRect(bounds.x, bandY, bounds.width, bandH)
+                    val media = doc.getPage(i).mediaBox
+                    for (box in highlightBoxes) {
+                        if (box.page != i + 1) continue
+                        val band = boxBand(box, bounds, media.width.toDouble(), media.height.toDouble())
+                        g2.fillRect(band.x, band.y, band.width, band.height)
+                    }
+                    if (highlightBoxes.isEmpty() && highlightPage == i) {
+                        val bandH = (bounds.height * 0.025).toInt().coerceAtLeast(4)
+                        val rawBandY = bounds.y + (highlightYFrac * bounds.height).toInt() - bandH / 2
+                        val bandY = rawBandY.coerceIn(bounds.y, bounds.y + bounds.height - bandH)
+                        g2.fillRect(bounds.x, bandY, bounds.width, bandH)
+                    }
                     g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f)
                 }
 
