@@ -4,7 +4,7 @@
 // The harness (packages/extension/test/views-harness) runs the sidebar views over fake services. It is built with
 // the integration tests (`npm run build -w packages/extension`, which writes out/test/views-harness/extension.js).
 // This script gives it a package.json with the contributions of the real extension (views, commands, menus), so the
-// editor shows the same views, and links the real webview bundles. The integration tests and
+// editor shows the same views, and links the real webview bundles and resources. The integration tests and
 // `scripts/screenshot-views.mjs --mode demo` start VS Code on the result.
 import {
   copyFileSync,
@@ -50,6 +50,7 @@ export function prepareViewsHarness(
   );
   copyFileSync(built, path.join(dir, 'extension.js'));
   symlinkSync(media, path.join(dir, 'media'), 'dir');
+  symlinkSync(path.join(root, 'packages', 'core', 'resources'), path.join(dir, 'resources'), 'dir');
   return dir;
 }
 

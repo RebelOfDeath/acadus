@@ -1,8 +1,11 @@
 import * as vscode from 'vscode';
 import {
+  DirectoryResources,
   FileDocuments,
+  loadSetupCatalogue,
   NodeFileSystem,
   ProvenanceGraphServiceKey,
+  SetupServiceKey,
   StalenessDetectorKey,
   SystemClock,
   type BibSyncOutcome,
@@ -58,6 +61,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<Harnes
   const calls: HarnessApi['calls'] = [];
   const record = (name: string, ...args: unknown[]) => void calls.push({ name, args });
 
+  const catalogue = await loadSetupCatalogue(
+    new DirectoryResources(context.asAbsolutePath('resources')),
+  );
+  const features = catalogue.features.map((feature) => ({
+    feature,
+    state: { kind: 'ready' as const },
+  }));
+
   const { workspace, platform } = createTestWorkspace({
     root,
     platform: { fs, documents: new FileDocuments(fs), clock: new SystemClock() },
@@ -74,6 +85,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Harnes
               lastKnownStale: () => state.stale,
               allStale: () => Promise.resolve(state.stale),
             }) as never,
+        );
+        // The real list of features, each of them ready: the state of a part needs services the harness has not.
+        registry.register(
+          SetupServiceKey,
+          () => ({ status: () => Promise.resolve({ catalogue, features }) }) as never,
         );
       },
     ],
