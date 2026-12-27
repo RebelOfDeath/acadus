@@ -44,7 +44,8 @@ All notable changes to the extension are listed here. The format follows
 
 ### Fixed
 
-- PDF preview: a source line that takes several lines in the PDF is marked on each of them, inside its own column. The mark was one
+- PDF preview: a source line that takes several lines in the PDF is marked on each of them, inside its own column. The mark starts at the
+  first word of the source line and ends at its last. The mark was one
   band before, which ran into the next column or the margin.
 - Overleaf sync leaves out `.acadus/` when the manuscript folder is the project folder. It sent the project's records before.
   The next push removes them from the Overleaf project.

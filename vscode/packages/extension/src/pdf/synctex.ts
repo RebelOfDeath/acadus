@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { parseViewBoxes, type FileSystem, type ProcessRunner } from '@acadus/core';
+import { parseViewBoxes, SyncTeXTrimmer, type FileSystem, type ProcessRunner } from '@acadus/core';
 import type { PdfLocation, SourceLocation } from './PdfBackend';
 
 /** Port of `SyncTeXService.kt`: the same CLI calls, the same parsing (core's `parseViewBoxes`), the same cache (MAN-62, XC-41). */
@@ -76,7 +76,11 @@ export class SyncTex {
   /** Number of `synctex view` processes started, for tests of the request guards (XC-41). */
   viewRuns = 0;
 
-  constructor(private readonly o: SyncTexOptions) {}
+  private readonly trimmer: SyncTeXTrimmer;
+
+  constructor(private readonly o: SyncTexOptions) {
+    this.trimmer = new SyncTeXTrimmer(o.fs);
+  }
 
   /** `synctex help` once per session (5 s). Exit code 127 and a missing program mean unavailable (XC-41). */
   isAvailable(): Promise<boolean> {
@@ -115,7 +119,7 @@ export class SyncTex {
       (relPath === texFile ? undefined : await this.runView(line, column, texFile, pdf));
     const first = out === undefined ? undefined : parseViewOutput(out);
     if (out === undefined || !first) return undefined;
-    const boxes = parseViewBoxes(out);
+    const boxes = await this.trimmer.trim(parseViewBoxes(out), texFile, line, pdf);
     const loc: PdfLocation = boxes.length > 0 ? { ...first, boxes } : first;
     this.cache.set(key, loc);
     if (this.cache.size > FORWARD_CACHE_SIZE) {

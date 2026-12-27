@@ -19,6 +19,7 @@ export * from './LatexManuscript';
 export * from './LaTeXValuePropagator';
 export * from './paths';
 export * from './register';
+export * from './SyncTeXFile';
 export * from './SyncTeXService';
 export * from './TexFiles';
 export * from './ManuscriptOps';

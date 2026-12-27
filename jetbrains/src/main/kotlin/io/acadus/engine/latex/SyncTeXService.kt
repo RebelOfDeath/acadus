@@ -128,11 +128,32 @@ class SyncTeXService(private val project: Project) {
             ?: runSyncTexView(line, texFile.path, pdf, pdfDir)
             ?: return null
 
-        val result = parseViewOutput(output)?.copy(boxes = parseViewBoxes(output)) ?: return null
+        val result = parseViewOutput(output)
+            ?.copy(boxes = trim(parseViewBoxes(output), File(texFile.path), line, pdf)) ?: return null
         synchronized(forwardCache) {
             forwardCache[cacheKey] = result
         }
         return result
+    }
+
+    /** The last SyncTeX file read, with its path, time and size. */
+    @Volatile
+    private var loaded: Pair<Triple<String, Long, Long>, SyncTeXFile>? = null
+
+    /** [boxes] cut to the words of [line], or as they are when the SyncTeX file cannot tell. */
+    private fun trim(boxes: List<PdfBox>, texFile: File, line: Int, pdf: File): List<PdfBox> {
+        if (boxes.isEmpty()) return boxes
+        return try {
+            val source = SyncTeXFile.besides(pdf) ?: return boxes
+            val stamp = Triple(source.path, source.lastModified(), source.length())
+            val file = loaded?.takeIf { it.first == stamp }?.second
+                ?: SyncTeXFile.read(source).also { loaded = stamp to it }
+            val tags = file.tagsOf(texFile, pdf.parentFile)
+            if (tags.isEmpty()) boxes else file.trim(boxes, tags, line)
+        } catch (e: java.io.IOException) {
+            thisLogger().debug("reading the SyncTeX file failed", e) // being written, or damaged
+            boxes
+        }
     }
 
     fun inverse(page: Int, xPt: Double, yPt: Double, pdf: File): SourceLocation? {

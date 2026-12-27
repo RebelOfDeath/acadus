@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { type AcadusWorkspace, serviceKey } from '../contracts';
+import { SyncTeXTrimmer } from './SyncTeXFile';
 
 /**
  * A place in the PDF. `x` and `y` are in PDF points from the page's top left, `height` is synctex's `H` and
@@ -11,7 +12,7 @@ export interface PdfLocation {
   y: number;
   height: number;
   width?: number;
-  /** The boxes to mark, one per typeset line. Absent when synctex printed no complete box. */
+  /** The boxes to mark, one per typeset line, cut to the words of the source line. Absent when synctex printed no complete box. */
   boxes?: PdfBox[];
 }
 
@@ -175,7 +176,11 @@ export class SyncTeXService {
   private available: Promise<boolean> | undefined;
   private readonly forwardCache = new Map<string, PdfLocation>();
 
-  constructor(private readonly workspace: AcadusWorkspace) {}
+  private readonly trimmer: SyncTeXTrimmer;
+
+  constructor(private readonly workspace: AcadusWorkspace) {
+    this.trimmer = new SyncTeXTrimmer(workspace.platform.fs);
+  }
 
   /** Runs `synctex help` once per session (5 s); any exit code but 127 and any launch failure other than a missing program counts as available. */
   isAvailable(): Promise<boolean> {
@@ -211,7 +216,7 @@ export class SyncTeXService {
     if (output === undefined) return undefined;
     const first = parseViewOutput(output);
     if (!first) return undefined;
-    const boxes = parseViewBoxes(output);
+    const boxes = await this.trimmer.trim(parseViewBoxes(output), texFile, line, pdf);
     const location: PdfLocation = boxes.length > 0 ? { ...first, boxes } : first;
     this.forwardCache.set(cacheKey, location);
     if (this.forwardCache.size > FORWARD_CACHE_SIZE) {
