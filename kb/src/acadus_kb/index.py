@@ -343,6 +343,9 @@ def _update(kb, store=None, full: bool = False) -> tuple[dict, bool]:
             return _update(kb, store, full=True)
         known = {r["path"]: r for r in con.execute("SELECT * FROM files")}
         seen, updated, removed, touched = set(), 0, 0, False
+        # In a new index only a paper that this run inserted has rows. Looking for others reads the whole text index.
+        empty = con.execute("SELECT 1 FROM nodes LIMIT 1").fetchone() is None and not known
+        inserted: set[str] = set()
         con.execute("BEGIN")
         for rel in store.list("papers"):
             seen.add(rel)
@@ -367,8 +370,10 @@ def _update(kb, store=None, full: bool = False) -> tuple[dict, bool]:
                 continue
             if old and old["node_id"]:
                 _delete_paper_rows(con, old["node_id"])
-            _delete_paper_rows(con, fm["paper_id"])
+            if not empty or fm["paper_id"] in inserted:
+                _delete_paper_rows(con, fm["paper_id"])
             _insert_paper(kb, con, rel, fm, body)
+            inserted.add(fm["paper_id"])
             con.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?, ?)", (rel, mtime, size, fhash, aux, fm["paper_id"]))
             updated += 1
         for rel, old in known.items():
@@ -389,11 +394,7 @@ def _update(kb, store=None, full: bool = False) -> tuple[dict, bool]:
         # Resolve external references to in-KB papers by DOI and arXiv id.
         con.execute("UPDATE external_refs SET resolved_paper_id = NULL WHERE resolved_paper_id NOT IN "
                     "(SELECT id FROM nodes WHERE kind = 'paper')")
-        con.execute("""UPDATE external_refs SET resolved_paper_id = (
-            SELECT n.id FROM nodes n WHERE n.kind = 'paper' AND (
-                (external_refs.ref_doi IS NOT NULL AND lower(json_extract(n.json, '$.source_ids.doi')) = lower(external_refs.ref_doi))
-             OR (external_refs.ref_arxiv IS NOT NULL AND json_extract(n.json, '$.source_ids.arxiv') = external_refs.ref_arxiv)))
-            WHERE resolved_paper_id IS NULL""")
+        _resolve_external_refs(con)
         _rebuild_vocabulary(kb, con, store)
         con.execute("DELETE FROM authors WHERE id NOT IN (SELECT author_id FROM paper_authors)")
         con.execute("DELETE FROM venues WHERE id NOT IN (SELECT json_extract(json, '$.venue_id') FROM nodes WHERE kind = 'paper' AND json_extract(json, '$.venue_id') IS NOT NULL)")
@@ -407,6 +408,23 @@ def _update(kb, store=None, full: bool = False) -> tuple[dict, bool]:
         return {"updated_papers": updated, "removed_papers": removed, **counts}, True
     finally:
         con.close()
+
+
+def _resolve_external_refs(con) -> None:
+    """Points each unresolved reference at the first paper, in the order of `nodes`, that has its DOI or its arXiv id.
+    The ids are taken out of the papers' JSON once, into a table with indexes, since a knowledge base has many more
+    references than papers."""
+    con.execute("CREATE TEMP TABLE IF NOT EXISTS paper_ids(place INTEGER PRIMARY KEY, id TEXT, doi TEXT, arxiv TEXT)")
+    con.execute("CREATE INDEX IF NOT EXISTS temp.paper_ids_doi ON paper_ids(doi)")
+    con.execute("CREATE INDEX IF NOT EXISTS temp.paper_ids_arxiv ON paper_ids(arxiv)")
+    con.execute("DELETE FROM temp.paper_ids")
+    con.execute("""INSERT INTO temp.paper_ids SELECT rowid, id, lower(json_extract(json, '$.source_ids.doi')),
+        json_extract(json, '$.source_ids.arxiv') FROM nodes WHERE kind = 'paper'""")
+    con.execute("""UPDATE external_refs SET resolved_paper_id = (
+        SELECT id FROM temp.paper_ids WHERE place = (SELECT min(place) FROM (
+            SELECT min(place) AS place FROM temp.paper_ids WHERE doi = lower(external_refs.ref_doi)
+            UNION ALL SELECT min(place) FROM temp.paper_ids WHERE arxiv = external_refs.ref_arxiv)))
+        WHERE resolved_paper_id IS NULL""")
 
 
 def ensure(kb) -> None:

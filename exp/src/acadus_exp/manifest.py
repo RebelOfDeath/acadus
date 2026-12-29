@@ -19,6 +19,7 @@ from typing import Any
 import yaml
 
 from .problems import Problem
+from .yamlload import load_yaml
 
 MANIFEST_RELPATH = Path(".acadus") / "manifest.yaml"
 SUPPORTED_VERSIONS = (1, 2)
@@ -695,7 +696,7 @@ def parse_manifest_text(text: str, source: str = "manifest.yaml", runner_kinds: 
     kinds = tuple(runner_kinds) if runner_kinds else BUILTIN_RUNNER_KINDS
     ctx = _Ctx(source)
     try:
-        doc = yaml.safe_load(text)
+        doc = load_yaml(text)
     except (yaml.YAMLError, ValueError) as e:
         ctx.add(f"Failed to read manifest: {e}")
         return Manifest(None, None, [], ctx.problems, source)

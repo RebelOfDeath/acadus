@@ -22,6 +22,7 @@ import yaml
 from .manifest import (IDEA_ID, KB_ID, Manifest, ParamError, Producer, ProducerTest, coerce_native, format_param,
                        kstr, resolve_params)
 from .problems import Problem
+from .yamlload import load_yaml
 
 EXPERIMENTS_RELPATH = Path(".acadus") / "experiments"
 KEYS = ("id", "description", "producer", "tests", "params", "seeds", "target", "concurrency", "budget")
@@ -313,7 +314,7 @@ def parse_experiment(text: str, source: str, file_id: str) -> Loaded:
     ctx = _Ctx(source, file_id)
     loaded.problems = ctx.problems
     try:
-        doc = yaml.safe_load(text)
+        doc = load_yaml(text)
     except (yaml.YAMLError, ValueError) as e:
         ctx.add(f"Failed to read the experiment: {e}")
         return loaded

@@ -15,6 +15,7 @@ import time
 from . import __version__, compute, interfaces, manifest, project, registry, runs, runstore
 from .errors import ExpError
 from .manifest_emit import ManifestError, merge_run_records
+from .yamlload import load_yaml
 
 QUIET = False
 
@@ -255,7 +256,7 @@ def cmd_export(args) -> dict:
     manifest = root / ".acadus" / "manifest.yaml"
     if manifest.is_file():
         try:
-            declared = (yaml.safe_load(manifest.read_text(encoding="utf-8")) or {}).get("project")
+            declared = (load_yaml(manifest.read_text(encoding="utf-8")) or {}).get("project")
         except (yaml.YAMLError, AttributeError):
             declared = None
         if isinstance(declared, str) and declared.strip():

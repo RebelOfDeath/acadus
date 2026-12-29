@@ -29,6 +29,7 @@ from typing import Any
 import yaml
 
 from .problems import Problem, errors
+from .yamlload import load_yaml
 
 LAYER_NAMES = ("user", "project", "local")
 CODE_MODES = ("sync", "clone", "shared")
@@ -205,7 +206,7 @@ def load_layers(root: str | os.PathLike | None, environ: Mapping[str, str] | Non
         layer = Layer(name, path, path.is_file())
         if layer.exists:
             try:
-                data = yaml.safe_load(path.read_text(encoding="utf-8"))
+                data = load_yaml(path.read_text(encoding="utf-8"))
             except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
                 problems.append(Problem(f"Failed to read the {name} layer: {e}", "error", str(path)))
                 layer.exists = False

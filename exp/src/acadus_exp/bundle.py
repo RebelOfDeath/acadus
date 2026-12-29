@@ -18,6 +18,7 @@ import yaml
 
 from . import implementations, runformat, runstore
 from .errors import ExpError
+from .yamlload import load_yaml
 
 BUNDLE_FORMAT = "acadus-experiment-bundle/1"
 KB_MAX_RUNS = 50
@@ -39,7 +40,7 @@ def project_label(root: Path) -> str:
     manifest = root / ".acadus" / "manifest.yaml"
     if manifest.is_file():
         try:
-            declared = (yaml.safe_load(manifest.read_text(encoding="utf-8")) or {}).get("project")
+            declared = (load_yaml(manifest.read_text(encoding="utf-8")) or {}).get("project")
         except (yaml.YAMLError, AttributeError, OSError):
             declared = None
         if isinstance(declared, str) and declared.strip():
