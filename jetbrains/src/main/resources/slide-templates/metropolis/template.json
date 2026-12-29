@@ -1,0 +1,10 @@
+{
+  "name": "Metropolis",
+  "description": "Flat design with a dark title bar and section slides with a progress line.",
+  "packages": [
+    {
+      "file": "beamerthememetropolis.sty",
+      "package": "beamertheme-metropolis"
+    }
+  ]
+}

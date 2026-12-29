@@ -1,7 +1,6 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
 import {
-  type AcadusWorkspace,
   findTikzPictures,
   normalizeEol,
   TikzContextServiceKey,
@@ -9,7 +8,9 @@ import {
 } from '@acadus/core';
 import type { EditorSettings } from '@acadus/webview-ui/tikz/protocol';
 import type { AcadusShell } from '../shell/AcadusShell';
-import { DocumentVersions, pictureAt } from './follow';
+import { registerCommand, restorePanels, workspaceOf } from '../page/host';
+import { DocumentVersions } from '../page/versions';
+import { pictureAt } from './follow';
 import type { PanelState } from './html';
 import { TIKZ_COMMANDS, TIKZ_EDITOR_VIEW_TYPE, TIKZ_PANEL_VIEW_TYPE } from './ids';
 import { loadsTikz, preambleInsertion } from './libraries';
@@ -51,15 +52,6 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
       shell.platform.prompts.confirm({ title, message, confirmLabel }),
   };
 
-  const workspaceOf = async (uri: vscode.Uri): Promise<AcadusWorkspace> => {
-    const tracked = shell.workspaces.forUri(uri);
-    if (tracked) return tracked;
-    const folder = vscode.workspace.getWorkspaceFolder(uri);
-    if (uri.scheme !== 'file' || !folder)
-      throw new Error('Save the file in a folder of this window first.');
-    return await shell.workspaces.ensure(folder);
-  };
-
   const createSession = async (
     panel: vscode.WebviewPanel,
     document: vscode.TextDocument,
@@ -68,7 +60,7 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
   ): Promise<TikzEditorSession> =>
     new TikzEditorSession(
       host,
-      await workspaceOf(document.uri),
+      await workspaceOf(shell, document.uri),
       panel,
       document,
       figureIndex,
@@ -77,7 +69,11 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
 
   const panelIcon = vscode.Uri.joinPath(shell.context.extensionUri, 'media', 'acadus.svg');
 
-  const openBeside = async (document: vscode.TextDocument, figureIndex: number): Promise<void> => {
+  const openBeside = async (
+    document: vscode.TextDocument,
+    figureIndex: number,
+    column = vscode.ViewColumn.Beside,
+  ): Promise<void> => {
     const shown = [...sessions].find(
       (s) => s.kind === 'panel' && s.uri.toString() === document.uri.toString(),
     );
@@ -89,7 +85,7 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
     const panel = vscode.window.createWebviewPanel(
       TIKZ_PANEL_VIEW_TYPE,
       `Diagram: ${path.basename(document.uri.fsPath)}`,
-      vscode.ViewColumn.Beside,
+      column,
       { enableScripts: true, retainContextWhenHidden: true },
     );
     panel.iconPath = panelIcon;
@@ -101,8 +97,8 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
     }
   };
 
-  /** `Edit TikZ Diagram`: from the editor title, a context menu, the palette or a CodeLens. */
-  const edit = async (target?: unknown, index?: unknown): Promise<void> => {
+  /** `Edit TikZ Diagram`: from the editor title, a context menu, the palette, a CodeLens or a slide (with its column). */
+  const edit = async (target?: unknown, index?: unknown, column?: unknown): Promise<void> => {
     const uri =
       target instanceof vscode.Uri ? target : vscode.window.activeTextEditor?.document.uri;
     if (!uri || !SOURCE_FILE.test(uri.path)) {
@@ -124,7 +120,7 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
       typeof index === 'number'
         ? index
         : pictureAt(pictures, editor ? document.offsetAt(editor.selection.active) : 0);
-    await openBeside(document, figureIndex);
+    await openBeside(document, figureIndex, typeof column === 'number' ? column : undefined);
   };
 
   /** `New TikZ Diagram`: a `.tikz` file in the figures folder, input at the caret of the open `.tex` file. */
@@ -142,7 +138,7 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
       return;
     }
     const anchor = source?.document.uri ?? vscode.Uri.joinPath(folder.uri, 'main.tex');
-    const workspace = await workspaceOf(anchor);
+    const workspace = await workspaceOf(shell, anchor);
     const text = source ? normalizeEol(source.document.getText()) : undefined;
     const context = await workspace.get(TikzContextServiceKey).contextFor(anchor.fsPath, text);
     const figures = await workspace.get(TikzGraphicsServiceKey).figuresFolder(anchor.fsPath, text);
@@ -215,27 +211,14 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
     },
   };
 
-  const run = (command: string, handler: (...args: unknown[]) => unknown): vscode.Disposable =>
-    vscode.commands.registerCommand(command, async (...args: unknown[]) => {
-      try {
-        await shell.workspaces.ready;
-        return await handler(...args);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        shell.log.error(`${command} failed: ${message}`);
-        void vscode.window.showErrorMessage(message);
-        return undefined;
-      }
-    });
-
   const disposables: vscode.Disposable[] = [
     lensChanged,
     vscode.languages.registerCodeLensProvider(
       { scheme: 'file', pattern: '**/*.{tex,tikz}' },
       lenses,
     ),
-    run(TIKZ_COMMANDS.edit, edit),
-    run(TIKZ_COMMANDS.new, create),
+    registerCommand(shell, TIKZ_COMMANDS.edit, edit),
+    registerCommand(shell, TIKZ_COMMANDS.new, create),
     vscode.commands.registerCommand(TIKZ_COMMANDS.keyHandled, () => undefined),
     vscode.window.registerCustomEditorProvider(
       TIKZ_EDITOR_VIEW_TYPE,
@@ -250,20 +233,10 @@ export function activateTikz(shell: AcadusShell): vscode.Disposable {
         supportsMultipleEditorsPerDocument: true,
       },
     ),
-    vscode.window.registerWebviewPanelSerializer(TIKZ_PANEL_VIEW_TYPE, {
-      deserializeWebviewPanel: async (panel, state) => {
-        const saved = state as Partial<PanelState> | undefined;
-        try {
-          if (typeof saved?.uri !== 'string') throw new Error('Nothing to restore.');
-          const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(saved.uri));
-          await shell.workspaces.ready;
-          panel.iconPath = panelIcon;
-          await createSession(panel, document, saved.figureIndex ?? 0, 'panel');
-        } catch (error) {
-          shell.log.info(`A diagram editor was not restored: ${String(error)}`);
-          panel.dispose();
-        }
-      },
+    restorePanels(shell, TIKZ_PANEL_VIEW_TYPE, async (panel, document, saved) => {
+      panel.iconPath = panelIcon;
+      const index = (saved as Partial<PanelState>).figureIndex;
+      await createSession(panel, document, typeof index === 'number' ? index : 0, 'panel');
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (!e.affectsConfiguration('acadus.tikz')) return;

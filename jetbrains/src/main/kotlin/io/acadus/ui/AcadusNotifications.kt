@@ -53,9 +53,16 @@ object AcadusNotifications {
     private val expMissing = com.intellij.openapi.util.Key.create<SingleNotification>("acadus.notification.expMissing")
 
     /** Why the TikZ diagram editor could not do something. */
-    fun tikzError(project: Project, message: String) {
+    fun tikzError(project: Project, message: String) = plain(project, "TikZ diagram", message, NotificationType.WARNING)
+
+    /** Why the slide editor could not do something. */
+    fun slidesError(project: Project, message: String) =
+        plain(project, AcadusBundle.message("slides.notification"), message, NotificationType.WARNING)
+
+    private fun plain(project: Project, title: String, message: String, type: NotificationType) {
         val group = NotificationGroupManager.getInstance().getNotificationGroup("Acadus") ?: return
-        group.createNotification("TikZ diagram", StringUtil.escapeXmlEntities(message), NotificationType.WARNING).notify(project)
+        val content = message.lines().joinToString("<br>") { StringUtil.escapeXmlEntities(it) }
+        group.createNotification(title, content, type).notify(project)
     }
 
     /** The claims that the values contradict after a run: one line each, the first five, and a way to the first. */

@@ -12,4 +12,7 @@ object AcadusIcons {
 
     @JvmField
     val GutterStale: Icon = IconLoader.getIcon("/icons/gutterStale.svg", AcadusIcons::class.java)
+
+    @JvmField
+    val Slides: Icon = IconLoader.getIcon("/icons/slides.svg", AcadusIcons::class.java)
 }

@@ -30,6 +30,7 @@ import {
   registerSetupServices,
   registerSkillServices,
   registerStalenessServices,
+  registerSlidesServices,
   registerTikzServices,
   registerTrajectoryServices,
   ManifestReaderKey,
@@ -134,6 +135,7 @@ export const REGISTRATIONS: readonly (readonly [string, ServiceRegistration])[] 
   ['registerExpServices', registerExpServices],
   ['registerOpsServices', registerOpsServices],
   ['registerTikzServices', registerTikzServices],
+  ['registerSlidesServices', registerSlidesServices],
 ];
 
 function withoutKeys(

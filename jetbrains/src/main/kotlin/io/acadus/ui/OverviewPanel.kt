@@ -379,6 +379,7 @@ internal class OverviewPanel(
             "numbers" to AllIcons.Nodes.DataTables,
             "references" to AllIcons.Nodes.PpLib,
             "figures" to AllIcons.Actions.Edit,
+            "slides" to AllIcons.Actions.PreviewDetails,
             "papers" to AllIcons.Nodes.Related,
             "experiments" to AllIcons.Actions.Execute,
             "overleaf" to AllIcons.Actions.Upload,

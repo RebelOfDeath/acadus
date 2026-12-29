@@ -16,6 +16,7 @@
     "playwright-core": "^1.66.0"
   },
   "dependencies": {
+    "@acadus/slides": "*",
     "@acadus/tikz-engine": "*",
     "@vscode-elements/elements": "^2.5.1",
     "@vscode/codicons": "^0.0.45",
@@ -27,6 +28,7 @@
     "./views/*": "./src/views/*.ts",
     "./pdf/protocol": "./src/pdf/protocol.ts",
     "./tikz/protocol": "./src/tikz/protocol.ts",
+    "./slides/protocol": "./src/slides/protocol.ts",
     "./review": "./src/review/protocol.ts",
     "./forms": "./src/forms/protocol.ts",
     "./trajectory/*": "./src/trajectory/*.ts",

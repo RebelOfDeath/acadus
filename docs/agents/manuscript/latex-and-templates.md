@@ -38,7 +38,7 @@ The PDF a `.tex` file belongs to is found in this order:
 3. The root whose `\include{}` and `\input{}` closure contains the file.
 4. The file itself, if it has a `\documentclass`.
 
-The manuscript's own root document, which Acadus compiles and uses to find the `.bib` file, is found project-wide: the setting when that file exists, then the first `% !TEX root` comment in the project, then the first `.tex` file with a `\documentclass`. The setting is a project-relative path and empty means detection.
+The manuscript's own root document, which Acadus compiles and uses to find the `.bib` file, is found project-wide: the setting when that file exists, then the first `% !TEX root` comment in the project, then the first `.tex` file with a `\documentclass`. A Beamer deck (`\documentclass{beamer}`) is taken only when the project has no other document, so a talk in `slides/talk.tex` does not replace the paper, and a deck is always its own root. The values and figures of a deck are bound like those of the paper. The setting is a project-relative path and empty means detection.
 
 Includes (`\include{}`, `\input{}`, `\subfile{}`, `\import{}`) are followed as written. A computed path or an include inside a complex conditional can be missed, and the check for whether a recompile is needed leans toward compiling too often. The VS Code file walk skips what `files.exclude` and `search.exclude` hide, plus `node_modules`, virtual environments and `.git`.
 

@@ -113,7 +113,7 @@ export async function compileManuscript(
   };
 }
 
-const INCLUDEGRAPHICS = /\\includegraphics(\[.*?])?\{.*?}/;
+const INCLUDEGRAPHICS = /\\includegraphics(?:<[^<>]*>)?(\[.*?])?\{.*?}/;
 const FIGURE_COMMENT = /%\s*acadus:figure\s+id=/;
 
 /** Where `bindFigure` put the comment. */

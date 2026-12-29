@@ -32,5 +32,7 @@ jobs:
         run: python3 scripts/sync-setup-catalogue.py --check
       - name: Check that both editors have the current skills of the Skill Registry
         run: python3 scripts/sync-registry-skills.py --check
+      - name: Check that the JetBrains plugin has the current slide templates
+        run: python3 scripts/sync-slide-templates.py --check
       - name: Test the release and plugin scripts
         run: python3 -m unittest discover -s scripts

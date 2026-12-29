@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   hasOwnColors,
+  iconPicture,
+  pictureIcon,
   iconPreview,
   iconToTikz,
   TikzSession,
@@ -100,5 +102,28 @@ describe('iconToTikz', () => {
     const shape = describePicture(snapshot).elements.find((e) => e.kind === 'shape')!;
     expect(shape.box.minX / 28.45).toBeCloseTo(2.5, 1);
     expect(shape.box.maxY / 28.45).toBeCloseTo(2.5, 1);
+  });
+});
+
+describe('iconPicture', () => {
+  const picture = iconPicture(path('M2 2h4v4H2z'), {
+    size: 1.2,
+    color: 'red!50!black',
+    comment: 'Icon lucide:x (Lucide, ISC license)',
+  });
+
+  it('is a picture as large as the frame of the icon, and is found again', () => {
+    expect(picture).toMatch(/^\\begin\{tikzpicture\}\n {2}\\begin\{scope\}/);
+    expect(picture).toContain('minimum width=1.2cm, minimum height=1.2cm] (icon)');
+    expect(pictureIcon(picture)).toEqual({ icon: 'lucide:x', color: 'red!50!black' });
+  });
+
+  it('is told from a diagram that has an icon among other things', () => {
+    expect(pictureIcon('\\begin{tikzpicture}\n\\node {A};\n\\end{tikzpicture}')).toBeUndefined();
+    const more = picture.replace(/\\end\{tikzpicture\}$/, '  \\node {A};\n\\end{tikzpicture}');
+    expect(pictureIcon(more)).toBeUndefined();
+    const scope = picture.split('\n').slice(1, -1).join('\n');
+    const two = `\\begin{tikzpicture}\n${scope}\n${scope}\n\\end{tikzpicture}`;
+    expect(pictureIcon(two)).toBeUndefined();
   });
 });

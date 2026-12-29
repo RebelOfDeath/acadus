@@ -1,5 +1,6 @@
 package io.acadus.ui.tikz
 
+import io.acadus.ui.page.PageRange
 import junit.framework.TestCase
 import java.awt.Color
 
@@ -19,7 +20,7 @@ class TikzMessagesTest : TestCase() {
 
     fun testRequestsAreChecked() {
         val change = call("applyChange", """{"baseVersion":1,"range":{"from":2,"to":4},"text":"a\r\nb","label":" Move\n node "}""")
-        assertEquals(TikzMessages.Request.ApplyChange(1, TikzMessages.Range(2, 4), "a\nb", "Move node"), change)
+        assertEquals(TikzMessages.Request.ApplyChange(1, PageRange(2, 4), "a\nb", "Move node"), change)
         listOf(
             call("applyChange", """{"baseVersion":1,"range":{"from":4,"to":2},"text":"","label":"x"}"""),
             call("applyChange", """{"baseVersion":1.5,"range":{"from":0,"to":0},"text":"","label":"x"}"""),

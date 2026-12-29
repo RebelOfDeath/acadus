@@ -105,8 +105,17 @@ export interface IconStatus {
 
 export type ExportFormat = 'pdf' | 'svg' | 'png' | 'tex';
 
+/** What the host of an editor with an icon search answers. */
+export interface IconRequests {
+  iconStatus: { params: Record<string, never>; result: IconStatus };
+  searchIcons: { params: { query: string }; result: { icons: FoundIcon[]; problem?: string } };
+  setOnlineIcons: { params: { online: boolean }; result: IconStatus };
+  /** Download a pack for use without a connection, or delete it. */
+  changeIconPack: { params: { id: string; installed: boolean }; result: IconStatus };
+}
+
 export interface TikzProtocol extends ProtocolSpec {
-  requests: {
+  requests: IconRequests & {
     /** Replace one range of the document as one undo step. `label` names the step. */
     applyChange: {
       params: { baseVersion: number; range: TextRange; text: string; label: string };
@@ -124,11 +133,6 @@ export interface TikzProtocol extends ProtocolSpec {
     renderPreview: { params: { version: number }; result: PreviewResult };
     /** Add `\usetikzlibrary` lines where the preamble is, after asking. False when declined. */
     addLibraries: { params: { libraries: string[] }; result: boolean };
-    iconStatus: { params: Record<string, never>; result: IconStatus };
-    searchIcons: { params: { query: string }; result: { icons: FoundIcon[]; problem?: string } };
-    setOnlineIcons: { params: { online: boolean }; result: IconStatus };
-    /** Download a pack for use without a connection, or delete it. */
-    changeIconPack: { params: { id: string; installed: boolean }; result: IconStatus };
     /** Write the compiled picture where the person chooses. False when cancelled. */
     exportPicture: { params: { format: ExportFormat }; result: boolean };
   };

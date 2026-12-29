@@ -60,6 +60,7 @@ class AcadusWebHelpProvider : WebHelpProvider() {
             "io.acadus.ideation" to "ideas",
             "io.acadus.experiments" to "experiments",
             "io.acadus.diagrams" to "diagrams",
+            "io.acadus.slides" to "slides",
             "io.acadus.templates" to "quickstart"
         )
     }

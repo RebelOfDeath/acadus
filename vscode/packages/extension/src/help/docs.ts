@@ -28,6 +28,7 @@ export const HELP_TOPICS: Readonly<Record<string, string>> = {
   ideation: 'ideas.html',
   experiments: 'experiments.html',
   diagrams: 'diagrams.html',
+  slides: 'slides.html',
   templates: 'quickstart.html',
   running: 'experiments.html',
   implementation: 'ideas.html',

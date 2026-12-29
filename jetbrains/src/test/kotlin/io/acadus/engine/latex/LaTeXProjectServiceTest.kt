@@ -48,4 +48,18 @@ class LaTeXProjectServiceTest : BasePlatformTestCase() {
 
         assertEquals("book.tex", project.service<LaTeXProjectService>().resolveRootFor(chapter)?.name)
     }
+
+    fun testADeckBesideTheManuscriptIsNotTakenForItAndIsItsOwnRoot() {
+        val deck = "\\documentclass[aspectratio=169]{beamer}\n\\begin{document}\n\\end{document}\n"
+        val talk = myFixture.addFileToProject("a/talk.tex", deck).virtualFile
+        val part = myFixture.addFileToProject("a/part.tex", "% !TEX root = talk.tex\nText").virtualFile
+        val latex = project.service<LaTeXProjectService>()
+        assertEquals("the only document", talk, latex.findRootDocument())
+
+        myFixture.addFileToProject("thesis.tex", "% \\documentclass{beamer}\n\\documentclass{book}\n")
+        assertEquals("thesis.tex", latex.findRootDocument()?.name)
+        assertEquals(talk, latex.resolveRootFor(part))
+        setRoot("thesis.tex")
+        assertEquals(talk, latex.resolveRootFor(talk))
+    }
 }

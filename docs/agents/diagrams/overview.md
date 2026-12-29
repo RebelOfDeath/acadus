@@ -63,7 +63,7 @@ An SVG is converted to PDF with `rsvg-convert`, `inkscape` or `cairosvg`, and th
 
 ## Icons
 
-The **Icons** tab and the tools `acadus_tikz_search_icons` and `addIcon` take icons from 19 open icon sets, which hold more than 75,000 icons. The sets and packs are `ICON_SETS` and `ICON_PACKS` in `vscode/packages/core/src/tikz/TikzIconService.ts`, and `TikzIconService.kt` of the JetBrains plugin has the same ones. A test on each side compares them with `vscode/packages/test-fixtures/fixtures/tikz/icon-packs.json`. Acadus ships no icons.
+The **Icons** tab, the slide editor and the tools `acadus_tikz_search_icons`, `addIcon` and `acadus_slides_edit` take icons from 19 open icon sets, which hold more than 75,000 icons. The sets and packs are `ICON_SETS` and `ICON_PACKS` in `vscode/packages/core/src/tikz/TikzIconService.ts`, and `TikzIconService.kt` of the JetBrains plugin has the same ones. A test on each side compares them with `vscode/packages/test-fixtures/fixtures/tikz/icon-packs.json`. Acadus ships no icons.
 
 - Online search is off until the person turns it on in the tab. A search then sends the words and the names of the sets to `api.iconify.design`, and loads the drawings of the hits from there. In VS Code an agent that searches while it is off asks for that one call. `acadus` asks through the client that calls it, since brave mode is on there, and a search on the command line goes online without a question. Iconify sets no fixed limit and promises no uptime.
 - An offline pack is a group of sets for a field: essentials, software, computing, medicine, geography, academia. A download gets the `@iconify-json/<set>` packages from `cdn.jsdelivr.net`. Packs answer searches without a connection.

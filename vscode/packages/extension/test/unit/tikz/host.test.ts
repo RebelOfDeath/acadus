@@ -2,12 +2,9 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { findTikzPictures } from '@acadus/core';
 import { describe, expect, it } from 'vitest';
-import {
-  DocumentVersions,
-  followPicture,
-  pictureAt,
-  type TextChange,
-} from '../../../src/tikz/follow';
+import { serial } from '../../../src/page/serial';
+import { DocumentVersions } from '../../../src/page/versions';
+import { followPicture, pictureAt, type TextChange } from '../../../src/tikz/follow';
 import { tikzCsp, tikzHtml } from '../../../src/tikz/html';
 import {
   LIBRARY_NAME,
@@ -15,7 +12,6 @@ import {
   missingLibraries,
   preambleInsertion,
 } from '../../../src/tikz/libraries';
-import { serial } from '../../../src/tikz/serial';
 
 const picture = (name: string): string =>
   `\\begin{tikzpicture}\n\\node {${name}};\n\\end{tikzpicture}\n`;

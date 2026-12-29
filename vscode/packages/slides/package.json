@@ -1,0 +1,15 @@
+{
+  "name": "@acadus/slides",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Beamer decks as a model: parsing, editing, measuring with TeX marks, and PowerPoint export. Pure TypeScript.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false
+}

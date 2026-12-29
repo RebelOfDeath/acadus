@@ -43,6 +43,14 @@ Machine-readable copies: `https://acadus.io/llms.txt` lists every page with its 
 - [Diagram editor protocol](diagrams/protocol.md): The messages between the diagram editor page and its host, and the rules of an editing session.
 - [Diagram editor development](diagrams/development.md): How to build and test the diagram editor and how to update the engine copied from TikZ Editor.
 
+## Slide editor
+
+- [Slide editor](slides/overview.md): How the editor for Beamer decks is built, with its commands, settings, templates, PowerPoint export, presentation, programs and security limits.
+- [Decks in LaTeX](slides/decks.md): What the slide editor reads in a Beamer file, how free placement, overlays, values and themes are written, and what each edit operation does.
+- [Slide components](slides/components.md): The ready-made parts of a talk that the slide editor and the agent tools insert, and the count of real talks they were chosen from.
+- [Slide editor protocol](slides/protocol.md): The messages between the slide editor page and its host, and the rules of an editing session.
+- [Slide editor development](slides/development.md): How to build and test the slide editor and how to change its engine, its templates and its tools.
+
 ## Experiments
 
 - [Getting started with acadus-exp](exp/getting-started.md): Installing acadus-exp, checking the project, and recording a first run.

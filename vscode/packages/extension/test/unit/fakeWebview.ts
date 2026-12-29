@@ -26,10 +26,15 @@ export function fakeWebview() {
     /** The page tells the host something that needs no answer. */
     notify: (name: string, payload?: unknown) => send({ type: 'notify', name, payload }),
     /** The page asks the host and waits for the answer. */
-    async request(method: string, params?: unknown): Promise<Record<string, unknown>> {
+    async request(
+      method: string,
+      params?: unknown,
+      timeoutMs = 250,
+    ): Promise<Record<string, unknown>> {
       const id = nextId++;
       send({ type: 'request', id, method, params });
-      for (let i = 0; i < 50; i++) {
+      const attempts = Math.ceil(timeoutMs / 5);
+      for (let i = 0; i < attempts; i++) {
         const answer = posted.find((m) => m['type'] === 'response' && m['id'] === id);
         if (answer) return answer;
         await flush();

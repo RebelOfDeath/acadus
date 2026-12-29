@@ -314,6 +314,17 @@ The `plan` and `implement` roles pick their engine and model in the Agents setti
 
 PyCharm keeps `acadus.tikz.snap`, `acadus.tikz.grid` and `acadus.tikz.autoPreview` for the whole IDE, with no settings page. They are changed in the editor. `acadus_get_settings` does not list these four settings. See [Diagram editor](../diagrams/overview.md).
 
+## Slide editor
+
+| Setting | Default | Scope | Meaning |
+|---|---|---|---|
+| `acadus.slides.codeLens` | on | resource | Show **Edit slides** above each slide of a Beamer deck |
+| `acadus.slides.snap` | on | window | Snap to the margins of the slide and to other elements |
+| `acadus.slides.grid` | off | window | Show the grid on the slide |
+| `acadus.slides.notes` | on | window | Show the speaker notes below the slide |
+
+PyCharm keeps snap, grid and notes for the whole IDE, with no settings page. They are changed in the editor. `acadus_get_settings` does not list these four settings. The LaTeX engine is `acadus.latex.engine` ([Compiling](../slides/overview.md#compiling)).
+
 ## Overleaf
 
 | Setting | PyCharm label (group **Overleaf Sync**) | VS Code key | Default | Scope | Meaning |

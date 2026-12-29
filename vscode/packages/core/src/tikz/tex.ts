@@ -342,7 +342,8 @@ export function keepLines(source: string, keep: readonly { from: number; to: num
 export function graphicsNames(source: string): string[] {
   const text = stripComments(source);
   const names = new Set<string>();
-  const pattern = /\\(?:includegraphics\*?|pgfimage)\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/g;
+  const pattern =
+    /\\(?:includegraphics\*?|pgfimage)\s*(?:<[^<>]*>\s*)?(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/g;
   for (const match of text.matchAll(pattern)) {
     const name = (match[1] as string).trim();
     if (name) names.add(name);

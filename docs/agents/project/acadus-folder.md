@@ -17,6 +17,7 @@ The files below are shared by the IDEs, the CLI, acadus-exp and acadus-kb unless
 | `acadus.conf` | HOCON: `acadus.ai.*`, `acadus.agents.*`, `acadus.knowledge-base.path`. A `api-key` here is ignored with a warning ([Settings](../ide/settings.md#the-acadusconf-files)) | You, the IDEs | Yes |
 | `rules.json` | `acadus-rules/1`: the text rules a person accepted, each with a hash of its sentence ([Text rules](../manuscript/text-rules.md#accepting-a-rule)) | The IDEs, the CLI | Yes |
 | `comments/<thread id>/<event id>.json` | `acadus-comment/1`: one file for each comment, reply, edit, delete, resolve and reopen, never changed afterwards ([Comments](../manuscript/comments.md)) | The IDEs, the CLI, agents through them | Yes |
+| `slide-templates/<id>/` | A slide template: `main.tex`, `template.json`, `preview.png` and the files the theme needs ([Slide editor](../slides/overview.md#templates)) | The IDEs, the CLI, you | Yes |
 | `settings.json` | Flat JSON of full setting keys, read by the headless CLI only ([Headless CLI](../integrations/headless-cli.md#settings)) | You | Yes |
 | `graph.json` | JSON, camelCase: `producers`, `bindings`, `fingerprints`. Only fingerprints are read back. An unreadable file is copied to `graph.json.corrupt` and rebuilt. Written through `graph.json.tmp` | IDEs, CLI | No |
 | `text-check.json` | JSON, `acadus-text-check/1`: which paragraphs **Check Text** has read, what it found, and what you turned down ([Text rules](../manuscript/text-rules.md#check-text)). Safe to delete | IDEs, CLI | No |
@@ -61,6 +62,7 @@ The `.gitignore` entries that Initialize adds are `.acadus/runs/`, `.acadus/expo
 | `~/.acadus/acadus.conf` | The user layer of `acadus.conf`. The only file that may hold `acadus.ai.http.api-key`. |
 | `~/.acadus/settings.json` | The user layer of the CLI settings. |
 | `~/.acadus/cli-state.json`, `~/.acadus/secrets.json` | CLI state and secrets (mode 0600). |
+| `~/.acadus/slide-templates/` | Your own slide templates, for every project ([Slide editor](../slides/overview.md#templates)). |
 | `~/.acadus/icons/` | The choice to search icons online and the downloaded icon packs ([Diagram editor](../diagrams/overview.md#icons)). |
 | `~/.config/acadus/compute.yaml` (`$XDG_CONFIG_HOME/acadus/compute.yaml` when set to an absolute path) | The user layer of the acadus-exp compute configuration ([Configuration](../exp/configuration.md)). |
 | `~/.cache/acadus-kb/` | acadus-kb caches, including the citation check ([Citation check](../kb/citation-check.md)). |

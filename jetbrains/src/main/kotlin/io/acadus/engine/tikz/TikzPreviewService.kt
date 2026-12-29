@@ -1,19 +1,26 @@
 package io.acadus.engine.tikz
 
-import java.io.IOException
+import io.acadus.engine.latex.TexFailed
+import io.acadus.engine.latex.TexFailure
+import io.acadus.engine.latex.TexFormatRequest
+import io.acadus.engine.latex.TexFormats
+import io.acadus.engine.latex.TexProblem
+import io.acadus.engine.latex.TexRun
+import io.acadus.engine.latex.texGuarded
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
-data class TikzProblem(val message: String, /** Line in the document (from 1), when TeX named one. */ val line: Int? = null)
+typealias TikzProblem = TexProblem
 
 sealed interface TikzCompile {
     class Done(val data: ByteArray, val durationMs: Long) : TikzCompile
 
     /** [kind] is `no-tex`, `cancelled` (a newer preview replaced this one) or `failed`. */
-    data class Failed(val kind: String, val problems: List<TikzProblem>, val log: String? = null) : TikzCompile
+    data class Failed(val failure: TexFailure) : TikzCompile {
+        val kind get() = failure.kind
+        val problems get() = failure.problems
+    }
 }
 
 /** Compiles one picture with TeX. Port of `core/src/tikz/TikzPreviewService.ts`, with the same safety rules. */
@@ -24,10 +31,7 @@ class TikzPreviewService(
     private val timeLimitMs: Long = TIME_LIMIT_MS,
 ) {
     private val running = ConcurrentHashMap<Path, TikzCancel>()
-    private val versions = ConcurrentHashMap<String, String>()
-
-    private class Cancelled : RuntimeException()
-    private class Failure(val failed: TikzCompile.Failed) : RuntimeException()
+    private val formats = TexFormats(workspace, workspace.cacheDir)
 
     /** Everything one compile needs, worked out before a program runs. */
     private class Job(
@@ -62,28 +66,18 @@ class TikzPreviewService(
     fun dispose() {
         running.values.forEach { it.cancel() }
         running.clear()
+        formats.dispose()
     }
 
-    private fun guarded(work: () -> ByteArray): TikzCompile {
+    private fun guarded(work: () -> ByteArray): TikzCompile = texGuarded({ TikzCompile.Failed(it) }) {
         val started = System.currentTimeMillis()
-        return try {
-            val data = work()
-            TikzCompile.Done(data, System.currentTimeMillis() - started)
-        } catch (_: Cancelled) {
-            TikzCompile.Failed("cancelled", emptyList())
-        } catch (e: Failure) {
-            e.failed
-        } catch (e: IOException) {
-            TikzCompile.Failed("failed", listOf(TikzProblem(e.message ?: e.toString())))
-        }
+        TikzCompile.Done(work(), System.currentTimeMillis() - started)
     }
-
-    private fun failed(message: String, kind: String = "failed") = Failure(TikzCompile.Failed(kind, listOf(TikzProblem(message))))
 
     private fun prepare(file: Path, source: String, figureIndex: Int): Job {
         val context = contexts.contextFor(file, source)
         val pictures = TikzTex.findPictures(source)
-        val picture = pictures.getOrNull(figureIndex) ?: throw failed("The document has no TikZ picture.")
+        val picture = pictures.getOrNull(figureIndex) ?: throw TexFailed("The document has no TikZ picture.")
         val from = if (context.ownPreamble) TikzTex.documentStart(source) else 0
         val definitions = TikzTex.collectDefinitions(source, pictures.map { TikzTex.Span(it.from, it.to) })
             .filter { it.from >= from && it.to <= picture.from }
@@ -111,45 +105,38 @@ class TikzPreviewService(
             val found = graphics.locate(file, name, source)
             found !is TikzGraphicLocation.Found || !found.file.toString().endsWith(".eps", ignoreCase = true)
         }
-        return Job(context, preamble, definitionsText, pictureText, content, unicodeProgram(context, source), needsPdf)
-    }
-
-    private fun unicodeProgram(context: TikzContext, source: String): String? {
-        MAGIC.find("${context.preamble}\n$source")?.let { return it.groupValues[1].lowercase() }
-        workspace.unicodeEngine()?.let { return it }
-        return if (NEEDS_LUA.containsMatchIn(TikzTex.stripComments("${context.inlined}\n$source"))) "lualatex" else null
+        val unicode = TexRun.unicodeProgram(
+            workspace, "${context.preamble}\n$source", TikzTex.stripComments("${context.inlined}\n$source"),
+        )
+        return Job(context, preamble, definitionsText, pictureText, content, unicode, needsPdf)
     }
 
     private fun compile(file: Path, source: String, figureIndex: Int, format: String, cancel: TikzCancel): TikzCompile = guarded {
         val job = prepare(file, source, figureIndex)
         val dir = Files.createTempDirectory("acadus-tikz-")
         try {
-            val run = Run(job, dir, cancel, System.currentTimeMillis() + timeLimitMs)
-            run.installStyles()
-            typesetPicture(run, format)
+            typesetPicture(TexRun(workspace, job.context.rootDir, dir, cancel, System.currentTimeMillis() + timeLimitMs), job, format)
         } finally {
             TikzIo.deleteRecursively(dir)
         }
     }
 
-    private fun typesetPicture(run: Run, format: String): ByteArray {
-        val job = run.job
+    private fun typesetPicture(run: TexRun, job: Job, format: String): ByteArray {
         val dir = run.dir
         // latex and dvisvgm are the faster way to SVG. pdfTeX reads PDF, PNG and JPG files by itself.
         if (format == "svg" && !job.needsPdf && job.unicode == null) {
-            val dvi = typeset(run, "latex")
+            val dvi = typeset(run, job, "latex")
             if (dvi != null) {
                 val out = dir.resolve("picture.svg")
                 val converted = run.process(
                     listOf("dvisvgm", "--page=1", "--no-fonts", "--exact", "--bbox=min", "--output=$out", dvi.toString()),
-                    job.context.rootDir,
                 )
                 if (converted.succeeded) TikzIo.readBytes(out)?.let { return it }
             }
         }
         val program = job.unicode ?: "pdflatex"
-        val pdf = typeset(run, program)
-            ?: throw failed("$program was not found. Install a TeX distribution to see the compiled picture.", "no-tex")
+        val pdf = typeset(run, job, program)
+            ?: throw TexFailed.noProgram(program, "the compiled picture")
         if (format == "pdf") return Files.readAllBytes(pdf)
         val out = dir.resolve("picture.$format")
         val commands = if (format == "svg") {
@@ -161,18 +148,17 @@ class TikzPreviewService(
             listOf(listOf("pdftocairo", "-png", "-r", "300", "-singlefile", "-transp", pdf.toString(), out.toString().removeSuffix(".png")))
         }
         for (argv in commands) {
-            if (!run.process(argv, job.context.rootDir).succeeded) continue
+            if (!run.process(argv).succeeded) continue
             TikzIo.readBytes(out)?.let { return it }
         }
-        throw failed("Turning the compiled picture into an image needs pdftocairo (part of poppler).", "no-tex")
+        throw TexFailed("Turning the compiled picture into an image needs pdftocairo (part of poppler).", "no-tex")
     }
 
     /**
      * Runs TeX once and returns the DVI or PDF file, or null when the program is not installed. A TeX error
      * throws with the lines of the document.
      */
-    private fun typeset(run: Run, program: String): Path? {
-        val job = run.job
+    private fun typeset(run: TexRun, job: Job, program: String): Path? {
         val dir = run.dir
         val dviMode = program == "latex"
         val header = "\\PassOptionsToPackage{draft}{hyperref}" + if (dviMode) {
@@ -186,7 +172,9 @@ class TikzPreviewService(
         Files.writeString(dir.resolve(PICTURE), job.picture)
         val output = dir.resolve("$JOB.${if (dviMode) "dvi" else "pdf"}")
 
-        val format = if (program == "latex" || program == "pdflatex") formatFor(run, program, preamble) else null
+        val format = if (program == "latex" || program == "pdflatex") formats.formatFor(
+            run, TexFormatRequest(program, preamble, listOf(job.values) + job.context.dependencies.map { it.content }, DUMP),
+        ) else null
         fun attempt(name: String?): TikzProcessResult {
             Files.writeString(dir.resolve("$JOB.tex"), body(name == null))
             Files.deleteIfExists(output)
@@ -195,23 +183,22 @@ class TikzPreviewService(
                     "-output-directory=$dir", "-jobname=$JOB", "-interaction=nonstopmode", "-halt-on-error",
                     "-file-line-error", "-no-shell-escape", "$JOB.tex",
                 ),
-                job.context.rootDir,
             )
         }
 
         var result = attempt(format?.name)
         if (result.startError) return null
-        var problems = problemsOf(run, result)
+        var problems = problemsOf(job, result)
         // An error that is not the picture's may come from the dumped preamble: compile it in full instead.
         if (format != null && !result.succeeded && problems.none { it.line != null }) {
             result = attempt(null)
             if (result.succeeded) TikzIo.writeAtomic(format.failed, ByteArray(0))
-            problems = problemsOf(run, result)
+            problems = problemsOf(job, result)
         }
         if (result.succeeded && Files.exists(output)) return output
         val log = TikzIo.readBytes(dir.resolve("$JOB.log"))?.toString(Charsets.UTF_8) ?: result.stdout
-        throw Failure(
-            TikzCompile.Failed(
+        throw TexFailed(
+            TexFailure(
                 "failed",
                 problems.ifEmpty { listOf(TikzProblem("TeX produced no page for this picture.")) },
                 log.takeLast(LOG_TAIL),
@@ -219,104 +206,9 @@ class TikzPreviewService(
         )
     }
 
-    private fun problemsOf(run: Run, result: TikzProcessResult): List<TikzProblem> =
+    private fun problemsOf(job: Job, result: TikzProcessResult): List<TikzProblem> =
         // The terminal output is not wrapped as often as the log is.
-        if (result.succeeded) emptyList() else texProblems(result.stdout, run.job.context.ownPreamble, run.job.context.rootFile)
-
-    private fun version(program: String): String = versions.getOrPut(program) {
-        workspace.processes.run(listOf(program, "--version"), workspace.root, emptyMap(), 10_000, TikzCancel())
-            .stdout.lineSequence().firstOrNull() ?: ""
-    }
-
-    private class Format(val name: String, val failed: Path)
-
-    /**
-     * The preamble dumped as a TeX format, which halves the time of a compile. Kept by the hash of everything
-     * the preamble reads. Null when this preamble cannot be dumped.
-     */
-    private fun formatFor(run: Run, program: String, preamble: String): Format? {
-        val folder = workspace.cacheDir.resolve("formats")
-        val hash = MessageDigest.getInstance("SHA-256")
-        val parts = listOf(program, version(program), preamble, run.job.values, run.styles) + run.job.context.dependencies.map { it.content }
-        for (part in parts) {
-            hash.update(part.toByteArray())
-            hash.update(0)
-        }
-        val name = "acadus-" + hash.digest().joinToString("") { "%02x".format(it) }.substring(0, 24)
-        val file = folder.resolve("$name.fmt")
-        val failed = folder.resolve("$name.failed")
-        if (Files.exists(failed)) return null
-        run.formats = folder
-        if (Files.exists(file)) return Format(name, failed)
-
-        Files.writeString(run.dir.resolve(DUMP), "$preamble\\dump\n")
-        val result = run.process(
-            listOf(
-                program, "-ini", "-jobname=$name", "-output-directory=${run.dir}", "-interaction=nonstopmode",
-                "-halt-on-error", "-no-shell-escape", "&$program", DUMP,
-            ),
-            run.job.context.rootDir,
-        )
-        if (result.startError) return null
-        val dumped = run.dir.resolve("$name.fmt")
-        if (!result.succeeded || !Files.exists(dumped)) {
-            TikzIo.writeAtomic(failed, ByteArray(0))
-            return null
-        }
-        Files.createDirectories(folder)
-        // Another window may read the folder meanwhile: the format appears complete or not at all.
-        val partial = folder.resolve("$name.${run.dir.fileName}.tmp")
-        Files.copy(dumped, partial, StandardCopyOption.REPLACE_EXISTING)
-        Files.move(partial, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        prune(folder)
-        return Format(name, failed)
-    }
-
-    private fun prune(folder: Path) {
-        val formats = folder.toFile().listFiles { f -> f.name.endsWith(".fmt") } ?: return
-        formats.sortedByDescending { it.lastModified() }.drop(KEPT_FORMATS).forEach { it.delete() }
-    }
-
-    /** The programs of one compile: shared time limit, cancellation and search paths. */
-    private inner class Run(val job: Job, val dir: Path, private val cancel: TikzCancel, private val deadline: Long) {
-        /** Folder of dumped formats, once one is in use. */
-        var formats: Path? = null
-        var styles: String = ""
-            private set
-
-        /** `acadus.sty` for `\acadusvalue`, next to the picture, where TEXINPUTS looks first. */
-        fun installStyles() {
-            val text = StringBuilder()
-            for (name in listOf("acadus.sty", "acadus-values.sty")) {
-                val bytes = TikzPreviewService::class.java.getResourceAsStream("/latex/$name")?.use { it.readBytes() } ?: continue
-                Files.write(dir.resolve(name), bytes)
-                text.append(bytes.toString(Charsets.UTF_8))
-            }
-            styles = text.toString()
-        }
-
-        fun process(argv: List<String>, cwd: Path): TikzProcessResult {
-            if (cancel.isCancelled) throw Cancelled()
-            val remaining = deadline - System.currentTimeMillis()
-            if (remaining <= 0) throw failed(TOO_LONG)
-            val separator = java.io.File.pathSeparator
-            val env = buildMap {
-                // TeX wraps its output at 79 characters, which would split file names and messages.
-                put("max_print_line", "2000")
-                put("error_line", "254")
-                put("half_error_line", "238")
-                // The trailing separator keeps TeX's own search path.
-                put("TEXINPUTS", listOf(dir.toString(), ".", "").joinToString(separator))
-                formats?.let { put("TEXFORMATS", "$it$separator") }
-            }
-            val result = workspace.processes.run(argv, cwd, env, remaining, cancel)
-            if (result.cancelled || cancel.isCancelled) throw Cancelled()
-            if (result.timedOut) throw failed(TOO_LONG)
-            // Not permitted to start, as in an untrusted project: say that, not that the program is missing.
-            result.refusal?.let { throw failed(it) }
-            return result
-        }
-    }
+        if (result.succeeded) emptyList() else texProblems(result.stdout, job.context.ownPreamble, job.context.rootFile)
 
     companion object {
         private const val PICTURE = "acadus-tikz-picture.tex"
@@ -325,15 +217,8 @@ class TikzPreviewService(
         private const val DUMP = "acadus-tikz-dump.tex"
         private const val JOB = "acadus-tikz-preview"
         private const val TIME_LIMIT_MS = 60_000L
-        private const val TOO_LONG = "TeX took too long and was stopped."
         private const val LOG_TAIL = 6000
-        private const val KEPT_FORMATS = 8
         private val STANDALONE_CLASS = Regex("""(\\documentclass\s*(?:\[[^\]]*\])?\s*)\{standalone\}""")
-        private val MAGIC = Regex("""%\s*!TEX\s+(?:TS-)?program\s*=\s*(lualatex|xelatex)""", RegexOption.IGNORE_CASE)
-        private val NEEDS_LUA = Regex(
-            """\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\b(fontspec|unicode-math|polyglossia|luacode|luatexbase)\b|\\directlua|\\usetikzlibrary\s*\{[^}]*graphdrawing""",
-        )
-
         /** Packages that change how a picture looks, kept in the standalone export. Layout and venue packages are not. */
         private val STANDALONE_PACKAGES = Regex(
             """amsmath|amssymb|amsfonts|mathtools|bm|bbm|dsfont|xcolor|color|graphicx|tikz[\w-]*|pgf[\w-]*|fontenc|inputenc|times|helvet|courier|mathptmx|newtxtext|newtxmath|libertine|lmodern|siunitx|nicefrac|array|multirow|booktabs|fontspec|unicode-math""",
@@ -362,42 +247,20 @@ class TikzPreviewService(
             )
         ).joinToString("\n")
 
-        private val LOCATED = Regex("""^(.*?\.(?:tex|sty|cls|def|cfg|code\.tex|tikz)):(\d+): (.*)$""")
-        private val BARE = Regex("""^! (.*)$""")
-        private val FATAL = Regex("""^ ?==> Fatal error|^Emergency stop""")
-
         /** The errors of a TeX run made with `-file-line-error`, with the document's line numbers. */
-        fun texProblems(output: String, ownPreamble: Boolean, rootFile: Path?): List<TikzProblem> {
-            val lines = output.lines()
-            val problems = mutableListOf<TikzProblem>()
-            val seen = mutableSetOf<Pair<Int?, String>>()
-            var i = 0
-            while (i < lines.size && problems.size < 5) {
-                val index = i++
-                val located = LOCATED.find(lines[index])
-                val bare = if (located == null) BARE.find(lines[index]) else null
-                if (located == null && bare == null) continue
-                var message = (located?.groupValues?.get(3) ?: bare!!.groupValues[1]).trim()
-                if (FATAL.containsMatchIn(message) && problems.isNotEmpty()) continue
-                if (message == "Undefined control sequence.") {
-                    val at = lines.subList(index + 1, minOf(lines.size, index + 12)).firstOrNull { Regex("""^l\.\d+ """).containsMatchIn(it) }
-                    val command = at?.let { Regex("""(\\[A-Za-z@]+)\s*$""").find(it)?.groupValues?.get(1) }
-                    if (command != null) message = "Undefined control sequence $command."
+        fun texProblems(output: String, ownPreamble: Boolean, rootFile: Path?): List<TikzProblem> =
+            TexRun.texErrors(output) { name, line, message, _ ->
+                when (name) {
+                    PICTURE, DEFINITIONS -> TikzProblem(message, line)
+                    PREAMBLE, DUMP -> when {
+                        ownPreamble -> TikzProblem(message, line)
+                        rootFile != null -> TikzProblem("In the preamble of ${rootFile.fileName}: $message")
+                        else -> TikzProblem(message)
+                    }
+                    "$JOB.tex" -> TikzProblem(message)
+                    else -> TikzProblem("In $name, line $line: $message")
                 }
-                var line: Int? = null
-                if (located != null) {
-                    val name = located.groupValues[1].replace('\\', '/').substringAfterLast('/')
-                    val number = located.groupValues[2].toIntOrNull()
-                    if (name == PICTURE || name == DEFINITIONS) line = number
-                    else if (name == PREAMBLE || name == DUMP) {
-                        if (ownPreamble) line = number
-                        else if (rootFile != null) message = "In the preamble of ${rootFile.fileName}: $message"
-                    } else if (name != "$JOB.tex") message = "In $name, line $number: $message"
-                }
-                if (seen.add(line to message)) problems.add(TikzProblem(message, line))
             }
-            return problems
-        }
 
         /** A `.tex` file that compiles the picture on its own, with the styles and macros it takes from the paper. */
         private fun standalone(job: Job): String {

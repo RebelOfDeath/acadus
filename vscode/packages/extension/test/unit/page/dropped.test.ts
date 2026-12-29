@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { useTempProjects } from '@acadus/core/testing/vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resolveDropped } from '../../../src/tikz/dropped';
+import { resolveDropped } from '../../../src/page/dropped';
 
 const projects = useTempProjects();
 

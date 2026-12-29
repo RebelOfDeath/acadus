@@ -436,13 +436,25 @@ function versionNumber(version: YamlValue | undefined): number | null {
 }
 
 /**
+ * The last manifest text and its document. Every rebuild of the graph reads the manifest again, mostly unchanged, and
+ * reading the YAML of a large one takes far longer than the rest. The parser copies each value it takes from the
+ * document, so no caller can change it.
+ */
+let last: { content: string; doc: YamlValue } | undefined;
+
+function loadManifestYaml(content: string): YamlValue {
+  if (last?.content !== content) last = { content, doc: loadYaml(content) };
+  return last.doc;
+}
+
+/**
  * Parse manifest text. `sourcePath` is recorded on every problem. Never throws for a manifest that is
  * readable YAML; a document that is not a mapping, or YAML that does not parse, throws
  * {@link YamlSyntaxError} (the caller reports "Failed to read manifest").
  */
 export function parseManifestYaml(content: string, sourcePath: string): ManifestParseResult {
   const problems: Problems = [];
-  const doc = loadYaml(content);
+  const doc = loadManifestYaml(content);
   if (doc === null) return { producers: [], problems };
   if (!isYamlMap(doc)) {
     throw new YamlSyntaxError('the manifest must be a YAML mapping');

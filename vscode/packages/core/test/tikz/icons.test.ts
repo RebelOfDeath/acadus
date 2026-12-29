@@ -9,6 +9,7 @@ import {
   readIconSet,
   registerLatexServices,
   registerTikzServices,
+  registerSlidesServices,
   type TikzEngine,
   TikzEngineKey,
   TikzIconServiceKey,
@@ -54,14 +55,25 @@ const FILE = [
   '',
 ].join('\n');
 
+const TALK = [
+  '\\documentclass{beamer}',
+  '\\begin{document}',
+  '\\begin{frame}{One}',
+  '  \\includegraphics[width=2cm]{a.png}',
+  '\\end{frame}',
+  '\\end{document}',
+  '',
+].join('\n');
+
 function setup(answers: Record<string, unknown> = ONLINE) {
   const http = fakeHttp(answers);
   const env = createToolboxEnv({
-    files: { '/project/main.tex': FILE },
+    files: { '/project/main.tex': FILE, '/project/talk.tex': TALK },
     handlers: TOOL_HANDLERS,
     registrations: [
       registerLatexServices,
       registerTikzServices,
+      registerSlidesServices,
       (registry) => {
         registry.register(IconHttpKey, () => http);
         registry.register(TikzEngineKey, () => ({
@@ -228,5 +240,48 @@ describe('the icon tools', () => {
     expect((await add({ icon: 'lucide:database', color: 'a}\\input{x' })).text).toContain(
       '`color` is a color name',
     );
+  });
+});
+
+describe('icons on a slide', () => {
+  const edit = async (env: ReturnType<typeof setup>['env'], ...operations: unknown[]) => {
+    const answer = await env.toolbox.call('acadus_slides_edit', { file: 'talk.tex', operations });
+    return { answer, text: await env.platform.documents.readText('/project/talk.tex') };
+  };
+  const mail = { kind: 'icon', icon: 'lucide:database', width: 2, color: 'red' };
+
+  it('are inserted, and take the place of a picture', async () => {
+    const { env, service } = setup();
+    await service.setOnline(true);
+    const { answer, text } = await edit(
+      env,
+      { op: 'setIcon', element: '0/0', icon: 'tabler:database' },
+      { op: 'insertElement', slide: 0, content: mail },
+    );
+    expect(answer.isError, answer.text).toBeFalsy();
+    expect(text).toContain('\\usepackage{tikz}');
+    expect(text).not.toContain('includegraphics');
+    expect(text).toContain(
+      'color=structure.fg] % Icon tabler:database (Tabler Icons, MIT license)',
+    );
+    expect(text).toContain('color=red] % Icon lucide:database (Lucide, ISC license)');
+    expect(text).toContain('minimum width=2cm');
+  });
+
+  it('refuse an unknown icon, a bad size and a color that could be LaTeX', async () => {
+    const { env, service } = setup();
+    await service.setOnline(true);
+    for (const [change, reason] of [
+      [{ icon: 'lucide:gone' }, 'there is no icon lucide:gone'],
+      [{ icon: '' }, 'it needs `icon`'],
+      [{ width: 0 }, 'size of the icon in cm'],
+      [{ color: 'red] \\input{x}' }, '`color` is a color'],
+    ] as const) {
+      const operation = { op: 'insertElement', slide: 0, content: { ...mail, ...change } };
+      const { answer, text } = await edit(env, operation);
+      expect(answer.text).toContain('Operation 1 (insertElement) was refused');
+      expect(answer.text).toContain(reason);
+      expect(text).toBe(TALK);
+    }
   });
 });

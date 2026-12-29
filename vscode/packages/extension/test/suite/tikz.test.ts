@@ -163,8 +163,12 @@ describe('the TikZ diagram editor', () => {
 
     // The text editor is closed: a change still reaches the document. Closing with unsaved changes would ask.
     await (await vscode.workspace.openTextDocument(paper)).save();
-    await vscode.window.showTextDocument(paper, { viewColumn: vscode.ViewColumn.One });
-    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    // Its tab is closed by name, since the panel can have the focus.
+    const isPaper = (tab: vscode.Tab) =>
+      tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === paper.toString();
+    const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter(isPaper);
+    assert.equal(tabs.length, 1);
+    await vscode.window.tabGroups.close(tabs);
     await change(paper, 'panel', 'Changed', 'Unattended');
     await waitFor(() => textOf(paper).includes('{Unattended}'), 10_000);
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');

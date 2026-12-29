@@ -5,6 +5,8 @@ import { TexFilesKey } from './TexFiles';
 
 const TEX_ROOT_MAGIC = /%\s*!TEX\s+root\s*=\s*(.+)/i;
 const DOCUMENT_CLASS = /\\documentclass/;
+/** A deck of slides: a document of its own beside the manuscript, for example `slides/talk.tex`. */
+const DECK_CLASS = /^[^%\n]*\\documentclass\s*(?:\[[^\]]*\])?\s*\{beamer\}/m;
 /** `\input{p}`, `\include{p}` and `\subfile{p}`. */
 const INPUT_PATTERN = /\\(?:input|include|subfile)\s*\{([^}]+)\}/g;
 /** `\import{dir}{file}` and `\subimport{dir}{file}`. */
@@ -60,14 +62,23 @@ export class LaTeXProjectService {
   /**
    * The manuscript's root document, which compiles, citation checks and the `.bib` lookup use. An explicit
    * root document setting wins, since it exists for projects where detection picks the wrong file; then a
-   * `% !TEX root` magic comment, then the first file with `\documentclass`.
+   * `% !TEX root` magic comment, then the first file with `\documentclass`. A Beamer deck counts only when
+   * there is nothing else, so that a talk beside the paper does not take its place.
    */
   async findRootDocument(): Promise<string | undefined> {
     const configured = await this.configuredRootDocument();
     if (configured !== undefined) return configured;
     const fromMagic = await this.findByMagicComment();
-    if (fromMagic !== undefined) return fromMagic;
-    return await this.findByDocumentClass();
+    if (fromMagic !== undefined && !(await this.isDeck(fromMagic))) return fromMagic;
+    const fromClass = await this.findByDocumentClass();
+    return fromMagic !== undefined && (fromClass === undefined || (await this.isDeck(fromClass)))
+      ? fromMagic
+      : fromClass;
+  }
+
+  /** Whether a file is a Beamer deck with a preamble of its own. */
+  async isDeck(file: string): Promise<boolean> {
+    return DECK_CLASS.test(await this.read(file));
   }
 
   async isLaTeXProject(): Promise<boolean> {
@@ -76,7 +87,7 @@ export class LaTeXProjectService {
 
   /**
    * The root document of the PDF a `.tex` file belongs to. In order: the file's own `% !TEX root` comment
-   * when its target exists; the configured root document; the first file with `\documentclass` whose
+   * when its target exists; the file itself when it is a Beamer deck; the configured root document; the first file with `\documentclass` whose
    * include closure contains the file; the file itself when it has `\documentclass`; else `undefined`.
    */
   async resolveRootFor(file: string): Promise<string | undefined> {
@@ -87,6 +98,7 @@ export class LaTeXProjectService {
       const resolved = await this.findRelative(path.dirname(file), (magic[1] as string).trim());
       if (resolved !== undefined && (await this.isFile(resolved))) return resolved;
     }
+    if (DECK_CLASS.test(content)) return file;
 
     const configured = await this.configuredRootDocument();
     if (configured !== undefined) return configured;
@@ -184,10 +196,14 @@ export class LaTeXProjectService {
   }
 
   private async findByDocumentClass(): Promise<string | undefined> {
+    let deck: string | undefined;
     for (const file of await this.texFiles.all()) {
-      if (DOCUMENT_CLASS.test(await this.read(file))) return file;
+      const content = await this.read(file);
+      if (!DOCUMENT_CLASS.test(content)) continue;
+      if (!DECK_CLASS.test(content)) return file;
+      deck ??= file;
     }
-    return undefined;
+    return deck;
   }
 }
 

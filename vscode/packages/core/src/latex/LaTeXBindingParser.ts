@@ -28,8 +28,9 @@ import { TexFilesKey } from './TexFiles';
  */
 
 const FIGURE_COMMENT = /%\s*acadus:figure\s+id=([A-Za-z0-9_]+)/g;
-const INCLUDEGRAPHICS_WITH_OPTS = /\\includegraphics\s*\[([^\]]*)\]\s*\{([^}]+)\}/g;
-const INCLUDEGRAPHICS_NO_OPTS = /\\includegraphics\s*\{([^}]+)\}/g;
+// Slides may say on which steps an image shows: `\includegraphics<2->`.
+const INCLUDEGRAPHICS_WITH_OPTS = /\\includegraphics\s*(?:<[^<>]*>\s*)?\[([^\]]*)\]\s*\{([^}]+)\}/g;
+const INCLUDEGRAPHICS_NO_OPTS = /\\includegraphics\s*(?:<[^<>]*>\s*)?\{([^}]+)\}/g;
 const ACADUS_OPT_KEY = /acadus\s*=\s*([A-Za-z0-9_]+)/;
 const VALUE_MACRO = /\\acadusvalue\s*\{([A-Za-z0-9_]+)\}/g;
 const VERBATIM_ENV = /\\begin\{(verbatim|lstlisting|minted)\}.*?\\end\{\1\}/gs;

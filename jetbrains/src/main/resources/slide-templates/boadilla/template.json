@@ -1,0 +1,10 @@
+{
+  "name": "Boadilla",
+  "description": "Light, with a narrow footer for author, title and page. Leaves most of the slide to the content.",
+  "packages": [
+    {
+      "file": "beamerthemeBoadilla.sty",
+      "package": "beamer"
+    }
+  ]
+}

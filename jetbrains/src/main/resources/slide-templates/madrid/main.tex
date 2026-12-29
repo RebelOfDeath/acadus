@@ -1,0 +1,77 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+% acadus:theme begin
+\usetheme{Madrid}
+\setbeamertemplate{navigation symbols}{}
+% acadus:theme end
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{acadus}
+
+\title{Title of the talk}
+\subtitle{One line that says what it is about}
+\author{Your Name}
+\institute{Your Institute}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+\section{Problem}
+
+\begin{frame}{State the problem in one sentence}
+  \begin{itemize}
+    \item<1-> Who has the problem, and when
+    \item<2-> What people do about it today
+    \item<3-> What is still missing
+  \end{itemize}
+\end{frame}
+
+\section{Approach}
+
+\begin{frame}{Show the idea before the details}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      Say in a few words how the approach works.
+      Put a figure on the other side.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Main idea}
+        One sentence that people remember.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Results}
+
+\begin{frame}{Put the finding in the title}
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    Method & Accuracy & Time \\
+    \midrule
+    Baseline & 81.0 & 12 s \\
+    Ours & 84.5 & 9 s \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{What to take home}
+  \begin{enumerate}
+    \item The main result
+    \item What it means for the audience
+    \item Where to find the paper and the code
+  \end{enumerate}
+\end{frame}
+
+\end{document}

@@ -16,6 +16,9 @@ Its diagram editor shows a `tikzpicture` on a canvas and writes changes back int
 [Diagrams](https://acadus.io/docs/diagrams.html)). The engine of the editor comes from
 [TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik Peters, MIT License.
 
+Its slide editor shows a Beamer deck as slides and writes changes back into the `.tex` file (see
+[Slides](https://acadus.io/docs/slides.html)).
+
 ## Install
 
 The plugin installs in IntelliJ-based IDEs on the 2025.3 to 2026.3 builds: IntelliJ IDEA, PyCharm, CLion,

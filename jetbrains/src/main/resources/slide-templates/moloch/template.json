@@ -1,0 +1,10 @@
+{
+  "name": "Moloch",
+  "description": "A maintained continuation of Metropolis, with the same calm look.",
+  "packages": [
+    {
+      "file": "beamerthememoloch.sty",
+      "package": "moloch"
+    }
+  ]
+}

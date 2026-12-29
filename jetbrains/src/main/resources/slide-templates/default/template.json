@@ -1,0 +1,10 @@
+{
+  "name": "Plain",
+  "description": "White slides without decoration. A good start for a design of your own.",
+  "packages": [
+    {
+      "file": "beamerthemedefault.sty",
+      "package": "beamer"
+    }
+  ]
+}

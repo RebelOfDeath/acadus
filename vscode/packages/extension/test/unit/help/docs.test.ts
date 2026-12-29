@@ -54,6 +54,7 @@ describe('help topics (XC-27)', () => {
       'quickstart',
       'concepts',
       'diagrams',
+      'slides',
       'manuscript',
       'experiments',
       'literature',

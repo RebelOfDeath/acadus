@@ -78,6 +78,8 @@ const CONTEXT_KEYS = new Set([
   'acadus.caretOnIncludegraphics',
   'acadus.caretOnBinding',
   'acadus.bibConflicts',
+  'acadus.beamerDeck',
+  'acadus.slidesTyping',
 ]);
 
 describe('generated parts of package.json', () => {

@@ -51,6 +51,17 @@ export const TIKZ_DIAGRAMS_SKILL: AcadusSkill = {
   license: null,
 };
 
+export const SLIDES_SKILL: AcadusSkill = {
+  id: 'slides',
+  displayName: 'Slides',
+  summary:
+    'Makes and improves a talk as a Beamer deck with the values and figures of the paper, using the ' +
+    'Acadus slide tools of the VS Code extension and the acadus command line.',
+  sourceName: null,
+  sourceUrl: null,
+  license: null,
+};
+
 export const PLAIN_WRITING_SKILL: AcadusSkill = {
   id: 'plain-writing',
   displayName: 'Plain Writing',
@@ -89,6 +100,7 @@ export const ACADUS_SKILLS: readonly AcadusSkill[] = [
   LATEX_ADVICE_SKILL,
   FIGURE_OPTIONS_SKILL,
   TIKZ_DIAGRAMS_SKILL,
+  SLIDES_SKILL,
   PLAIN_WRITING_SKILL,
   STYLE_COUNTS_SKILL,
   CITATIONS_SKILL,

@@ -4,6 +4,17 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Seven tools for Beamer decks: `acadus_slides_list`, `acadus_slides_inspect`, `acadus_slides_edit`, `acadus_slides_render`, `acadus_slides_create`, `acadus_slides_templates` and `acadus_slides_export`. `acadus mcp` now serves 81 tools, and 87 with `@acadus-io/tikz`. Rendering and exporting need TeX, and pictures need `pdftocairo` or Ghostscript.
+- `acadus_list_skills` and `acadus_install_skill` offer the skill `slides`.
+
+### Changed
+
+- A Beamer deck beside the manuscript is a document of its own: it is not taken for the root document, and it compiles by itself.
+
 ## [3.3.0] - 2026-12-27
 
 ### Added

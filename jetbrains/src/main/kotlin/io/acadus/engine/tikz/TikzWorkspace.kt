@@ -7,6 +7,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.util.UUID
 
 /**
  * What the host logic of the diagram editor takes from the project. The IDE implementation is
@@ -30,6 +31,10 @@ interface TikzWorkspace {
 
     /** The generated values of `\acadusvalue` for a picture compiled in [rootDir]: id to value, and the file's text. */
     fun values(rootDir: Path): Pair<Map<String, String>, String>
+
+    /** Where the generated values may be read from in a compile that runs in [rootDir]. */
+    fun valuesFiles(rootDir: Path): List<Path> =
+        listOf(rootDir.resolve("acadus-values.tex"), rootDir.resolve("../acadus-values.tex").normalize())
 
     /** `lualatex` or `xelatex` when the LaTeX settings ask for it. */
     fun unicodeEngine(): String?
@@ -64,9 +69,10 @@ internal object TikzIo {
 
     fun writeAtomic(file: Path, data: ByteArray) {
         Files.createDirectories(file.parent)
-        val partial = Files.createTempFile(file.parent, file.fileName.toString(), ".tmp")
+        // Not `createTempFile`, whose files only their owner can read: an export is there to be shared.
+        val partial = file.resolveSibling("${file.fileName}.${UUID.randomUUID()}.tmp")
         try {
-            Files.write(partial, data)
+            Files.write(partial, data, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
             Files.move(partial, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally {
             Files.deleteIfExists(partial)

@@ -30,6 +30,7 @@ choose.
 | `papers` | Ask my papers | Ask where the knowledge base goes (`literature/` by default), then call `acadus_kb_create`, or `acadus_kb_link` for one the person has. |
 | `experiments` | Run experiments | Run `acadus setup experiments`, then use the `acadus-exp` skill when it is installed. |
 | `overleaf` | Sync with Overleaf | Ask for the project's git link, then call `acadus_overleaf_connect`. The person stores the git token themselves; never ask for it in the chat. |
+| `slides` | Make slides | Use the `slides` skill. |
 | `pdf` | Compile and preview the PDF | Call `acadus_compile_manuscript`. |
 | `zotero` | Add references from Zotero | Call `acadus_zotero_search`, then `acadus_bib_add_references`. |
 | `rewrites` | Reword claims that are no longer true | Follow `$acadus:regenerate`. |

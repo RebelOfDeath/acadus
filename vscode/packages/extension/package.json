@@ -602,6 +602,33 @@
         }
       },
       {
+        "title": "Slide Editor",
+        "order": 16,
+        "properties": {
+          "acadus.slides.codeLens": {
+            "type": "boolean",
+            "default": true,
+            "scope": "resource",
+            "markdownDescription": "Show `Edit slides` above each slide of a Beamer presentation."
+          },
+          "acadus.slides.snap": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Snap to the margins of the slide and to other elements in the slide editor."
+          },
+          "acadus.slides.grid": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Show the grid in the slide editor."
+          },
+          "acadus.slides.notes": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Show the speaker notes below the slide in the slide editor."
+          }
+        }
+      },
+      {
         "title": "Diagram Editor",
         "order": 15,
         "properties": {
@@ -1346,6 +1373,38 @@
         "category": "Acadus"
       },
       {
+        "command": "acadus.slides.edit",
+        "title": "Edit Slides",
+        "category": "Acadus",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "acadus.slides.new",
+        "title": "New Presentation",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.slides.exportPowerPoint",
+        "title": "Export Slides to PowerPoint",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.slides.exportPdf",
+        "title": "Export Slides to PDF",
+        "category": "Acadus"
+      },
+      {
+        "command": "acadus.slides.present",
+        "title": "Present Slides",
+        "category": "Acadus",
+        "icon": "$(play)"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "title": "Slide Editor Key",
+        "category": "Acadus"
+      },
+      {
         "command": "acadus.tikz.edit",
         "title": "Edit TikZ Diagram",
         "category": "Acadus",
@@ -1843,6 +1902,30 @@
           "when": "workspaceFolderCount > 0"
         },
         {
+          "command": "acadus.slides.edit",
+          "when": "acadus.beamerDeck"
+        },
+        {
+          "command": "acadus.slides.exportPowerPoint",
+          "when": "acadus.beamerDeck || activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel'"
+        },
+        {
+          "command": "acadus.slides.exportPdf",
+          "when": "acadus.beamerDeck || activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel'"
+        },
+        {
+          "command": "acadus.slides.present",
+          "when": "acadus.beamerDeck || activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel'"
+        },
+        {
+          "command": "acadus.slides.new",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "acadus.slides.keyHandled",
+          "when": "false"
+        },
+        {
           "command": "acadus.tikz.edit",
           "when": "resourceExtname == .tikz || editorLangId == latex"
         },
@@ -2054,6 +2137,26 @@
           "group": "acadus@6"
         },
         {
+          "command": "acadus.slides.edit",
+          "when": "editorLangId == latex && acadus.beamerDeck",
+          "group": "1_acadus_slides@1"
+        },
+        {
+          "command": "acadus.slides.present",
+          "when": "editorLangId == latex && acadus.beamerDeck",
+          "group": "1_acadus_slides@2"
+        },
+        {
+          "command": "acadus.slides.exportPowerPoint",
+          "when": "editorLangId == latex && acadus.beamerDeck",
+          "group": "1_acadus_slides@3"
+        },
+        {
+          "command": "acadus.slides.exportPdf",
+          "when": "editorLangId == latex && acadus.beamerDeck",
+          "group": "1_acadus_slides@4"
+        },
+        {
           "command": "acadus.tikz.edit",
           "when": "resourceExtname == .tikz || editorLangId == latex",
           "group": "1_acadus_tikz@1"
@@ -2116,6 +2219,26 @@
           "group": "navigation@5"
         },
         {
+          "command": "acadus.slides.edit",
+          "when": "editorLangId == latex && acadus.beamerDeck && !activeCustomEditorId",
+          "group": "navigation@7"
+        },
+        {
+          "command": "acadus.slides.present",
+          "when": "activeCustomEditorId == 'acadus.slideEditor'",
+          "group": "1_acadus_slides@1"
+        },
+        {
+          "command": "acadus.slides.exportPowerPoint",
+          "when": "activeCustomEditorId == 'acadus.slideEditor'",
+          "group": "1_acadus_slides@2"
+        },
+        {
+          "command": "acadus.slides.exportPdf",
+          "when": "activeCustomEditorId == 'acadus.slideEditor'",
+          "group": "1_acadus_slides@3"
+        },
+        {
           "command": "acadus.tikz.edit",
           "when": "resourceExtname == .tikz || editorLangId == latex",
           "group": "navigation@6"
@@ -2163,6 +2286,11 @@
           "command": "acadus.pdf.open",
           "when": "resourceExtname == .pdf",
           "group": "navigation@5"
+        },
+        {
+          "command": "acadus.slides.new",
+          "when": "explorerResourceIsFolder",
+          "group": "2_acadus_slides@1"
         },
         {
           "command": "acadus.tikz.edit",
@@ -2533,6 +2661,108 @@
         "when": "activeWebviewPanelId == 'acadus.review'"
       },
       {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+z",
+        "mac": "cmd+z",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+shift+z",
+        "mac": "cmd+shift+z",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+y",
+        "mac": "cmd+y",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+a",
+        "mac": "cmd+a",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+d",
+        "mac": "cmd+d",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+m",
+        "mac": "cmd+m",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+0",
+        "mac": "cmd+0",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+=",
+        "mac": "cmd+=",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+shift+=",
+        "mac": "cmd+shift+=",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+-",
+        "mac": "cmd+-",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+[",
+        "mac": "cmd+[",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+]",
+        "mac": "cmd+]",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+shift+[",
+        "mac": "cmd+shift+[",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+shift+]",
+        "mac": "cmd+shift+]",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+b",
+        "mac": "cmd+b",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus && acadus.slidesTyping"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+i",
+        "mac": "cmd+i",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus && acadus.slidesTyping"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "key": "ctrl+u",
+        "mac": "cmd+u",
+        "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus && acadus.slidesTyping"
+      },
+      {
         "command": "acadus.tikz.keyHandled",
         "key": "ctrl+z",
         "mac": "cmd+z",
@@ -2695,7 +2925,7 @@
           {
             "id": "acadus.step.more",
             "title": "Also available",
-            "description": "[Compile and preview the PDF](command:acadus.setup?%5B%22pdf%22%5D). See the PDF next to the .tex file, with search in both directions.\n[Add references from Zotero](command:acadus.setup?%5B%22zotero%22%5D). Search the Zotero app on this computer and add entries to the .bib file.\n[Reword claims that are no longer true](command:acadus.setup?%5B%22rewrites%22%5D). When a new number breaks a rule, an AI model proposes new wording and you approve or discard it.\n[Check that the text still holds](command:acadus.setup?%5B%22rules%22%5D). A rule on a sentence, such as \"ours is better than the baseline\", is checked against the results.\n[Comment on the paper](command:acadus.setup?%5B%22comments%22%5D). Comment on the text in the editor, reply to co-authors and agents, and commit the threads with the paper.\n[Move to another venue template](command:acadus.setup?%5B%22template%22%5D). Change the manuscript to the style of another venue and review each change.\n[Check before submitting](command:acadus.setup?%5B%22submission%22%5D). Test the manuscript against a venue's rules: pages, margins, anonymity, references and leftovers.\n[Work out ideas and plans](command:acadus.setup?%5B%22ideas%22%5D). Ground an idea in your papers, plan the experiment and follow it to a result.\n[Let coding agents use Acadus](command:acadus.setup?%5B%22agents%22%5D). Give Claude Code, Codex and other agents the Acadus tools for this folder.",
+            "description": "[Make slides](command:acadus.setup?%5B%22slides%22%5D). Edit a Beamer talk on the slide itself, with the numbers and figures of the paper, and export it to PowerPoint.\n[Compile and preview the PDF](command:acadus.setup?%5B%22pdf%22%5D). See the PDF next to the .tex file, with search in both directions.\n[Add references from Zotero](command:acadus.setup?%5B%22zotero%22%5D). Search the Zotero app on this computer and add entries to the .bib file.\n[Reword claims that are no longer true](command:acadus.setup?%5B%22rewrites%22%5D). When a new number breaks a rule, an AI model proposes new wording and you approve or discard it.\n[Check that the text still holds](command:acadus.setup?%5B%22rules%22%5D). A rule on a sentence, such as \"ours is better than the baseline\", is checked against the results.\n[Comment on the paper](command:acadus.setup?%5B%22comments%22%5D). Comment on the text in the editor, reply to co-authors and agents, and commit the threads with the paper.\n[Move to another venue template](command:acadus.setup?%5B%22template%22%5D). Change the manuscript to the style of another venue and review each change.\n[Check before submitting](command:acadus.setup?%5B%22submission%22%5D). Test the manuscript against a venue's rules: pages, margins, anonymity, references and leftovers.\n[Work out ideas and plans](command:acadus.setup?%5B%22ideas%22%5D). Ground an idea in your papers, plan the experiment and follow it to a result.\n[Let coding agents use Acadus](command:acadus.setup?%5B%22agents%22%5D). Give Claude Code, Codex and other agents the Acadus tools for this folder.",
             "media": {
               "markdown": "media/walkthrough/more.md"
             },
@@ -2737,6 +2967,16 @@
         "selector": [
           {
             "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "acadus.slideEditor",
+        "displayName": "Acadus Slide Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.tex"
           }
         ],
         "priority": "option"

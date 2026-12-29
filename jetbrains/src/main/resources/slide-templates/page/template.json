@@ -1,0 +1,10 @@
+{
+  "name": "Page",
+  "description": "White, with a dark blue title over a thin line and the page number in the corner. Made with plain Beamer commands.",
+  "packages": [
+    {
+      "file": "beamerthemedefault.sty",
+      "package": "beamer"
+    }
+  ]
+}

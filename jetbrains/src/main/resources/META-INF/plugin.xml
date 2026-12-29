@@ -88,6 +88,11 @@
         <fileEditorProvider implementation="io.acadus.ui.tikz.TikzDiagramEditorProvider"/>
         <codeInsight.lineMarkerProvider language="" implementationClass="io.acadus.ui.tikz.TikzLineMarkerProvider"/>
 
+        <!-- The slide editor: an editor tab beside a Beamer deck, and a gutter icon at each frame -->
+        <fileEditorProvider implementation="io.acadus.ui.slides.SlideEditorProvider"/>
+        <fileIconProvider implementation="io.acadus.ui.slides.SlidesIconProvider"/>
+        <codeInsight.lineMarkerProvider language="" implementationClass="io.acadus.ui.slides.SlideLineMarkerProvider"/>
+
         <!-- DOC3: in-IDE help mapped to docs/ vault pages, rendered on GitHub -->
         <webHelpProvider implementation="io.acadus.settings.AcadusWebHelpProvider"/>
 
@@ -177,6 +182,10 @@
                     class="io.acadus.actions.tikz.NewTikzDiagramAction"
                     text="New TikZ Diagram…"
                     description="Create a .tikz file, input it at the caret, and open it on a canvas"/>
+            <action id="Acadus.Slides.Edit"
+                    class="io.acadus.actions.slides.EditSlidesAction"/>
+            <action id="Acadus.Slides.New"
+                    class="io.acadus.actions.slides.NewPresentationAction"/>
             <action id="Acadus.CheckText"
                     class="io.acadus.actions.CheckTextAction"/>
             <action id="Acadus.SuggestWording"
@@ -310,6 +319,7 @@
         <group id="Acadus.EditorPopupGroup" popup="false">
             <reference ref="Acadus.BindFigure"/>
             <reference ref="Acadus.Tikz.Edit"/>
+            <reference ref="Acadus.Slides.Edit"/>
             <reference ref="Acadus.CheckText"/>
             <reference ref="Acadus.CommentOnSelection"/>
             <separator/>
@@ -325,6 +335,7 @@
             <reference ref="Acadus.RegisterProducer"/>
             <reference ref="Acadus.KnowledgeBase.Add"/>
             <reference ref="Acadus.Tikz.Edit"/>
+            <reference ref="Acadus.Slides.Edit"/>
             <action id="Acadus.Trajectory.ShowForFile" text="Idea Trajectory"
                     description="Show the trajectory of the idea this plan, implementation record, or experiment is about"
                     class="io.acadus.actions.trajectory.ShowFileIdeaTrajectoryAction"/>

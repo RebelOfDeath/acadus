@@ -1,0 +1,10 @@
+{
+  "name": "Madrid",
+  "description": "Blue title bar and a footer with author, title and page. Common at conferences.",
+  "packages": [
+    {
+      "file": "beamerthemeMadrid.sty",
+      "package": "beamer"
+    }
+  ]
+}

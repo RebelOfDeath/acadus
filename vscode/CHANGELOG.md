@@ -4,6 +4,23 @@ All notable changes to the extension are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Slide editor.** **Acadus: Edit Slides** and the link **Edit slides** above each slide open a Beamer deck on a canvas beside its source. You move, resize and type on the slide, and every change is written into the `.tex` file. TeX draws the slides. Elements can appear step by step, tracked values update after a run, and a TikZ picture opens in the diagram editor.
+- **Components** in the slide editor: 38 ready-made parts of a talk, such as a timeline, a results table, a marked figure and two sides of a question, chosen from a count of 455 academic talks. They take the colors of the template. Agents insert them with `acadus_slides_edit`.
+- **Icons** in the slide editor: the search of the diagram editor over more than 75,000 open icons and logos, online or from offline packs. An icon takes the color of the template and can take the place of a picture. Agents use `insertElement` with an icon and `setIcon` of `acadus_slides_edit`.
+- **Acadus: New Presentation** makes a deck from one of ten templates or from your own. Templates of your own are kept in `.acadus/slide-templates` of the project or of your home folder, and the JetBrains plugin shows the same ones.
+- **Acadus: Export Slides to PowerPoint**, with text, lists, tables, captions, the line at the bottom and shapes that stay editable, or with a picture of each step. **Acadus: Export Slides to PDF** also makes a handout.
+- **Acadus: Present Slides** opens the talk in the browser, with a window for the notes, the next step and a timer.
+- Seven tools for agents, `acadus_slides_list`, `acadus_slides_inspect`, `acadus_slides_edit`, `acadus_slides_render`, `acadus_slides_create`, `acadus_slides_templates` and `acadus_slides_export`, and the skill **Slides** in the **Skill Registry**.
+
+### Changed
+
+- A Beamer deck beside the manuscript is a document of its own: it is not taken for the root document, and it compiles by itself.
+- An unchanged manifest is read once, so regenerating many producers of a large project takes less time.
+
 ## [3.3.0] - 2026-12-27
 
 ### Added

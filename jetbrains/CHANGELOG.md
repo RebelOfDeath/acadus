@@ -1,5 +1,25 @@
 # Acadus Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Slide editor.** **Edit Slides**, in the Acadus menu, the popup menus and the gutter of a Beamer file, opens the deck on a canvas beside its source. Every change is written to the `.tex` file as one undo step. Tracked values show with their freshness, and a run that writes new ones updates the slides. A deck can be exported to PowerPoint or PDF, presented in the browser, and its diagrams open in the diagram editor.
+- **Components** in the slide editor: 38 ready-made parts of a talk, such as a timeline, a results table, a marked figure and two sides of a question, in the colors of the template.
+- **Icons** in the slide editor: the search of the diagram editor over more than 75,000 open icons and logos, online or from offline packs. An icon takes the color of the template and can take the place of a picture.
+- **New Presentation** makes a deck from one of ten templates or from your own, which you save from a deck or add from a folder. They are kept in `.acadus/slide-templates` of the project or of your home folder, and the VS Code extension shows the same ones.
+- The **Skill Registry** offers the skill **Slides**, with which an agent makes a talk from the paper. Its tools are in the VS Code extension and the `acadus` command line.
+
+### Changed
+
+- A Beamer deck beside the manuscript is a document of its own: it is not taken for the root document, and it compiles by itself.
+- `\includegraphics<2->` is recognized when a figure is bound.
+
+### Fixed
+
+- Find Action (Ctrl+Shift+A, or Cmd+Shift+A on a Mac) and other shortcuts of the IDE with Shift work while the canvas of the diagram editor has the focus.
+- The page of the diagram editor answers the requests that the browser of PyCharm 2026.3 makes, which the plugin did not implement.
+
 ## [3.3.0] - 2026-12-27
 
 ### Added

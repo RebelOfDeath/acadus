@@ -66,13 +66,13 @@ object TikzTex {
         return out.toString()
     }
 
-    private class Command(val from: Int, val to: Int, val name: String)
+    internal class Command(val from: Int, val to: Int, val name: String)
 
     /**
      * Every control sequence outside comments and verbatim text, in order. [visit] returns an offset to jump
      * to, or null to go on after the command; returning -1 stops the walk.
      */
-    private fun commands(source: String, visit: (Command) -> Int?) {
+    internal fun commands(source: String, visit: (Command) -> Int?) {
         var at = 0
         while (at < source.length) {
             val c = source[at]
@@ -107,10 +107,18 @@ object TikzTex {
     private val ENVIRONMENT = Regex("""\s*\{\s*([A-Za-z*]+)\s*\}""")
 
     /** The environment name of `\begin` or `\end` at [command], and the offset after its brace. */
-    private fun environment(source: String, command: Command): Pair<String, Int>? {
+    internal fun environment(source: String, command: Command): Pair<String, Int>? {
         val window = source.substring(command.to, minOf(source.length, command.to + 80))
         val match = ENVIRONMENT.matchAt(window, 0) ?: return null
         return match.groupValues[1] to command.to + match.value.length
+    }
+
+    internal fun isVerbatim(name: String) = name in VERBATIM_ENVIRONMENTS
+
+    /** Where the text of the verbatim environment that [begin] opens ends. */
+    internal fun verbatimEnd(source: String, begin: Pair<String, Int>): Int {
+        val end = source.indexOf("\\end{${begin.first}}", begin.second)
+        return if (end < 0) source.length else end
     }
 
     private fun lineOf(source: String, offset: Int): Int {
@@ -135,9 +143,8 @@ object TikzTex {
             var jump: Int? = null
             if (token.name == "\\begin" || token.name == "\\end") {
                 val env = environment(source, token)
-                if (env != null && token.name == "\\begin" && env.first in VERBATIM_ENVIRONMENTS) {
-                    val end = source.indexOf("\\end{${env.first}}", env.second)
-                    jump = if (end < 0) source.length else end
+                if (env != null && token.name == "\\begin" && isVerbatim(env.first)) {
+                    jump = verbatimEnd(source, env)
                 } else if (env != null && env.first in PICTURE_ENVIRONMENTS) {
                     if (token.name == "\\begin") {
                         if (beginFrom < 0) {
@@ -324,7 +331,7 @@ object TikzTex {
         }
     }
 
-    private val GRAPHICS = Regex("""\\(?:includegraphics\*?|pgfimage)\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}""")
+    private val GRAPHICS = Regex("""\\(?:includegraphics\*?|pgfimage)\s*(?:<[^<>]*>\s*)?(?:\[[^\]]*\]\s*)*\{([^{}]*)\}""")
 
     /** The names `\includegraphics` and `\pgfimage` are given, as written, in order and without repeats. */
     fun graphicsNames(source: String): List<String> =

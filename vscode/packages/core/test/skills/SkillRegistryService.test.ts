@@ -101,6 +101,7 @@ describe('SkillRegistryService', () => {
       'latex-advice',
       'figure-options',
       'tikz-diagrams',
+      'slides',
       'plain-writing',
       'style-counts',
       'citations',

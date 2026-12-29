@@ -7,9 +7,9 @@ function tools(context: ToolContext): TikzTools {
 }
 
 /** Online icon search is off until the person turns it on, so an agent asks for each use before that. */
-const ICONS_ONLINE = [
+export const ICONS_ONLINE = [
   'Acadus: search icons online',
-  'An AI agent wants to look up icons at api.iconify.design. The search words are sent there. Turn on online icons in the Icons tab of the diagram editor to stop being asked.',
+  'An AI agent wants to look up icons at api.iconify.design. The search words are sent there. Turn on online search in the icon library of the diagram or slide editor to stop being asked.',
 ] as const;
 
 /**

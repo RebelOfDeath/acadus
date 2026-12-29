@@ -7,7 +7,7 @@ import type { AcadusWorkspace } from '../../contracts/workspace';
 import { shouldEnterDirectory } from '../../latex/TexFiles';
 import { relativize, resolveInProject } from '../../ops/support';
 import { MAX_IMAGE_BYTES, TikzGraphicsServiceKey } from '../TikzGraphicsService';
-import { type FoundIcon, TikzIconServiceKey } from '../TikzIconService';
+import { TikzIconServiceKey } from '../TikzIconService';
 import { TikzContextServiceKey, type TikzContext } from '../TikzContextService';
 import { TikzPreviewServiceKey } from '../TikzPreviewService';
 import {
@@ -20,6 +20,7 @@ import {
 import { lineChanges } from './diff';
 import { TikzEngineKey, type TikzEngine } from './engine';
 import { findIcons } from './icons';
+import { loadIcons } from './loadIcons';
 import { Editing, type Operation, Refused } from './operations';
 import { findingKey, findingsOf, measures, Picture, reported, toCm } from './picture';
 
@@ -254,7 +255,16 @@ export class TikzTools {
     const elementsBefore = new Map(picture.description.elements.map((e) => [e.id, reported(e)]));
     const librariesBefore = new Set(picture.snapshot.semantic.scene.requiredTikzLibraries);
 
-    const editing = new Editing(picture, await this.icons(operations, confirmOnline));
+    const editing = new Editing(
+      picture,
+      await loadIcons(
+        this.workspace,
+        operations.flatMap((o) =>
+          o.op === 'addIcon' && typeof o.icon === 'string' ? [o.icon.trim()] : [],
+        ),
+        confirmOnline,
+      ),
+    );
     for (const [position, operation] of operations.entries()) {
       try {
         await editing.apply(operation);
@@ -321,36 +331,6 @@ export class TikzTools {
     };
   }
 
-  /** The icons that operations name. One that is not known here is fetched when the person allows it. */
-  private async icons(
-    operations: readonly Operation[],
-    confirmOnline: () => Promise<void>,
-  ): Promise<Map<string, FoundIcon>> {
-    const service = this.workspace.get(TikzIconServiceKey);
-    const out = new Map<string, FoundIcon>();
-    const wanted = operations.flatMap((o) =>
-      o.op === 'addIcon' && typeof o.icon === 'string' ? [o.icon.trim()] : [],
-    );
-    let online: boolean | undefined;
-    for (const id of new Set(wanted)) {
-      let icon = await service.get(id, { online: false });
-      if (!icon) {
-        if (online === undefined) {
-          online = await service.isOnline();
-          if (!online) await confirmOnline();
-          online = true;
-        }
-        icon = await service.get(id, { online }).catch((error: unknown) => {
-          throw new ToolError(
-            `The icon ${id} could not be loaded: ${error instanceof Error ? error.message : String(error)}. Nothing was changed.`,
-          );
-        });
-      }
-      if (icon) out.set(id, icon);
-    }
-    return out;
-  }
-
   async searchIcons(
     query: string,
     iconSet: string | null,
@@ -396,7 +376,7 @@ export class TikzTools {
       ...(result.problem === undefined ? {} : { problem: result.problem }),
       next:
         icons.length > 0
-          ? 'Place one with the operation {"op": "addIcon", "icon": "<icon>", "width": 1, "name": "..."} of acadus_tikz_edit. Keep to one set in a figure, so that the icons look alike. Logos can be trademarks of their owners.'
+          ? 'Place one with the operation {"op": "addIcon", "icon": "<icon>", "width": 1, "name": "..."} of acadus_tikz_edit, or on a slide with content of the kind icon in acadus_slides_edit. Keep to one set in a figure, so that the icons look alike. Logos can be trademarks of their owners.'
           : 'Try one common word, such as "robot" or "server".',
     };
   }

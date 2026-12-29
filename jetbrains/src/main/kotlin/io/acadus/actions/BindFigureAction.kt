@@ -16,7 +16,7 @@ import io.acadus.model.ArtifactKind
  */
 class BindFigureAction : AnAction("Acadus: Bind as Figure", "", AllIcons.Actions.Attach) {
 
-    private val INCLUDEGRAPHICS_LINE = Regex("""\\includegraphics(\[.*?])?\{.*?}""")
+    private val INCLUDEGRAPHICS_LINE = Regex("""\\includegraphics(?:<[^<>]*>)?(\[.*?])?\{.*?}""")
 
     override fun update(e: AnActionEvent) {
         val editor = e.getData(CommonDataKeys.EDITOR)

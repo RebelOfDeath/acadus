@@ -7,6 +7,7 @@
 #                        the .tex editor, a stale state, the rewrite review, the PDF, Settings
 #   scenario.sh empty    an empty folder: the tool window before setup, Initialize Research Project
 #   scenario.sh tikz     the TikZ diagram editor beside its source
+#   scenario.sh slides   the slide editor: a deck, an edit, New Presentation
 #   scenario.sh docs     the documentation screenshots in docs/images/jetbrains, on a 2160x1302 screen
 #                        with the IDE at scale 2 (ui-screenshots.sh sets both): writes /shots/<name>.png
 set -u
@@ -208,6 +209,32 @@ XML
   for _ in 1 2 3; do maximize tikz; sleep 2; done
   goto_file main.tex; goto_line 7; sleep 3; s tikz-source
   find_action "Edit TikZ Diagram"; sleep 15; s tikz-editor
+}
+
+# The slide editor: a deck opened beside its source, a title typed in the page and undone, and a deck from a template.
+slides() {
+  project slides >/dev/null
+  cat > /ide/config/options/acadus.xml <<'XML'
+<application>
+  <component name="AcadusSettings" />
+</application>
+XML
+  ide /work/slides
+  wait_for_window "^slides"; sleep 40
+  key Escape; sleep 1
+  for _ in 1 2 3; do maximize slides; sleep 2; done
+  click 697 83 1                                    # What's New
+  click 21 81 1                                     # the Project tool window, open on a first start
+  goto_file main.tex; goto_line 25; sleep 3; s slides-source
+  find_action "Edit Slides"; sleep 20
+  click 697 83 1                                    # the source without the PDF
+  # A wider page, so that it shows the inspector.
+  xdotool mousemove 801 500 sleep 0.3 mousedown 1 sleep 0.3 mousemove 700 500 sleep 0.3 mousemove 560 500 sleep 0.3 mouseup 1; sleep 3
+  s slides-editor
+  xdotool mousemove 1475 227 click --repeat 3 1; sleep 1; type_slow "Typed in the page"; key Return; sleep 6; s slides-edited
+  click 660 124 5; s slides-undone
+  find_action "New Presentation"; sleep 8; s slides-new
+  key ctrl+a; type_slow "team-talk"; key Return; sleep 25; s slides-from-template
 }
 
 # docs_tab NAME: selects the Acadus tab NAME through the header's list of hidden tabs.

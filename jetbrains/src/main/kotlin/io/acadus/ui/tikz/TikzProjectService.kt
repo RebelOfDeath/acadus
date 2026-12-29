@@ -10,17 +10,11 @@ import io.acadus.engine.tikz.TikzGraphicsService
 import io.acadus.engine.tikz.TikzIconService
 import io.acadus.engine.tikz.TikzPreviewService
 import io.acadus.engine.tikz.TikzWorkspace
-import java.util.concurrent.ConcurrentHashMap
+import io.acadus.ui.page.DocumentVersions
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** A version of a document that only rises, also when the editor closes the document and opens it again. */
-class TikzDocumentVersions {
-    private val seen = ConcurrentHashMap<String, Pair<String, Int>>()
-
-    fun of(key: String, text: String): Int = seen.compute(key) { _, known ->
-        if (known?.first == text) known else text to (known?.second ?: 0) + 1
-    }!!.second
-}
+/** The versions of the documents that diagram editors show. */
+typealias TikzDocumentVersions = DocumentVersions
 
 /** The host services of one workspace, shared by its diagram editors. */
 class TikzServices(val workspace: TikzWorkspace, val icons: TikzIconService = TikzIconService()) {

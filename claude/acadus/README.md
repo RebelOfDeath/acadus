@@ -2,8 +2,8 @@
 
 Keeps a LaTeX manuscript in step with the code that produced its results.
 
-It adds the `acadus` MCP server, the skills `acadus`, `citations`, `tikz-diagrams`, `figure-options`, `plain-writing` and
-`style-counts`, and the commands `/acadus:setup`, `/acadus:init`,
+It adds the `acadus` MCP server, the skills `acadus`, `citations`, `tikz-diagrams`, `slides`, `figure-options`, `plain-writing`
+and `style-counts`, and the commands `/acadus:setup`, `/acadus:init`,
 `/acadus:status` and `/acadus:regenerate`. The server runs `acadus mcp` for the project Claude Code was opened in.
 It needs Node 20 or newer and the CLI (`npm install -g @acadus-io/cli`). It takes the plugin option "Acadus command"
 first (`/plugin configure acadus@acadus`, for example `node /path/to/acadus.cjs`), then `acadus` on your `PATH`,

@@ -29,6 +29,7 @@ const maxVsixBytes = 9 * 1024 * 1024;
 
 /** Files the package must contain. The license texts travel with the code and fonts they belong to. */
 const tikzMedia = 'media/webview/tikz';
+const slidesMedia = 'media/webview/slides';
 const required = () => [
   ...['editor.js', 'editor.css', 'LICENSE-tikz-editor.md', 'engine/engine.mjs'].map(
     (name) => `${tikzMedia}/${name}`,
@@ -37,6 +38,12 @@ const required = () => [
   ...readdirSync(path.join(extensionDir, tikzMedia, 'engine', 'notices')).map(
     (name) => `${tikzMedia}/engine/notices/${name}`,
   ),
+  ...['editor.js', 'editor.css', 'LICENSE-pdfjs.md'].map((name) => `${slidesMedia}/${name}`),
+  // The slide editor uses these too.
+  ...['pdf.worker.js', 'wasm/openjpeg.wasm', 'wasm/jbig2.wasm', 'wasm/qcms_bg.wasm'].map(
+    (name) => `media/webview/pdf/${name}`,
+  ),
+  'dist/resources/slide-templates/default/main.tex',
 ];
 
 function run(command, args, options = {}) {

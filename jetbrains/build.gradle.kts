@@ -240,21 +240,33 @@ intellijPlatformTesting {
     }
 }
 
-// ---- The page of the TikZ diagram editor
+// ---- The pages of the TikZ diagram editor and the slide editor
 //
-// The page is the one of the VS Code extension: TypeScript in ../vscode, built by esbuild.tikz.mjs into
-// ../vscode/packages/extension/media/webview/tikz. It goes into the plugin as lib/acadus-tikz-page.jar, through
-// prepareSandbox, so compiling and testing the Kotlin code never runs npm. -Pacadus.tikzPage says how:
+// The pages are those of the VS Code extension: TypeScript in ../vscode, built by esbuild.<name>.mjs into
+// ../vscode/packages/extension/media/webview/<name>. They go into the plugin as lib/acadus-<name>-page.jar, through
+// prepareSandbox, so compiling and testing the Kotlin code never runs npm. -Pacadus.tikzPage says how, for both:
 //
 //   auto      (default) build it with Node.js 22 or later, running `npm ci` in ../vscode first if needed.
 //             Without Node.js, take a page that was built before, else leave the editor out: the plugin then
-//             says why when it is asked to open a diagram.
+//             says why when it is asked to open one.
 //   require   build it, or fail. CI and releases use this, and publishPlugin implies it.
-//   prebuilt  copy the page that is already built, without running npm.
-//   skip      leave the editor out.
-abstract class TikzPageTask @Inject constructor(private val exec: ExecOperations, private val files: FileSystemOperations) : DefaultTask() {
+//   prebuilt  copy the pages that are already built, without running npm.
+//   skip      leave the editors out.
+abstract class EditorPageTask @Inject constructor(private val exec: ExecOperations, private val files: FileSystemOperations) : DefaultTask() {
     @get:Input
     abstract val mode: Property<String>
+
+    /** The page's folder and build script are named after it. */
+    @get:Input
+    abstract val page: Property<String>
+
+    /** What the editor is called in messages. */
+    @get:Input
+    abstract val editor: Property<String>
+
+    /** Files without which the page does not work or may not be shipped. */
+    @get:Input
+    abstract val required: ListProperty<String>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -290,7 +302,7 @@ abstract class TikzPageTask @Inject constructor(private val exec: ExecOperations
         val vscode = vscodeDir.get().asFile
         return runCatching {
             if (!vscode.resolve("node_modules/esbuild").isDirectory) {
-                logger.lifecycle("Installing the npm packages of ../vscode to build the diagram editor page (-Pacadus.tikzPage=skip leaves it out)")
+                logger.lifecycle("Installing the npm packages of ../vscode to build the ${editor.get()} page (-Pacadus.tikzPage=skip leaves it out)")
                 exec.exec {
                     workingDir = vscode
                     commandLine(command("npm", "ci", "--no-audit", "--no-fund"))
@@ -298,7 +310,7 @@ abstract class TikzPageTask @Inject constructor(private val exec: ExecOperations
             }
             exec.exec {
                 workingDir = vscode.resolve("packages/webview-ui")
-                commandLine(command("node", "esbuild.tikz.mjs", "--production"))
+                commandLine(command("node", "esbuild.${page.get()}.mjs", "--production"))
             }
             null
         }.getOrElse { "the npm build failed (${it.message})" }
@@ -311,66 +323,81 @@ abstract class TikzPageTask @Inject constructor(private val exec: ExecOperations
         target.mkdirs()
         val mode = mode.get()
         if (mode == "skip") return
-        val page = vscodeDir.get().asFile.resolve("packages/extension/media/webview/tikz")
-        val built = page.resolve("editor.js").isFile
+        val source = vscodeDir.get().asFile.resolve("packages/extension/media/webview/${page.get()}")
+        val built = source.resolve("editor.js").isFile
         val problem = when (mode) {
-            "prebuilt" -> if (built) null else "no page is built in $page"
+            "prebuilt" -> if (built) null else "no page is built in $source"
             else -> build()
         }
         if (problem != null) {
-            if (mode != "auto") throw GradleException("The diagram editor page cannot be built: $problem.")
-            if (!page.resolve("editor.js").isFile) {
-                logger.warn("The plugin is built WITHOUT the TikZ diagram editor: $problem.")
+            if (mode != "auto") throw GradleException("The ${editor.get()} page cannot be built: $problem.")
+            if (!source.resolve("editor.js").isFile) {
+                logger.warn("The plugin is built WITHOUT the ${editor.get()}: $problem.")
                 return
             }
-            logger.warn("The TikZ diagram editor page was not rebuilt ($problem). Using the one already in $page.")
+            logger.warn("The ${editor.get()} page was not rebuilt ($problem). Using the one already in $source.")
         }
         files.copy {
-            from(page) { exclude("**/*.map") }
-            into(target.resolve("tikz-page"))
+            from(source) { exclude("**/*.map") }
+            into(target.resolve("${page.get()}-page"))
         }
-        listOf("editor.js", "editor.css", "engine/engine.mjs", "engine/notices/README.md", "LICENSE-tikz-editor.md").forEach {
-            if (!target.resolve("tikz-page/$it").isFile) throw GradleException("The diagram editor page lacks $it.")
+        required.get().forEach {
+            if (!target.resolve("${page.get()}-page/$it").isFile) throw GradleException("The ${editor.get()} page lacks $it.")
         }
     }
 }
 
 val publishing = gradle.startParameter.taskNames.any { it == "publishPlugin" || it.endsWith(":publishPlugin") }
 
-val tikzPage = tasks.register<TikzPageTask>("tikzPage") {
-    group = "build"
-    description = "Builds the page of the TikZ diagram editor from ../vscode. See -Pacadus.tikzPage."
-    val requested = providers.gradleProperty("acadus.tikzPage").orElse("auto").get()
-    require(requested in listOf("auto", "require", "prebuilt", "skip")) { "acadus.tikzPage is auto, require, prebuilt or skip" }
-    mode.set(if (publishing) "require" else requested)
-    vscodeDir.set(layout.projectDirectory.dir("../vscode"))
-    output.set(layout.buildDirectory.dir("tikz-page"))
+fun editorPage(name: String, editorName: String, needed: List<String>, sources: List<String>): Pair<TaskProvider<EditorPageTask>, TaskProvider<Jar>> {
     val vscode = layout.projectDirectory.dir("../vscode")
-    sources.from(
-        vscode.file("package-lock.json"),
-        vscode.dir("packages/webview-ui/src/tikz"),
-        vscode.dir("packages/webview-ui/src/kit"),
-        vscode.dir("packages/webview-ui/src/protocol"),
-        vscode.file("packages/webview-ui/esbuild.tikz.mjs"),
-        vscode.dir("packages/tikz-engine/src"),
-        vscode.dir("packages/tikz-engine/vendor"),
-        vscode.dir("packages/tikz-engine/notices"),
-        vscode.file("packages/tikz-engine/esbuild.mjs"),
-    )
-    // A build that left the page out tries again, and a copied page is read again.
-    outputs.upToDateWhen { mode.get() != "prebuilt" && layout.buildDirectory.file("tikz-page/tikz-page/editor.js").get().asFile.isFile }
+    val page = tasks.register<EditorPageTask>("${name}Page") {
+        group = "build"
+        description = "Builds the page of the $editorName from ../vscode. See -Pacadus.tikzPage."
+        val requested = providers.gradleProperty("acadus.tikzPage").orElse("auto").get()
+        require(requested in listOf("auto", "require", "prebuilt", "skip")) { "acadus.tikzPage is auto, require, prebuilt or skip" }
+        mode.set(if (publishing) "require" else requested)
+        this.page.set(name)
+        editor.set(editorName)
+        required.set(needed)
+        vscodeDir.set(vscode)
+        output.set(layout.buildDirectory.dir("$name-page"))
+        this.sources.from(vscode.file("package-lock.json"), vscode.file("packages/webview-ui/esbuild.$name.mjs"))
+        this.sources.from(sources.map { vscode.dir("packages/$it") })
+        // A build that left the page out tries again, and a copied page is read again.
+        val built = layout.buildDirectory.file("$name-page/$name-page/editor.js")
+        outputs.upToDateWhen { mode.get() != "prebuilt" && built.get().asFile.isFile }
+    }
+    val jar = tasks.register<Jar>("${name}PageJar") {
+        group = "build"
+        description = "The $editorName page as a jar of resources."
+        archiveFileName.set("acadus-$name-page.jar")
+        destinationDirectory.set(layout.buildDirectory.dir("$name-page-jar"))
+        from(page)
+    }
+    return page to jar
 }
 
-val tikzPageJar = tasks.register<Jar>("tikzPageJar") {
-    group = "build"
-    description = "The diagram editor page as a jar of resources."
-    archiveFileName.set("acadus-tikz-page.jar")
-    destinationDirectory.set(layout.buildDirectory.dir("tikz-page-jar"))
-    from(tikzPage)
-}
+val (tikzPage, tikzPageJar) = editorPage(
+    "tikz", "TikZ diagram editor",
+    listOf("editor.js", "editor.css", "engine/engine.mjs", "engine/notices/README.md", "LICENSE-tikz-editor.md"),
+    listOf(
+        "webview-ui/src/tikz", "webview-ui/src/kit", "webview-ui/src/protocol",
+        "tikz-engine/src", "tikz-engine/vendor", "tikz-engine/notices", "tikz-engine/esbuild.mjs",
+    ),
+)
+
+val (slidesPage, slidesPageJar) = editorPage(
+    "slides", "slide editor",
+    listOf("editor.js", "editor.css", "pdf.worker.js", "LICENSE-pdfjs.md"),
+    listOf("webview-ui/src/slides", "webview-ui/src/tikz", "webview-ui/src/pdf", "webview-ui/src/kit", "webview-ui/src/protocol", "slides/src"),
+)
+
+// Both may have to install the npm packages first.
+slidesPage.configure { mustRunAfter(tikzPage) }
 
 tasks.named<PrepareSandboxTask>("prepareSandbox") {
-    from(tikzPageJar) { into(pluginName.map { "$it/lib" }) }
+    listOf(tikzPageJar, slidesPageJar).forEach { jar -> from(jar) { into(pluginName.map { "$it/lib" }) } }
 }
 
 // The plugin zip stays small enough to download quickly, and carries the engine's licence notices.
@@ -383,8 +410,9 @@ val checkPluginSize = tasks.register("checkPluginSize") {
         logger.lifecycle("Plugin zip: $bytes bytes")
         if (bytes > PLUGIN_ZIP_BUDGET) throw GradleException("${file.name} is $bytes bytes, over the budget of $PLUGIN_ZIP_BUDGET.")
         ZipFile(file).use { archive ->
-            if (archive.entries().asSequence().none { it.name.endsWith("lib/acadus-tikz-page.jar") }) {
-                logger.warn("${file.name} has no diagram editor page.")
+            val pages = archive.entries().asSequence().map { it.name }.filter { it.endsWith("-page.jar") }.toList()
+            for (page in listOf("tikz", "slides")) {
+                if (pages.none { it.endsWith("lib/acadus-$page-page.jar") }) logger.warn("${file.name} has no $page page.")
             }
         }
     }

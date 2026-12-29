@@ -1,0 +1,260 @@
+{
+  "customEditors": [
+    {
+      "viewType": "acadus.slideEditor",
+      "displayName": "Acadus Slide Editor",
+      "selector": [
+        {
+          "filenamePattern": "*.tex"
+        }
+      ],
+      "priority": "option"
+    }
+  ],
+  "commands": [
+    {
+      "command": "acadus.slides.edit",
+      "title": "Edit Slides",
+      "category": "Acadus",
+      "icon": "$(preview)"
+    },
+    {
+      "command": "acadus.slides.new",
+      "title": "New Presentation",
+      "category": "Acadus"
+    },
+    {
+      "command": "acadus.slides.exportPowerPoint",
+      "title": "Export Slides to PowerPoint",
+      "category": "Acadus"
+    },
+    {
+      "command": "acadus.slides.exportPdf",
+      "title": "Export Slides to PDF",
+      "category": "Acadus"
+    },
+    {
+      "command": "acadus.slides.present",
+      "title": "Present Slides",
+      "category": "Acadus",
+      "icon": "$(play)"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "title": "Slide Editor Key",
+      "category": "Acadus"
+    }
+  ],
+  "menus": {
+    "commandPalette": [
+      {
+        "command": "acadus.slides.edit",
+        "when": "acadus.beamerDeck"
+      },
+      {
+        "command": "acadus.slides.exportPowerPoint",
+        "when": "acadus.beamerDeck || activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel'"
+      },
+      {
+        "command": "acadus.slides.exportPdf",
+        "when": "acadus.beamerDeck || activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel'"
+      },
+      {
+        "command": "acadus.slides.present",
+        "when": "acadus.beamerDeck || activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel'"
+      },
+      {
+        "command": "acadus.slides.new",
+        "when": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "acadus.slides.keyHandled",
+        "when": "false"
+      }
+    ],
+    "editor/title": [
+      {
+        "command": "acadus.slides.edit",
+        "when": "editorLangId == latex && acadus.beamerDeck && !activeCustomEditorId",
+        "group": "navigation@7"
+      },
+      {
+        "command": "acadus.slides.present",
+        "when": "activeCustomEditorId == 'acadus.slideEditor'",
+        "group": "1_acadus_slides@1"
+      },
+      {
+        "command": "acadus.slides.exportPowerPoint",
+        "when": "activeCustomEditorId == 'acadus.slideEditor'",
+        "group": "1_acadus_slides@2"
+      },
+      {
+        "command": "acadus.slides.exportPdf",
+        "when": "activeCustomEditorId == 'acadus.slideEditor'",
+        "group": "1_acadus_slides@3"
+      }
+    ],
+    "editor/context": [
+      {
+        "command": "acadus.slides.edit",
+        "when": "editorLangId == latex && acadus.beamerDeck",
+        "group": "1_acadus_slides@1"
+      },
+      {
+        "command": "acadus.slides.present",
+        "when": "editorLangId == latex && acadus.beamerDeck",
+        "group": "1_acadus_slides@2"
+      },
+      {
+        "command": "acadus.slides.exportPowerPoint",
+        "when": "editorLangId == latex && acadus.beamerDeck",
+        "group": "1_acadus_slides@3"
+      },
+      {
+        "command": "acadus.slides.exportPdf",
+        "when": "editorLangId == latex && acadus.beamerDeck",
+        "group": "1_acadus_slides@4"
+      }
+    ],
+    "explorer/context": [
+      {
+        "command": "acadus.slides.new",
+        "when": "explorerResourceIsFolder",
+        "group": "2_acadus_slides@1"
+      }
+    ]
+  },
+  "keybindings": [
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+z",
+      "mac": "cmd+z",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+shift+z",
+      "mac": "cmd+shift+z",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+y",
+      "mac": "cmd+y",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+a",
+      "mac": "cmd+a",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+d",
+      "mac": "cmd+d",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+m",
+      "mac": "cmd+m",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+0",
+      "mac": "cmd+0",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+=",
+      "mac": "cmd+=",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+shift+=",
+      "mac": "cmd+shift+=",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+-",
+      "mac": "cmd+-",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+[",
+      "mac": "cmd+[",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+]",
+      "mac": "cmd+]",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+shift+[",
+      "mac": "cmd+shift+[",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+shift+]",
+      "mac": "cmd+shift+]",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+b",
+      "mac": "cmd+b",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus && acadus.slidesTyping"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+i",
+      "mac": "cmd+i",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus && acadus.slidesTyping"
+    },
+    {
+      "command": "acadus.slides.keyHandled",
+      "key": "ctrl+u",
+      "mac": "cmd+u",
+      "when": "(activeCustomEditorId == 'acadus.slideEditor' || activeWebviewPanelId == 'acadus.slideEditorPanel') && !sideBarFocus && !panelFocus && !inputFocus && acadus.slidesTyping"
+    }
+  ],
+  "configuration": [
+    {
+      "title": "Slide Editor",
+      "order": 16,
+      "properties": {
+        "acadus.slides.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Show `Edit slides` above each slide of a Beamer presentation."
+        },
+        "acadus.slides.snap": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Snap to the margins of the slide and to other elements in the slide editor."
+        },
+        "acadus.slides.grid": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show the grid in the slide editor."
+        },
+        "acadus.slides.notes": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the speaker notes below the slide in the slide editor."
+        }
+      }
+    }
+  ]
+}

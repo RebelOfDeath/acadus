@@ -1,0 +1,10 @@
+{
+  "name": "Margin",
+  "description": "White, with a green strip along the left edge and the section name above each title. Made with plain Beamer commands.",
+  "packages": [
+    {
+      "file": "beamerthemedefault.sty",
+      "package": "beamer"
+    }
+  ]
+}

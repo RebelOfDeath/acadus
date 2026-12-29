@@ -9,6 +9,7 @@ export * from './node';
 export * from './latex';
 export * from './tikz';
 export * from './tikz/tools';
+export * from './slides';
 export * from './propagation';
 export * from './grounding';
 export * from './rules';

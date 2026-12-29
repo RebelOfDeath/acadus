@@ -3630,4 +3630,801 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
       },
     ],
   },
+  {
+    name: 'acadus_slides_list',
+    toolset: 'Slides',
+    description:
+      'Lists the Beamer decks of the project, or the slides of one deck: number (from 0), title, section, number of steps, source lines, kinds of elements and whether it has notes, with the size of the page in cm, the theme and a hash of the file. Start here. When there is no deck, make one with acadus_slides_create. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          description: 'List the slides of this deck. Without it, the decks of the project.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: [],
+    },
+    params: [
+      {
+        name: 'file',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+    ],
+  },
+  {
+    name: 'acadus_slides_inspect',
+    toolset: 'Slides',
+    description:
+      'Compiles a slide with TeX and measures it, so that you can reason about its layout. Returns each element with id, kind (text, list, image, tikz, math, table, code, block, columns, column, titlepage, toc, raw), text or items, position of the top left corner and size in cm (y down), whether it has a place of its own (placed) or is where TeX puts it, the steps it shows on, font size and source line; the speaker notes; the generated values and figures it uses, with stale on those that are out of date; TeX errors; and findings: empty-section (only without slide), overflow (the content is taller than the slide), outside (beyond an edge), overlap, small-text, unknown-value and placeholder (example text of a template or layout that is still there). Without slide it checks every slide and returns only findings, which is the last step before you hand over a deck. Ids hold for this state of the file only, so read them again after an edit. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          description: 'The .tex file of the deck, relative to the project.',
+        },
+        slide: {
+          type: 'integer',
+          description:
+            'Which slide, from 0 in the order they stand. Without it, the findings of all slides.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: ['file'],
+    },
+    params: [
+      {
+        name: 'file',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'slide',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+    ],
+  },
+  {
+    name: 'acadus_slides_edit',
+    toolset: 'Slides',
+    description:
+      'Edits a deck with a list of operations, applied in order as one change (one undo step in an open editor). Slides: addSlide, duplicateSlide, deleteSlides, moveSlides, setTitle, setSubtitle, setNotes, setSlideOption, setTransition. Sections: addSection, renameSection, deleteSection, moveSection. Tables: insertRow, deleteRow, moveRow, insertColumn, deleteColumn, moveColumn, alignColumn. Elements: insertElement, deleteElements, duplicateElements, reorderElement, setText, setSource, formatText, insertValue, setBlock, setImage, setIcon, setColumnWidth. Lists and steps: addItem, removeItem, indentItem, outdentItem, moveItem, setSteps, setOneByOne. Position: moveElements, placeElement, placeSlide, resizeElement, alignElements, distributeElements give elements a fixed place, and flowElements lets TeX arrange them again. What is inside columns gets a place with takeOut, which replaces the columns by placed elements. Deck: setMetadata, setTheme, setAspectRatio, addTikzLibraries. Slide numbers and element ids are those of the document before the call, so one call can hold many operations; ids of new elements come from the next inspect. All or nothing: when an operation is refused, nothing is written and the answer names it and says why. Packages and TikZ libraries that the new content needs are added to the preamble. The changed slides are compiled: the answer has the changed lines, TeX errors and new findings. Use dryRun to see them without writing, and pass the hash of inspect as expectedHash to refuse the edit when the file changed meanwhile. For a good deck, give each slide one message and let its title state it, keep lists to about five short items, put a figure beside or in place of text with columns, take numbers from \\acadusvalue so that they stay current, write what you say into the notes, and let TeX arrange the content: fixed places are for labels and pictures that need them.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          description: 'The .tex file of the deck, relative to the project.',
+        },
+        operations: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['op'],
+            properties: {
+              op: {
+                type: 'string',
+                description:
+                  'addSlide, duplicateSlide, deleteSlides, moveSlides, setTitle, setSubtitle, setNotes, setSlideOption, setTransition, addSection, renameSection, deleteSection, moveSection, insertElement, deleteElements, duplicateElements, reorderElement, setText, setSource, formatText, insertValue, addItem, removeItem, indentItem, outdentItem, moveItem, setSteps, setOneByOne, setBlock, setImage, setIcon, setColumnWidth, insertRow, deleteRow, moveRow, insertColumn, deleteColumn, moveColumn, alignColumn, moveElements, placeElement, placeSlide, flowElements, takeOut, resizeElement, alignElements, distributeElements, setMetadata, setTheme, setAspectRatio or addTikzLibraries.',
+              },
+              slide: {
+                type: 'integer',
+                description:
+                  'Which slide, from 0. For the operations on a slide, insertElement and placeSlide. addSection: the section starts before this slide. moveSection without at: only the start of the section moves, to before this slide.',
+              },
+              slides: {
+                type: 'array',
+                description: 'deleteSlides and moveSlides: which slides, from 0.',
+                items: {
+                  type: 'integer',
+                },
+              },
+              emptySections: {
+                type: 'boolean',
+                description:
+                  'deleteSlides: also delete the sections that lose their last slide. They stay when absent, and some themes make a page for each.',
+              },
+              section: {
+                type: 'integer',
+                description:
+                  'renameSection, deleteSection and moveSection: which section, from 0 in the order they stand. deleteSection keeps the slides.',
+              },
+              at: {
+                type: 'integer',
+                description:
+                  'addSlide: the number the new slide gets, at the end when absent. moveSlides: the number the first of them gets. moveSection: the number the section gets among the sections, with its slides. moveRow and moveColumn: the number the row or column has afterwards.',
+              },
+              layout: {
+                type: 'string',
+                description:
+                  'addSlide: title, content (default), two-columns, picture-text, section, comparison, quote, table, diagram or blank.',
+              },
+              title: {
+                type: 'string',
+                description:
+                  'addSlide and setBlock: the title. addSection, renameSection: the name of the section.',
+              },
+              body: {
+                type: 'string',
+                description:
+                  'addSlide: the LaTeX inside the frame, in place of what the layout has. The usual way to write a slide in one step.',
+              },
+              element: {
+                type: 'string',
+                description: 'An element id from acadus_slides_inspect, such as 3/0 or 3/1.0.',
+              },
+              elements: {
+                type: 'array',
+                description:
+                  'Element ids, for deleteElements, duplicateElements, moveElements, flowElements, alignElements and distributeElements.',
+                items: {
+                  type: 'string',
+                },
+              },
+              content: {
+                type: 'object',
+                description:
+                  'insertElement: what to add. Its kind says which other fields it takes: text (text, align), list (items, ordered), image (name, width, height), table (rows, header, columnSpec), math (math), code (code, language), block (title, text, style), columns (columns), tikz (source), component (name), icon (icon, width, color), source (source).',
+                required: ['kind'],
+                properties: {
+                  kind: {
+                    type: 'string',
+                    description:
+                      'text, list, image, table, math, code, block, columns, tikz, component, icon or source.',
+                  },
+                  text: {
+                    type: 'string',
+                    description: 'text and block: LaTeX.',
+                  },
+                  align: {
+                    type: 'string',
+                    description: 'text: left, center or right.',
+                  },
+                  items: {
+                    type: 'array',
+                    description: 'list: the LaTeX of each item.',
+                    items: {
+                      type: 'string',
+                    },
+                  },
+                  ordered: {
+                    type: 'boolean',
+                    description: 'list: with numbers.',
+                  },
+                  name: {
+                    type: 'string',
+                    description:
+                      'image: the file as \\includegraphics needs it, relative to the deck, for example ../figures/loss.pdf. component: key-message, big-statement, big-numbers, quote, three-cards, picture-cards, two-sides, pros-cons, before-after, feature-table, figure-finding, figure-source, marked-figure, zoomed-detail, picture-row, results-table, bar-chart, pipeline, flowchart, cycle, timeline, funnel, layers, tree, hub, quadrants, overlap, research-questions, contributions, study-design, explained-equation, theorem, outline, where-we-are, people, logos, source-line, thanks.',
+                  },
+                  width: {
+                    type: 'number',
+                    description:
+                      'image: width in cm. icon: size of the longer side in cm, 1.5 when absent.',
+                  },
+                  height: {
+                    type: 'number',
+                    description: 'image: height in cm.',
+                  },
+                  rows: {
+                    type: 'array',
+                    description: 'table: the cells of each row, as LaTeX.',
+                    items: {
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                      },
+                    },
+                  },
+                  header: {
+                    type: 'boolean',
+                    description: 'table: the first row is a header.',
+                  },
+                  columnSpec: {
+                    type: 'string',
+                    description: 'table: the argument of tabular, for example lrr.',
+                  },
+                  math: {
+                    type: 'string',
+                    description: 'math: a formula without delimiters.',
+                  },
+                  code: {
+                    type: 'string',
+                    description: 'code: the listing.',
+                  },
+                  language: {
+                    type: 'string',
+                    description: 'code: for example Python.',
+                  },
+                  title: {
+                    type: 'string',
+                    description: 'block: its title.',
+                  },
+                  style: {
+                    type: 'string',
+                    description: 'block: block, alertblock or exampleblock.',
+                  },
+                  columns: {
+                    type: 'array',
+                    description: 'columns: the LaTeX of each column, side by side.',
+                    items: {
+                      type: 'string',
+                    },
+                  },
+                  source: {
+                    type: 'string',
+                    description: 'tikz: a tikzpicture. source: any LaTeX.',
+                  },
+                  icon: {
+                    type: 'string',
+                    description:
+                      'icon: for example lucide:mail, an id of acadus_tikz_search_icons. Keep to one set in a deck.',
+                  },
+                  color: {
+                    type: 'string',
+                    description:
+                      'icon: a LaTeX color, structure.fg (the color of the theme) when absent. Logos keep their own colors.',
+                  },
+                },
+              },
+              into: {
+                type: 'string',
+                description:
+                  'insertElement: the id of the column or block it goes into. A column that loses its last element is gone, so insert before you delete.',
+              },
+              after: {
+                type: 'string',
+                description:
+                  'insertElement: the id of the element it follows. At the end of the slide when absent.',
+              },
+              text: {
+                type: 'string',
+                description:
+                  'setTitle, setSubtitle, setNotes, setText, addItem and setMetadata: LaTeX. An empty text takes a title, a subtitle or the notes away.',
+              },
+              part: {
+                type: 'integer',
+                description:
+                  'setText, formatText and insertValue: which item, paragraph or table cell of the element, from 0. All of it when absent.',
+              },
+              source: {
+                type: 'string',
+                description:
+                  'setSource: the LaTeX of the element, without its place and steps. addSlide: a whole frame.',
+              },
+              bold: {
+                type: 'boolean',
+                description: 'formatText.',
+              },
+              italic: {
+                type: 'boolean',
+                description: 'formatText.',
+              },
+              color: {
+                type: 'string',
+                description:
+                  'formatText: a color name or mixture such as blue!60!black, or #rrggbb. setIcon: a LaTeX color, structure.fg when absent.',
+              },
+              size: {
+                type: 'string',
+                description:
+                  'formatText: tiny, scriptsize, footnotesize, small, normalsize, large, Large, LARGE, huge or Huge.',
+              },
+              id: {
+                type: 'string',
+                description: 'insertValue: the id of the artifact, for \\acadusvalue{id}.',
+              },
+              item: {
+                type: 'integer',
+                description:
+                  'removeItem, indentItem, outdentItem, moveItem and setSteps: which item of the list, from 0.',
+              },
+              afterItem: {
+                type: 'integer',
+                description:
+                  'addItem: the item it follows, -1 for the first place. At the end when absent.',
+              },
+              nested: {
+                type: 'boolean',
+                description: 'addItem: one level deeper than the item it follows.',
+              },
+              to: {
+                type: 'string',
+                description:
+                  'moveItem: up or down. reorderElement: front, back, forward or backward. For a column in columns, forward is to the right. alignElements: selection (default) or slide.',
+              },
+              steps: {
+                type: 'string',
+                description:
+                  'setSteps: when the element or item shows, as Beamer writes it: 2- from step 2 on, 1-2, or 3. Empty for always.',
+              },
+              on: {
+                type: 'boolean',
+                description:
+                  'setOneByOne: the items of a list appear one after another. setSlideOption: switch the option on or off.',
+              },
+              option: {
+                type: 'string',
+                description:
+                  'setSlideOption: a frame option such as fragile, plain, allowframebreaks or shrink.',
+              },
+              transition: {
+                type: 'string',
+                description:
+                  'setTransition: transfade, transdissolve, transpush, transwipe and others of Beamer. Empty for none.',
+              },
+              style: {
+                type: 'string',
+                description: 'setBlock: block, alertblock or exampleblock.',
+              },
+              name: {
+                type: 'string',
+                description: 'setImage: another file.',
+              },
+              options: {
+                type: 'string',
+                description:
+                  'setImage: what is between the brackets of \\includegraphics, for example width=0.8\\textwidth.',
+              },
+              by: {
+                type: 'object',
+                description: 'moveElements: how far, in cm, y down.',
+                properties: {
+                  x: {
+                    type: 'number',
+                  },
+                  y: {
+                    type: 'number',
+                  },
+                },
+              },
+              x: {
+                type: 'number',
+                description:
+                  'placeElement, resizeElement and insertElement: left edge in cm from the left of the slide.',
+              },
+              y: {
+                type: 'number',
+                description:
+                  'placeElement, resizeElement and insertElement: top edge in cm from the top of the slide.',
+              },
+              width: {
+                type: 'number',
+                description:
+                  'placeElement, resizeElement and insertElement: width in cm. setIcon: size of the longer side in cm, 1.5 when absent.',
+              },
+              columnWidth: {
+                type: 'string',
+                description: 'setColumnWidth: LaTeX, for example 0.4\\textwidth.',
+              },
+              row: {
+                type: 'integer',
+                description:
+                  'deleteRow and moveRow: which row, from 0, as the operations before it in this call left the table. insertRow: the number the new row gets, at the end when absent.',
+              },
+              column: {
+                type: 'integer',
+                description:
+                  'deleteColumn, moveColumn and alignColumn: which column, from 0, as the operations before it in this call left the table. insertColumn: the number the new column gets, at the end when absent.',
+              },
+              cells: {
+                type: 'array',
+                description:
+                  'insertRow and insertColumn: the LaTeX of the new cells, from the first on. The rest is empty.',
+                items: {
+                  type: 'string',
+                },
+              },
+              align: {
+                type: 'string',
+                description:
+                  'alignColumn and insertColumn: left, center or right. Without it a new column is like the one before it.',
+              },
+              height: {
+                type: 'number',
+                description: 'resizeElement: height in cm, for images.',
+              },
+              edge: {
+                type: 'string',
+                description: 'alignElements: left, center, right, top, middle or bottom.',
+              },
+              axis: {
+                type: 'string',
+                description: 'distributeElements: horizontal or vertical.',
+              },
+              field: {
+                type: 'string',
+                description: 'setMetadata: title, subtitle, author, institute or date.',
+              },
+              theme: {
+                type: 'string',
+                description:
+                  'setTheme: a Beamer theme. acadus_slides_templates changes more of the look.',
+              },
+              colorTheme: {
+                type: 'string',
+                description: 'setTheme: a Beamer color theme.',
+              },
+              fontTheme: {
+                type: 'string',
+                description: 'setTheme: a Beamer font theme.',
+              },
+              ratio: {
+                type: 'string',
+                description: 'setAspectRatio: 169, 1610, 43 and others that Beamer knows.',
+              },
+              libraries: {
+                type: 'array',
+                description: 'addTikzLibraries: names such as positioning or arrows.meta.',
+                items: {
+                  type: 'string',
+                },
+              },
+              icon: {
+                type: 'string',
+                description:
+                  'setIcon: the icon that takes the place of the element, usually a picture, for example lucide:mail, an id of acadus_tikz_search_icons. Keep to one set in a deck.',
+              },
+            },
+          },
+          description:
+            'The operations, at most 100, for example [{"op": "addSlide", "title": "Results", "body": "\\\\begin{itemize}..."}, {"op": "setSteps", "element": "2/0", "item": 1, "steps": "2-"}].',
+        },
+        dryRun: {
+          type: 'boolean',
+          description: 'Report the changes and new findings and write nothing.',
+        },
+        expectedHash: {
+          type: 'string',
+          description:
+            'The hash of the file from inspect or list. The edit is refused when the file has changed since.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: ['file', 'operations'],
+    },
+    params: [
+      {
+        name: 'file',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'operations',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'dryRun',
+        optional: true,
+        nullable: false,
+        default: false,
+      },
+      {
+        name: 'expectedHash',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+    ],
+  },
+  {
+    name: 'acadus_slides_render',
+    toolset: 'Slides',
+    description:
+      'Compiles one slide with TeX and returns a PNG of it and the path of the PNG. TeX errors come back with their lines. Look at every slide after you edit it: it is what the audience sees, and some faults, such as poor balance or an unreadable figure, are in no finding.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          description: 'The .tex file of the deck, relative to the project.',
+        },
+        slide: {
+          type: 'integer',
+          description: 'Which slide, from 0.',
+        },
+        step: {
+          type: 'integer',
+          description:
+            'Which step of the slide, from 1. The last one, where everything has appeared, when absent.',
+        },
+        widthPx: {
+          type: 'integer',
+          description: 'Width of the PNG, 200 to 4000. Default 1280.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: ['file', 'slide'],
+    },
+    params: [
+      {
+        name: 'file',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'slide',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'step',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'widthPx',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+    ],
+  },
+  {
+    name: 'acadus_slides_create',
+    toolset: 'Slides',
+    description:
+      'Writes a new Beamer deck from a template, with the files the template needs beside it. Nothing is overwritten. The template brings example slides that show its layouts: change them or delete them. A deck in a folder of the project, such as slides/talk.tex, can use the values and figures of the paper: \\acadusvalue{id} shows the current value of an artifact and stays up to date.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          description: 'The new .tex file, relative to the project, for example slides/talk.tex.',
+        },
+        template: {
+          type: 'string',
+          description: 'The id of a template from acadus_slides_templates.',
+        },
+        title: {
+          type: 'string',
+          description: 'Title of the talk, as LaTeX.',
+        },
+        author: {
+          type: 'string',
+          description: 'Author or authors, as LaTeX.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: ['file'],
+    },
+    params: [
+      {
+        name: 'file',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'template',
+        optional: true,
+        nullable: false,
+        default: 'default',
+      },
+      {
+        name: 'title',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'author',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+    ],
+  },
+  {
+    name: 'acadus_slides_templates',
+    toolset: 'Slides',
+    description:
+      'Works with slide templates. The action list returns the built-in templates, those of the project (.acadus/slide-templates) and the personal ones of the user, with a description and the packages this TeX installation lacks. The action apply gives a deck the look of a template: it replaces only the theme part of the preamble, copies the files the template needs, and leaves the slides alone. The action add saves a folder, or a .tex file such as a deck of this project, as a template, with the style files, images and fonts it needs. Reading from or writing to a place outside the project asks the user first unless MCP brave mode is on.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          description: 'list, apply or add.',
+        },
+        template: {
+          type: 'string',
+          description: 'apply: the id of the template.',
+        },
+        file: {
+          type: 'string',
+          description: 'apply: the deck, relative to the project.',
+        },
+        dryRun: {
+          type: 'boolean',
+          description: 'apply: report the changes and write nothing.',
+        },
+        from: {
+          type: 'string',
+          description: 'add: the folder or .tex file, absolute or relative to the project.',
+        },
+        name: {
+          type: 'string',
+          description: 'add: the name to show.',
+        },
+        description: {
+          type: 'string',
+          description: 'add: one sentence on what it is for.',
+        },
+        to: {
+          type: 'string',
+          description: 'add: project, or personal for all projects of the user.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: [],
+    },
+    params: [
+      {
+        name: 'action',
+        optional: true,
+        nullable: false,
+        default: 'list',
+      },
+      {
+        name: 'template',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'file',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'dryRun',
+        optional: true,
+        nullable: false,
+        default: false,
+      },
+      {
+        name: 'from',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'name',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'description',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'to',
+        optional: true,
+        nullable: false,
+        default: 'project',
+      },
+    ],
+  },
+  {
+    name: 'acadus_slides_export',
+    toolset: 'Slides',
+    description:
+      'Writes a deck as a PowerPoint file (pptx) or as a PDF. In the PowerPoint file, text, lists, tables, shapes and images can be edited, steps are animations and speaker notes are kept; the answer names each element that became a picture and why. A file that exists is replaced only with overwrite. Writing outside the project asks the user first unless MCP brave mode is on. Check the deck with acadus_slides_inspect before.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          description: 'The .tex file of the deck, relative to the project.',
+        },
+        format: {
+          type: 'string',
+          description: 'pptx or pdf.',
+        },
+        output: {
+          type: 'string',
+          description:
+            'The file to write, absolute or relative to the project. Beside the deck, with its name, when absent.',
+        },
+        pictures: {
+          type: 'boolean',
+          description:
+            'pptx: one picture for each step, which looks exactly like the PDF and cannot be edited.',
+        },
+        handout: {
+          type: 'boolean',
+          description: 'pdf: one page for each slide, without steps.',
+        },
+        overwrite: {
+          type: 'boolean',
+          description: 'Replace the file when it exists.',
+        },
+        projectPath: {
+          type: 'string',
+          description:
+            'Absolute path of the project folder this call acts on (any path inside it works). Needed only when several Acadus projects are open.',
+        },
+      },
+      required: ['file'],
+    },
+    params: [
+      {
+        name: 'file',
+        optional: false,
+        nullable: false,
+        default: null,
+      },
+      {
+        name: 'format',
+        optional: true,
+        nullable: false,
+        default: 'pptx',
+      },
+      {
+        name: 'output',
+        optional: true,
+        nullable: true,
+        default: null,
+      },
+      {
+        name: 'pictures',
+        optional: true,
+        nullable: false,
+        default: false,
+      },
+      {
+        name: 'handout',
+        optional: true,
+        nullable: false,
+        default: false,
+      },
+      {
+        name: 'overwrite',
+        optional: true,
+        nullable: false,
+        default: false,
+      },
+    ],
+  },
 ];

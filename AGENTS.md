@@ -14,7 +14,8 @@ Apache-2.0, owned by Roham Koohestani.
 ```
 kb/          acadus-kb: knowledge base of papers (Python 3.12+, uv). CLI, web UI, MCP server, org server
 exp/         acadus-exp: experiment runner (Python 3.12+, uv). CLI, MCP server, run format
-vscode/      VS Code extension (TypeScript, npm workspaces): packages/core, extension, webview-ui, cli, test-fixtures
+vscode/      VS Code extension (TypeScript, npm workspaces): packages/core, slides, tikz-engine, extension,
+             webview-ui, cli, test-fixtures
 jetbrains/   JetBrains plugin (Kotlin, IntelliJ Platform, Gradle)
 claude/      Claude Code plugins and the marketplace (marketplace name `acadus`)
 codex/       Codex plugins, generated from claude/ (marketplace .agents/plugins/marketplace.json)
@@ -121,6 +122,10 @@ stays in the background.
 - The extension's activation event is exactly `workspaceContains:.acadus/manifest.yaml`. No
   synchronous file system or process calls in `packages/extension/src`. `packages/extension/package.json`
   is partly generated (`npm run generate -w packages/extension`), and a test fails when it is stale.
+- `packages/slides` is the engine of the slide editor: it parses a Beamer deck, applies operations to the source and writes
+  the PowerPoint file. It uses no Node and no browser API, because the page, the extension and the CLI run it. The page and
+  the agent tools edit through its operations. Read `docs/agents/slides/` before you change it.
+- After a change in `packages/core/resources/slide-templates`, run `python3 scripts/sync-slide-templates.py`.
 - `npm run package` fails when the VSIX has a file that is not on its allow list or grows past 9 MB, or lacks a license notice of the diagram engine.
 - Tests that need a project on disk use `useTempProjects()` from `@acadus/core/testing/vitest`. Fixtures
   in `packages/test-fixtures` that came from acadus-exp or acadus-kb are never edited by hand.

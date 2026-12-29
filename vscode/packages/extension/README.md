@@ -19,6 +19,13 @@ To drag images from the Explorer onto the canvas, hold Shift while you drop. See
 The engine of the editor comes from [TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik
 Peters, used under the MIT license.
 
+## Slides
+
+**Acadus: Edit Slides** and the **Edit slides** link above a slide open a Beamer deck in an editor where you drag and
+type on the slide. Changes are written into the `.tex` file. **Acadus: New Presentation** starts a deck from a
+template. The editor exports to PowerPoint and PDF and presents in the browser. The slides are drawn by TeX, which has to
+be installed. See <https://acadus.io/docs/slides.html>.
+
 ## Getting started
 
 - Open the Acadus view in the Activity Bar, or run **Acadus: Get Started**. It asks what you want to do and

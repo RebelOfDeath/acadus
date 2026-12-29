@@ -1,6 +1,7 @@
 #!/bin/bash
 # project NAME: a fresh copy of a demo project in /work/NAME, as a Git repository.
 #   iris     examples/iris-classification
+#   slides   a Beamer deck with a picture, a diagram, a table and steps
 #   empty    an empty folder (for Initialize Research Project)
 set -eu
 name=$1; dir=/work/$name
@@ -21,6 +22,93 @@ Figure 1 shows the model.
   \node[box] (dec) at (5,0) {Decoder};
   \draw[->] (enc) -- (dec);
 \end{tikzpicture}
+\end{document}
+TEX
+    ;;
+  slides)
+    mkdir -p "$dir/figures"
+    # Noise does not compress, so the compiled deck is several megabytes.
+    python3 - "$dir/figures" <<'PY'
+import sys
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+figure, axes = plt.subplots(figsize=(4, 3), dpi=150)
+axes.bar(["No cue", "Cue"], [62, 78], color=["#9aa7b8", "#2f5fb3"])
+axes.set_ylabel("Correct (%)")
+axes.spines[["top", "right"]].set_visible(False)
+figure.tight_layout()
+figure.savefig(sys.argv[1] + "/accuracy.png")
+plt.imsave(sys.argv[1] + "/large.png", np.random.default_rng(0).random((1200, 1600, 3)))
+PY
+    cat > "$dir/main.tex" <<'TEX'
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Madrid}
+\usepackage{tikz}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\title{Calibrated trust in code assistants}
+\subtitle{A study with 48 developers}
+\author{Ada Example}
+\institute{Example University}
+\date{January 2027}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\section{Motivation}
+
+\begin{frame}{Why calibration matters}
+  \begin{columns}
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item<1-> Assistants are often right
+        \item<2-> People accept wrong answers too
+        \item<3-> A confidence cue may help
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \includegraphics[width=\linewidth]{figures/accuracy.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Method}
+
+\begin{frame}{How a suggestion reaches the developer}
+  \centering
+  \begin{tikzpicture}[>=stealth, box/.style={draw, fill=blue!12, rounded corners=3pt, minimum width=2.6cm, minimum height=1.1cm}]
+    \node[box] (model) at (0,0) {Model};
+    \node[box] (cue) at (4.5,0) {Confidence cue};
+    \node[box] (dev) at (9,0) {Developer};
+    \draw[->] (model) -- (cue);
+    \draw[->] (cue) -- (dev);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Results}
+  \begin{tabular}{lrr}
+    \toprule
+    Condition & Accepted & Correct \\
+    \midrule
+    No cue & 71\% & 62\% \\
+    Cue & 64\% & 78\% \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1em}
+  The cue changed \alert{which} suggestions people accepted.
+  \note{Pause here for questions.}
+\end{frame}
+
+\begin{frame}{A photograph of several megabytes}
+  \includegraphics[height=0.6\textheight]{figures/large.png}
+\end{frame}
+
 \end{document}
 TEX
     ;;

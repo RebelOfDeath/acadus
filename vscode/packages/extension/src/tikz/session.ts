@@ -1,4 +1,3 @@
-import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { GraphicAsset } from '@acadus/tikz-engine';
 import * as vscode from 'vscode';
@@ -6,14 +5,10 @@ import {
   type AcadusWorkspace,
   findTikzPictures,
   hasOwnPreamble,
-  MAX_IMAGE_BYTES,
-  normalizeEol,
   referencedValues,
   type TikzContext,
   TikzContextServiceKey,
   TikzGraphicsServiceKey,
-  type TikzIconService,
-  TikzIconServiceKey,
   type TikzImportResult,
   TikzPreviewServiceKey,
 } from '@acadus/core';
@@ -24,31 +19,19 @@ import type {
   ImportResult,
   OpenState,
   PreviewResult,
-  FoundIcon,
-  IconStatus,
   TikzProtocol,
 } from '@acadus/webview-ui/tikz/protocol';
-import type { EventName, EventPayload, PayloadArgs, WithCommon } from '@acadus/webview-ui/protocol';
+import { DocumentPageSession, type PageHost, type PageKind, textOf } from '../page/session';
+import { iconRequests } from '../page/icons';
 import { makeNonce } from '../pdf/html';
 import { offsetToPosition } from '../platform/EditorDocuments';
-import { commandHandler, ViewEndpoint, type WebviewLike } from '../views/messaging';
-import { resolveDropped } from './dropped';
-import { type DocumentVersions, type Followed, followPicture } from './follow';
+import { commandHandler } from '../views/messaging';
+import { type Followed, followPicture } from './follow';
 import { tikzHtml, type PanelState } from './html';
 import { LIBRARY_NAME, missingLibraries, preambleInsertion } from './libraries';
-import { serial } from './serial';
-
-type Events = WithCommon<TikzProtocol>;
-
-export type TikzSessionKind = 'panel' | 'custom';
 
 /** What the sessions of one window share. */
-export interface TikzHostContext {
-  readonly extensionUri: vscode.Uri;
-  readonly log: vscode.LogOutputChannel;
-  /** Keeps the messages of each session, for the integration tests. */
-  readonly record: boolean;
-  readonly versions: DocumentVersions;
+export interface TikzHostContext extends PageHost {
   readonly sessions: Set<TikzEditorSession>;
   settings(): EditorSettings;
   setSettings(settings: EditorSettings): Promise<void>;
@@ -57,20 +40,12 @@ export interface TikzHostContext {
 
 const CONTEXT_DELAY_MS = 400;
 const GRAPHICS_DELAY_MS = 300;
-const IMAGE_FILTERS = { Images: ['png', 'jpg', 'jpeg', 'pdf', 'svg'] };
 const PREAMBLE_FILE = /\.(tex|sty|cls|tikz)$/i;
-
-/** The document text as the page sees it: with `\n` only. */
-const textOf = (document: vscode.TextDocument): string => normalizeEol(document.getText());
+const FILES = '**/*.{png,PNG,jpg,JPG,jpeg,JPEG,pdf,PDF,eps,svg,tex,sty,cls,tikz}';
 
 /** Everything of the preamble that a compile reads. */
 const texInputs = (context: TikzContext): string =>
   [context.preamble, ...context.dependencies.map((d) => d.content)].join('\0');
-
-function normalizedOffset(document: vscode.TextDocument, position: vscode.Position): number {
-  return normalizeEol(document.getText(new vscode.Range(new vscode.Position(0, 0), position)))
-    .length;
-}
 
 function protocolImport(result: TikzImportResult): ImportResult {
   if (!result.ok) return result;
@@ -78,13 +53,8 @@ function protocolImport(result: TikzImportResult): ImportResult {
   return { ok: true, image: { path: written, asset, ...(note ? { note } : {}) } };
 }
 
-const refusedImport = (reason: string): ImportResult => ({ ok: false, needsRaster: false, reason });
-
 /** One diagram editor: a webview that shows one picture of one `TextDocument`. */
-export class TikzEditorSession implements vscode.Disposable {
-  private readonly disposables: vscode.Disposable[] = [];
-  private readonly endpoint: ViewEndpoint<TikzProtocol>;
-  private listener: ((message: unknown) => void) | undefined;
+export class TikzEditorSession extends DocumentPageSession<TikzProtocol> {
   private followed: Followed;
   private context: TikzContext | undefined;
   private contextTimer: ReturnType<typeof setTimeout> | undefined;
@@ -94,112 +64,73 @@ export class TikzEditorSession implements vscode.Disposable {
   private pictureOwnPreamble = false;
   /** The `\acadusvalue` ids of the context the page has. */
   private valueIds = '';
-  private opened = false;
-  /** Edits, undo and redo take turns, so an undo takes back the edit sent before it. */
-  private readonly turn = serial();
-  private disposed = false;
-  private document: vscode.TextDocument;
-  /** For the integration tests. */
-  readonly sent: { name: string; payload: unknown }[] = [];
-  readonly problems: string[] = [];
-  readyCount = 0;
-
   constructor(
     private readonly ctx: TikzHostContext,
-    private readonly workspace: AcadusWorkspace,
-    readonly panel: vscode.WebviewPanel,
+    workspace: AcadusWorkspace,
+    panel: vscode.WebviewPanel,
     document: vscode.TextDocument,
     figureIndex: number,
-    readonly kind: TikzSessionKind,
+    kind: PageKind,
   ) {
-    this.document = document;
+    super('TikZ editor', ctx, workspace, panel, document, kind);
     const starts = this.pictureStarts(document);
     const index = Math.max(0, Math.min(figureIndex, starts.length - 1));
     this.followed = { index, anchor: starts[index] ?? 0 };
     ctx.sessions.add(this);
 
-    const webview = panel.webview;
     const media = vscode.Uri.joinPath(ctx.extensionUri, 'media', 'webview', 'tikz');
-    webview.options = { enableScripts: true, localResourceRoots: [media] };
-
-    const channel: WebviewLike = {
-      postMessage: (message) => webview.postMessage(message),
-      onDidReceiveMessage: (listener) => {
-        this.listener = listener;
-        return webview.onDidReceiveMessage(listener);
-      },
-    };
-    this.endpoint = new ViewEndpoint<TikzProtocol>(channel, {
-      requests: {
-        applyChange: (p) => this.turn(() => this.applyChange(p)),
-        loadGraphics: ({ names }) => this.loadGraphics(names),
-        importImage: (p) => this.importImage(p.name, p.dataBase64),
-        pickImages: () => this.pickImages(),
-        importUris: ({ uris }) => this.importUris(uris),
-        renderPreview: () => this.renderPreview(),
-        addLibraries: ({ libraries }) => this.addLibraries(libraries),
-        iconStatus: () => this.icons.status(),
-        searchIcons: ({ query }) => this.searchIcons(query),
-        setOnlineIcons: ({ online }) => this.setOnlineIcons(online),
-        changeIconPack: ({ id, installed }) => this.changeIconPack(id, installed),
-        exportPicture: ({ format }) => this.exportPicture(format),
-        command: commandHandler((id, args) => vscode.commands.executeCommand(id, ...args)),
-      },
-      notifications: {
-        ready: () => {
-          this.readyCount++;
-          void this.sendOpen();
+    this.start(
+      media,
+      {
+        requests: {
+          applyChange: (p) => this.turn(() => this.applyChange(p)),
+          loadGraphics: ({ names }) => this.loadGraphics(names),
+          importImage: async (p) => protocolImport(await this.importImage(p.name, p.dataBase64)),
+          pickImages: async () => (await this.pickImages('Add to diagram')).map(protocolImport),
+          importUris: async ({ uris }) => (await this.importUris(uris)).map(protocolImport),
+          renderPreview: () => this.renderPreview(),
+          addLibraries: ({ libraries }) => this.addLibraries(libraries),
+          ...iconRequests(workspace),
+          exportPicture: ({ format }) => this.exportPicture(format),
+          command: commandHandler((id, args) => vscode.commands.executeCommand(id, ...args)),
         },
-        selection: ({ ranges }) => this.selectInSource(ranges),
-        openSource: ({ range }) => void this.openSource(range),
-        figure: ({ index }) => this.showFigure(index),
-        undo: () => void this.turn(() => this.history('undo')),
-        redo: () => void this.turn(() => this.history('redo')),
-        setSettings: (settings) => void ctx.setSettings(settings),
-        error: ({ message }) => {
-          this.problems.push(message);
-          ctx.log.warn(`TikZ editor: ${message}`);
+        notifications: {
+          ready: () => this.ready(),
+          selection: ({ ranges }) => this.selectInSource(ranges),
+          openSource: ({ range }) => void this.openSource(range),
+          figure: ({ index }) => this.showFigure(index),
+          undo: () => void this.turn(() => this.history('undo')),
+          redo: () => void this.turn(() => this.history('redo')),
+          setSettings: (settings) => void ctx.setSettings(settings),
+          error: ({ message }) => this.pageError(message),
         },
       },
-      log: ctx.log,
-    });
-
-    webview.html = tikzHtml({
-      cspSource: webview.cspSource,
-      assetBase: webview.asWebviewUri(media).toString().replace(/\/$/, ''),
-      nonce: makeNonce(),
-      title: path.basename(document.uri.fsPath),
-      language: vscode.env.language,
-      state: this.panelState(),
-    });
-    this.watch();
-  }
-
-  get uri(): vscode.Uri {
-    return this.document.uri;
+      (assetBase) =>
+        tikzHtml({
+          cspSource: panel.webview.cspSource,
+          assetBase,
+          nonce: makeNonce(),
+          title: path.basename(document.uri.fsPath),
+          language: vscode.env.language,
+          state: this.panelState(),
+        }),
+      FILES,
+    );
   }
 
   get figureIndex(): number {
     return this.followed.index;
   }
 
-  dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
+  override dispose(): void {
     clearTimeout(this.contextTimer);
     clearTimeout(this.graphicsTimer);
     this.ctx.sessions.delete(this);
-    this.endpoint.dispose();
-    for (const d of this.disposables.splice(0)) d.dispose();
+    super.dispose();
   }
 
   settingsChanged(settings: EditorSettings): void {
     if (this.opened) this.emit('settings', settings);
-  }
-
-  /** A message as the page would send it. For the integration tests. */
-  receive(message: unknown): void {
-    this.listener?.(message);
   }
 
   /** Show another picture of the document. */
@@ -208,44 +139,12 @@ export class TikzEditorSession implements vscode.Disposable {
     void this.sendOpen();
   }
 
-  private emit<K extends EventName<Events>>(
-    name: K,
-    ...payload: PayloadArgs<EventPayload<Events, K>>
-  ): void {
-    if (this.disposed) return;
-    if (this.ctx.record) {
-      this.sent.push({ name, payload: payload[0] });
-      if (this.sent.length > 100) this.sent.shift();
-    }
-    void this.endpoint.emit(name, ...payload);
-  }
-
-  // ------------------------------------------------------------ the document
-
-  /** The document, opened again when the editor closed it meanwhile. */
-  private async current(): Promise<vscode.TextDocument> {
-    if (this.document.isClosed)
-      this.document = await vscode.workspace.openTextDocument(this.document.uri);
-    return this.document;
-  }
-
-  private version(document: vscode.TextDocument): number {
-    return this.ctx.versions.of(document.uri.toString(), textOf(document));
-  }
-
   private pictureStarts(document: vscode.TextDocument): number[] {
     return findTikzPictures(document.getText()).map((picture) => picture.from);
   }
 
-  private panelState(): PanelState {
+  protected panelState(): PanelState {
     return { uri: this.document.uri.toString(), figureIndex: this.followed.index };
-  }
-
-  private postPanelState(): void {
-    void this.panel.webview.postMessage({
-      type: 'acadus-panel-state',
-      state: this.panelState(),
-    });
   }
 
   private showFigure(index: number): void {
@@ -266,17 +165,7 @@ export class TikzEditorSession implements vscode.Disposable {
     return this.context;
   }
 
-  private async isEditable(document: vscode.TextDocument): Promise<boolean> {
-    if (vscode.workspace.fs.isWritableFileSystem(document.uri.scheme) === false) return false;
-    if (document.uri.scheme !== 'file') return true;
-    // A file without a write bit, also for a user who could write to it anyway.
-    return await stat(document.uri.fsPath).then(
-      (info) => (info.mode & 0o222) !== 0,
-      () => true,
-    );
-  }
-
-  private async sendOpen(): Promise<void> {
+  protected async sendOpen(): Promise<void> {
     try {
       const context = await this.loadContext();
       const document = await this.current();
@@ -300,60 +189,25 @@ export class TikzEditorSession implements vscode.Disposable {
     }
   }
 
-  private fail(what: string, error: unknown): void {
-    const message = `${what}: ${error instanceof Error ? error.message : String(error)}`;
-    this.ctx.log.error(message);
-    this.emit('toast', { level: 'error', message });
+  protected emitDocument(document: vscode.TextDocument): void {
+    this.emit('document', {
+      source: textOf(document),
+      version: this.version(document),
+      context: this.context?.context ?? '',
+    });
   }
 
-  private watch(): void {
-    this.disposables.push(
-      this.panel.onDidDispose(() => this.dispose()),
-      vscode.workspace.onDidChangeTextDocument((e) => this.onTextChange(e)),
-      vscode.window.onDidChangeTextEditorSelection((e) => this.onSourceSelection(e)),
-      vscode.workspace.onDidRenameFiles((e) => {
-        for (const { oldUri, newUri } of e.files) {
-          if (oldUri.toString() !== this.document.uri.toString()) continue;
-          void vscode.workspace.openTextDocument(newUri).then((document) => {
-            this.document = document;
-            this.postPanelState();
-            void this.sendOpen();
-          });
-        }
-      }),
-    );
-    const files = vscode.workspace.createFileSystemWatcher(
-      new vscode.RelativePattern(
-        this.workspace.root,
-        '**/*.{png,PNG,jpg,JPG,jpeg,JPEG,pdf,PDF,eps,svg,tex,sty,cls,tikz}',
-      ),
-    );
-    const onFile = (uri: vscode.Uri): void => {
-      if (uri.toString() === this.document.uri.toString()) return;
-      if (PREAMBLE_FILE.test(uri.path)) this.scheduleContext();
-      else this.scheduleGraphics();
-    };
-    this.disposables.push(
-      files,
-      files.onDidChange(onFile),
-      files.onDidCreate(onFile),
-      files.onDidDelete(onFile),
-    );
+  protected fileChanged(uri: vscode.Uri): void {
+    if (PREAMBLE_FILE.test(uri.path)) this.scheduleContext();
+    else this.scheduleGraphics();
   }
 
-  private onTextChange(event: vscode.TextDocumentChangeEvent): void {
-    const changed = event.document.uri.toString();
-    if (changed !== this.document.uri.toString()) {
-      // Unsaved changes of the preamble count, as they do for the preview.
-      if (event.document.uri.scheme === 'file' && PREAMBLE_FILE.test(changed)) {
-        if (this.workspace.relativeOf(event.document.uri.fsPath) !== undefined)
-          this.scheduleContext();
-      }
-      return;
-    }
-    // An event without changes only says that the document was saved or became dirty.
-    if (event.contentChanges.length === 0) return;
-    this.document = event.document;
+  protected otherDocumentChanged(document: vscode.TextDocument): void {
+    // Unsaved changes of the preamble count, as they do for the preview.
+    if (PREAMBLE_FILE.test(document.uri.path)) this.scheduleContext();
+  }
+
+  protected documentChanged(event: vscode.TextDocumentChangeEvent): void {
     const before = this.followed;
     this.followed = followPicture(before, event.contentChanges, this.pictureStarts(event.document));
     if (!this.opened) return;
@@ -369,11 +223,7 @@ export class TikzEditorSession implements vscode.Disposable {
       void this.sendOpen();
       return;
     }
-    this.emit('document', {
-      source,
-      version: this.version(event.document),
-      context: this.context?.context ?? '',
-    });
+    this.emitDocument(event.document);
   }
 
   private scheduleContext(): void {
@@ -392,138 +242,32 @@ export class TikzEditorSession implements vscode.Disposable {
           this.emit('graphicsChanged', { names: [] });
         return;
       }
-      const document = await this.current();
-      this.emit('document', {
-        source: textOf(document),
-        version: this.version(document),
-        context: context.context,
-      });
+      this.emitDocument(await this.current());
       this.scheduleGraphics();
     } catch (error) {
       this.ctx.log.warn(`TikZ editor: the preamble could not be read: ${String(error)}`);
     }
   }
 
-  private async applyChange(params: {
+  private applyChange(params: {
     baseVersion: number;
     range: { from: number; to: number };
     text: string;
-    label: string;
   }): Promise<ApplyResult> {
     const { baseVersion, range, text } = params;
-    const document = await this.current();
-    const source = textOf(document);
-    if (
-      !Number.isInteger(range?.from) ||
-      !Number.isInteger(range.to) ||
-      range.from < 0 ||
-      range.to < range.from ||
-      typeof text !== 'string'
-    ) {
-      return { ok: false, stale: false, reason: 'The editor sent a change that cannot be made.' };
-    }
-    if (!(await this.isEditable(document)))
-      return { ok: false, stale: false, reason: 'This file is read only.' };
-    // The check and the edit have no `await` between them, so no other change can slip in.
-    if (baseVersion !== this.version(document) || range.to > source.length) {
-      this.emit('document', {
-        source,
-        version: this.version(document),
-        context: this.context?.context ?? '',
-      });
-      return { ok: false, stale: true, reason: 'The document changed meanwhile.' };
-    }
-    const at = (offset: number): vscode.Position => {
-      const { line, character } = offsetToPosition(source, offset);
-      return new vscode.Position(line, character);
-    };
-    const edit = new vscode.WorkspaceEdit();
-    // The editor writes the line endings of the document.
-    edit.replace(document.uri, new vscode.Range(at(range.from), at(range.to)), text);
-    if (!(await vscode.workspace.applyEdit(edit))) {
-      return { ok: false, stale: false, reason: 'The editor did not accept the change.' };
-    }
-    return { ok: true, version: this.version(await this.current()) };
-  }
-
-  /** Undo and redo of VS Code on this document. */
-  private async history(command: 'undo' | 'redo'): Promise<void> {
-    if (this.kind === 'custom') {
-      // The editor's own undo acts on the document of the active custom editor.
-      await vscode.commands.executeCommand(command);
-      return;
-    }
-    // VS Code undoes what has the focus, so the source takes it for a moment.
-    const document = await this.current();
-    const visible = vscode.window.visibleTextEditors.find(
-      (e) => e.document.uri.toString() === document.uri.toString(),
-    );
-    const column = this.panel.viewColumn ?? vscode.ViewColumn.Two;
-    await vscode.window.showTextDocument(document, {
-      viewColumn:
-        visible?.viewColumn ??
-        (column === vscode.ViewColumn.One ? vscode.ViewColumn.Two : vscode.ViewColumn.One),
-      preserveFocus: false,
-    });
-    await vscode.commands.executeCommand(command);
-    this.panel.reveal(this.panel.viewColumn, false);
+    return this.applyReplacements(baseVersion, [{ range, text }]);
   }
 
   // ------------------------------------------------------------ selection
 
-  private selectInSource(ranges: readonly { from: number; to: number }[]): void {
-    const editor = vscode.window.visibleTextEditors.find(
-      (e) => e.document.uri.toString() === this.document.uri.toString(),
-    );
-    if (!editor || ranges.length === 0) return;
-    const at = (offset: number): vscode.Position => {
-      const { line, character } = offsetToPosition(textOf(editor.document), offset);
-      return editor.document.validatePosition(new vscode.Position(line, character));
-    };
-    editor.selections = ranges.map((r) => new vscode.Selection(at(r.from), at(r.to)));
-    editor.revealRange(
-      editor.selections[0] as vscode.Selection,
-      vscode.TextEditorRevealType.InCenterIfOutsideViewport,
-    );
-  }
-
-  private onSourceSelection(event: vscode.TextEditorSelectionChangeEvent): void {
-    const { textEditor, selections, kind } = event;
-    // Without a kind the selection was set by a program or moved by an edit, among them ours.
-    if (!this.opened || kind === undefined || textEditor !== vscode.window.activeTextEditor) return;
-    if (textEditor.document.uri.toString() !== this.document.uri.toString()) return;
-    const selection = selections[0];
-    if (!selection) return;
-    const source = textEditor.document.getText();
+  protected override showsOffset(source: string, offset: number): boolean {
     const picture = findTikzPictures(source)[this.followed.index];
-    const offset = textEditor.document.offsetAt(selection.start);
-    if (!picture || offset < picture.from || offset > picture.to) return;
-    this.emit('sourceSelection', {
-      range: {
-        from: normalizedOffset(textEditor.document, selection.start),
-        to: normalizedOffset(textEditor.document, selection.end),
-      },
-    });
+    return !!picture && offset >= picture.from && offset <= picture.to;
   }
 
   private async openSource(range?: { from: number; to: number }): Promise<void> {
-    const document = await this.current();
-    const visible = vscode.window.visibleTextEditors.find(
-      (e) => e.document.uri.toString() === document.uri.toString(),
-    );
-    const editor = await vscode.window.showTextDocument(document, {
-      viewColumn: visible?.viewColumn ?? vscode.ViewColumn.One,
-    });
-    const source = textOf(document);
-    const position = (offset: number): vscode.Position => {
-      const { line, character } = offsetToPosition(source, offset);
-      return document.validatePosition(new vscode.Position(line, character));
-    };
-    const picture = findTikzPictures(source)[this.followed.index];
-    const target = range ?? (picture ? { from: picture.from, to: picture.from } : undefined);
-    if (!target) return;
-    editor.selection = new vscode.Selection(position(target.from), position(target.to));
-    editor.revealRange(editor.selection, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    const picture = findTikzPictures(textOf(await this.current()))[this.followed.index];
+    await this.revealSource(range ?? (picture && { from: picture.from, to: picture.from }));
   }
 
   // ------------------------------------------------------------ images
@@ -553,111 +297,6 @@ export class TikzEditorSession implements vscode.Disposable {
     await this.loadGraphics([...before.keys()]);
     const names = [...before.keys()].filter((name) => before.get(name) !== this.graphics.get(name));
     if (names.length > 0) this.emit('graphicsChanged', { names });
-  }
-
-  private async importBytes(name: string, data: Uint8Array): Promise<ImportResult> {
-    const document = await this.current();
-    try {
-      const result = await this.workspace
-        .get(TikzGraphicsServiceKey)
-        .importImage(document.uri.fsPath, { name, data }, { source: textOf(document) });
-      return protocolImport(result);
-    } catch (error) {
-      return refusedImport(
-        `The image could not be added: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-
-  private async importImage(name: string, dataBase64: string): Promise<ImportResult> {
-    if (typeof name !== 'string' || typeof dataBase64 !== 'string')
-      return refusedImport('The editor sent no image.');
-    // Four characters carry three bytes: refuse a huge message before decoding it.
-    if (dataBase64.length > (MAX_IMAGE_BYTES * 4) / 3 + 4) {
-      return refusedImport(
-        `The image is too large. Images up to ${MAX_IMAGE_BYTES / (1024 * 1024)} MB can be used.`,
-      );
-    }
-    return await this.importBytes(name, Buffer.from(dataBase64, 'base64'));
-  }
-
-  private get icons(): TikzIconService {
-    return this.workspace.get(TikzIconServiceKey);
-  }
-
-  private async searchIcons(query: string): Promise<{ icons: FoundIcon[]; problem?: string }> {
-    const { icons, problem } = await this.icons.search(String(query).slice(0, 200), {
-      online: await this.icons.isOnline(),
-    });
-    return { icons, ...(problem === undefined ? {} : { problem }) };
-  }
-
-  private async setOnlineIcons(online: boolean): Promise<IconStatus> {
-    await this.icons.setOnline(online === true);
-    return await this.icons.status();
-  }
-
-  private async changeIconPack(id: string, installed: boolean): Promise<IconStatus> {
-    if (installed) await this.icons.install(String(id));
-    else await this.icons.remove(String(id));
-    return await this.icons.status();
-  }
-
-  private async pickImages(): Promise<ImportResult[]> {
-    const picked = await vscode.window.showOpenDialog({
-      canSelectMany: true,
-      filters: IMAGE_FILTERS,
-      openLabel: 'Add to diagram',
-      defaultUri: vscode.Uri.file(path.dirname(this.document.uri.fsPath)),
-    });
-    return await this.importFiles(picked ?? []);
-  }
-
-  /** Images dragged from the Explorer. Only files of the folders of this window are read. */
-  private async importUris(uris: string[]): Promise<ImportResult[]> {
-    if (!Array.isArray(uris)) return [];
-    const folders = (vscode.workspace.workspaceFolders ?? [])
-      .filter((folder) => folder.uri.scheme === 'file')
-      .map((folder) => folder.uri.fsPath);
-    const results: ImportResult[] = [];
-    const files: vscode.Uri[] = [];
-    for (const text of uris.slice(0, 20)) {
-      const dropped = await resolveDropped(String(text), folders, !!vscode.env.remoteName);
-      if (dropped.ok) files.push(vscode.Uri.file(dropped.file));
-      else results.push(refusedImport(dropped.reason));
-    }
-    return [...results, ...(await this.importFiles(files))];
-  }
-
-  private async importFiles(uris: readonly vscode.Uri[]): Promise<ImportResult[]> {
-    const results: ImportResult[] = [];
-    for (const uri of uris) {
-      const name = path.posix.basename(uri.path);
-      try {
-        const stat = await vscode.workspace.fs.stat(uri);
-        if (stat.size > MAX_IMAGE_BYTES) {
-          results.push(
-            refusedImport(`${name} is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MB.`),
-          );
-          continue;
-        }
-        const result = await this.importBytes(name, await vscode.workspace.fs.readFile(uri));
-        results.push(
-          !result.ok && result.needsRaster
-            ? refusedImport(
-                `No program here converts ${name} to PDF (rsvg-convert, inkscape or cairosvg). Drag it from the file manager onto the canvas to add it as a PNG.`,
-              )
-            : result,
-        );
-      } catch (error) {
-        results.push(
-          refusedImport(
-            `${name} could not be read: ${error instanceof Error ? error.message : String(error)}`,
-          ),
-        );
-      }
-    }
-    return results;
   }
 
   // ------------------------------------------------------------ TeX

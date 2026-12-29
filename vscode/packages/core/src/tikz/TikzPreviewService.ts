@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import path from 'node:path';
 import {
   type AcadusWorkspace,
@@ -20,6 +19,18 @@ import {
   stripComments,
 } from './tex';
 import { readValues, substituteValues } from './values';
+import {
+  noTexProgram,
+  TexFailed,
+  type TexFailure,
+  texFailure,
+  TexFormats,
+  type TexProblem,
+  type TexProgram,
+  texErrors,
+  TexRun,
+  unicodeProgram,
+} from '../latex/TexRun';
 
 export type TikzExportFormat = 'pdf' | 'svg' | 'png' | 'tex';
 
@@ -32,24 +43,11 @@ export interface TikzPreviewRequest {
   readonly figureIndex: number;
 }
 
-export interface TikzPreviewProblem {
-  message: string;
-  /** Line in the document (from 1), when TeX named one that is in it. */
-  line?: number;
-}
-
-export interface TikzFailure {
-  ok: false;
-  /** `no-tex`: a needed program is not installed. `cancelled`: a newer preview replaced this one. */
-  kind: 'no-tex' | 'cancelled' | 'failed';
-  problems: TikzPreviewProblem[];
-  log?: string;
-}
+export type TikzPreviewProblem = TexProblem;
+export type TikzFailure = TexFailure;
 
 export type TikzPreviewResult = { ok: true; svg: string; durationMs: number } | TikzFailure;
 export type TikzExportResult = { ok: true; data: Uint8Array } | TikzFailure;
-
-type Program = 'latex' | 'pdflatex' | 'lualatex' | 'xelatex';
 
 const PICTURE = 'acadus-tikz-picture.tex';
 const DEFINITIONS = 'acadus-tikz-definitions.tex';
@@ -58,17 +56,9 @@ const DUMP = 'acadus-tikz-dump.tex';
 const JOB = 'acadus-tikz-preview';
 const TIME_LIMIT_MS = 60_000;
 const LOG_TAIL = 6000;
-const KEPT_FORMATS = 8;
 /** Packages that change how a picture looks, kept in the standalone export. Layout and venue packages are not. */
 const STANDALONE_PACKAGES =
   /^(amsmath|amssymb|amsfonts|mathtools|bm|bbm|dsfont|xcolor|color|graphicx|tikz[\w-]*|pgf[\w-]*|fontenc|inputenc|times|helvet|courier|mathptmx|newtxtext|newtxmath|libertine|lmodern|siunitx|nicefrac|array|multirow|booktabs|fontspec|unicode-math)$/;
-
-class Cancelled extends Error {}
-class Failed extends Error {
-  constructor(readonly failure: TikzFailure) {
-    super(failure.problems[0]?.message ?? failure.kind);
-  }
-}
 
 /** Everything one compile needs, worked out before a program runs. */
 interface Job {
@@ -90,12 +80,14 @@ export interface TikzPreviewOptions {
 
 export class TikzPreviewService {
   private readonly running = new Map<string, CancellationTokenSource>();
-  private readonly versions = new Map<string, Promise<string>>();
+  private readonly formats: TexFormats;
 
   constructor(
     private readonly workspace: AcadusWorkspace,
     private readonly options: TikzPreviewOptions = {},
-  ) {}
+  ) {
+    this.formats = new TexFormats(workspace, 'tikz');
+  }
 
   private get fs() {
     return this.workspace.platform.fs;
@@ -118,7 +110,7 @@ export class TikzPreviewService {
         durationMs: this.workspace.platform.clock.now() - started,
       };
     } catch (error) {
-      return this.failure(error);
+      return texFailure(error);
     } finally {
       if (this.running.get(request.file) === source) this.running.delete(request.file);
       source.dispose();
@@ -137,23 +129,14 @@ export class TikzPreviewService {
       }
       return { ok: true, data: await this.compile(request, format, token) };
     } catch (error) {
-      return this.failure(error);
+      return texFailure(error);
     }
   }
 
   dispose(): void {
     for (const source of this.running.values()) source.cancel();
     this.running.clear();
-  }
-
-  private failure(error: unknown): TikzFailure {
-    if (error instanceof Cancelled) return { ok: false, kind: 'cancelled', problems: [] };
-    if (error instanceof Failed) return error.failure;
-    return {
-      ok: false,
-      kind: 'failed',
-      problems: [{ message: error instanceof Error ? error.message : String(error) }],
-    };
+    this.formats.dispose();
   }
 
   private async prepare(request: TikzPreviewRequest): Promise<Job> {
@@ -162,7 +145,7 @@ export class TikzPreviewService {
     const pictures = findTikzPictures(source);
     const picture = pictures[request.figureIndex];
     if (!picture) {
-      throw new Failed({
+      throw new TexFailed({
         ok: false,
         kind: 'failed',
         problems: [{ message: 'The document has no TikZ picture.' }],
@@ -209,26 +192,13 @@ export class TikzPreviewService {
       definitions: definitionsText,
       picture: pictureText,
       values: content,
-      unicode: this.unicodeProgram(context, source),
+      unicode: unicodeProgram(
+        this.workspace,
+        `${context.preamble}\n${source}`,
+        stripComments(`${context.inlined}\n${source}`),
+      ),
       needsPdf,
     };
-  }
-
-  private unicodeProgram(context: TikzContext, source: string): 'lualatex' | 'xelatex' | undefined {
-    const magic = /%\s*!TEX\s+(?:TS-)?program\s*=\s*(lualatex|xelatex)/i.exec(
-      `${context.preamble}\n${source}`,
-    );
-    if (magic) return (magic[1] as string).toLowerCase() as 'lualatex' | 'xelatex';
-    const engine = this.workspace.platform.settings.get('acadus.latex.engine');
-    if (engine === 'lualatex' || engine === 'xelatex') return engine;
-    const code = stripComments(`${context.inlined}\n${source}`);
-    if (
-      /\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\b(fontspec|unicode-math|polyglossia|luacode|luatexbase)\b|\\directlua|\\usetikzlibrary\s*\{[^}]*graphdrawing/.test(
-        code,
-      )
-    )
-      return 'lualatex';
-    return undefined;
   }
 
   private async compile(
@@ -240,10 +210,10 @@ export class TikzPreviewService {
     const deadline = Date.now() + (this.options.timeLimitMs ?? TIME_LIMIT_MS);
     const dir = await this.fs.makeTempDir('acadus-tikz-');
     try {
-      const run = new Run(this.workspace, job, dir, token, deadline);
+      const run = new TexRun(this.workspace, job.context.rootDir, dir, token, deadline);
       // latex and dvisvgm are the faster way to SVG. pdfTeX reads PDF, PNG and JPG files by itself.
       if (format === 'svg' && !job.needsPdf && !job.unicode) {
-        const dvi = await this.typeset(run, 'latex');
+        const dvi = await this.typeset(run, job, 'latex');
         if (dvi) {
           const out = path.join(dir, 'picture.svg');
           const converted = await run.process(
@@ -256,8 +226,8 @@ export class TikzPreviewService {
           if (svg) return svg;
         }
       }
-      const pdf = await this.typeset(run, job.unicode ?? 'pdflatex');
-      if (!pdf) throw noProgram(job.unicode ?? 'pdflatex');
+      const pdf = await this.typeset(run, job, job.unicode ?? 'pdflatex');
+      if (!pdf) throw noTexProgram(job.unicode ?? 'pdflatex', 'the compiled picture');
       if (format === 'pdf') return await this.fs.readFile(pdf);
       const out = path.join(dir, `picture.${format}`);
       const commands =
@@ -284,7 +254,7 @@ export class TikzPreviewService {
         const data = await this.fs.readFile(out).catch(() => undefined);
         if (data) return data;
       }
-      throw new Failed({
+      throw new TexFailed({
         ok: false,
         kind: 'no-tex',
         problems: [
@@ -303,8 +273,8 @@ export class TikzPreviewService {
    * Runs TeX once and returns the DVI or PDF file, or `undefined` when the program is not installed. A TeX
    * error throws with the lines of the document.
    */
-  private async typeset(run: Run, program: Program): Promise<string | undefined> {
-    const { job, dir } = run;
+  private async typeset(run: TexRun, job: Job, program: TexProgram): Promise<string | undefined> {
+    const { dir } = run;
     const dviMode = program === 'latex';
     const header = [
       '\\PassOptionsToPackage{draft}{hyperref}',
@@ -326,7 +296,12 @@ export class TikzPreviewService {
 
     const format =
       program === 'latex' || program === 'pdflatex'
-        ? await this.formatFor(run, program, preamble)
+        ? await this.formats.formatFor(run, {
+            program,
+            preamble,
+            parts: [job.values, ...job.context.dependencies.map((d) => d.content)],
+            dumpFile: DUMP,
+          })
         : undefined;
     const attempt = async (name: string | undefined): Promise<ProcessResult> => {
       await this.fs.writeFile(path.join(dir, `${JOB}.tex`), body(name === undefined));
@@ -349,15 +324,15 @@ export class TikzPreviewService {
 
     let result = await attempt(format?.name);
     if (result.startError) return undefined;
-    let problems = await this.problemsOf(run, result);
+    let problems = this.problemsOf(job, result);
     // An error that is not the picture's may come from the dumped preamble: compile it in full instead.
     if (format && !processSucceeded(result) && !problems.some((p) => p.line !== undefined)) {
       result = await attempt(undefined);
       if (processSucceeded(result)) await this.fs.writeFile(format.failed, '');
-      problems = await this.problemsOf(run, result);
+      problems = this.problemsOf(job, result);
     }
     if (processSucceeded(result) && (await this.fs.stat(output))) return output;
-    throw new Failed({
+    throw new TexFailed({
       ok: false,
       kind: 'failed',
       problems:
@@ -370,207 +345,11 @@ export class TikzPreviewService {
     return await this.fs.readText(path.join(dir, `${JOB}.log`)).catch(() => result.stdout);
   }
 
-  private async problemsOf(run: Run, result: ProcessResult): Promise<TikzPreviewProblem[]> {
+  private problemsOf(job: Job, result: ProcessResult): TikzPreviewProblem[] {
     if (processSucceeded(result)) return [];
     // The terminal output is not wrapped as often as the log is.
-    return texProblems(result.stdout, run.job.context);
+    return texProblems(result.stdout, job.context);
   }
-
-  /** Asked once per program, outside any one compile, so that a cancelled preview cannot fail it for another. */
-  private version(program: Program): Promise<string> {
-    let version = this.versions.get(program);
-    if (!version) {
-      version = this.workspace.platform.process
-        .run({ argv: [program, '--version'], timeoutMs: 10_000 })
-        .then((r) => {
-          if (r.startError) this.versions.delete(program);
-          return r.stdout.split('\n')[0] ?? '';
-        });
-      this.versions.set(program, version);
-    }
-    return version;
-  }
-
-  /**
-   * The preamble dumped as a TeX format, which halves the time of a compile. Kept by the hash of everything
-   * the preamble reads. `undefined` when this preamble cannot be dumped.
-   */
-  private async formatFor(
-    run: Run,
-    program: 'latex' | 'pdflatex',
-    preamble: string,
-  ): Promise<{ name: string; failed: string } | undefined> {
-    const folder = path.join(this.workspace.platform.env.cacheDir, 'tikz', 'formats');
-    const hash = createHash('sha256');
-    for (const part of [
-      program,
-      await this.version(program),
-      preamble,
-      run.job.values,
-      ...run.job.context.dependencies.map((d) => d.content),
-    ]) {
-      hash.update(part).update('\0');
-    }
-    const name = `acadus-${hash.digest('hex').slice(0, 24)}`;
-    const file = path.join(folder, `${name}.fmt`);
-    const failed = path.join(folder, `${name}.failed`);
-    if (await this.fs.stat(failed)) return undefined;
-    run.formats = folder;
-    const inputs = path.join(folder, `${name}.inputs.json`);
-    if ((await this.fs.stat(file)) && (await this.unchanged(inputs))) return { name, failed };
-
-    await this.fs.writeFile(path.join(run.dir, DUMP), `${preamble}\\dump\n`);
-    const result = await run.process(
-      [
-        program,
-        '-ini',
-        `-jobname=${name}`,
-        `-output-directory=${run.dir}`,
-        '-interaction=nonstopmode',
-        '-halt-on-error',
-        '-no-shell-escape',
-        '-recorder',
-        `&${program}`,
-        DUMP,
-      ],
-      run.job.context.rootDir,
-    );
-    if (result.startError) return undefined;
-    const dumped = path.join(run.dir, `${name}.fmt`);
-    if (!processSucceeded(result) || !(await this.fs.stat(dumped))) {
-      await this.fs.writeFile(failed, '');
-      return undefined;
-    }
-    await this.fs.mkdir(folder);
-    // Another window may read the folder meanwhile: the format appears complete or not at all.
-    const partial = path.join(folder, `${name}.${path.basename(run.dir)}.tmp`);
-    await this.fs.copy(dumped, partial);
-    await this.fs.rename(partial, file);
-    await this.fs.writeFileAtomic(
-      inputs,
-      Buffer.from(JSON.stringify(await this.inputsOf(run, path.join(run.dir, `${name}.fls`)))),
-    );
-    await this.prune(folder);
-    return { name, failed };
-  }
-
-  /**
-   * The files a dump read, each with its time and size. They include what the preamble loads that is not part of
-   * the hash, such as a class or a TikZ library of the project.
-   */
-  private async inputsOf(run: Run, recorded: string): Promise<[string, string][]> {
-    const files = new Set<string>();
-    for (const line of (await this.fs.readText(recorded).catch(() => '')).split(/\r?\n/)) {
-      if (!line.startsWith('INPUT ')) continue;
-      const file = path.resolve(run.job.context.rootDir, line.slice('INPUT '.length));
-      // The files of this compile are gone after it.
-      if (
-        path.relative(run.dir, file).startsWith('..') ||
-        path.isAbsolute(path.relative(run.dir, file))
-      )
-        files.add(file);
-    }
-    const stamped = await Promise.all(
-      [...files].map(async (file): Promise<[string, string]> => [file, await this.stamp(file)]),
-    );
-    return stamped.filter(([, stamp]) => stamp !== '');
-  }
-
-  private async stamp(file: string): Promise<string> {
-    const stat = await this.fs.stat(file).catch(() => undefined);
-    return stat ? `${stat.mtimeMs}:${stat.size}` : '';
-  }
-
-  private async unchanged(inputs: string): Promise<boolean> {
-    try {
-      const recorded = JSON.parse(await this.fs.readText(inputs)) as [string, string][];
-      const same = await Promise.all(
-        recorded.map(async ([file, stamp]) => (await this.stamp(file)) === stamp),
-      );
-      return same.every(Boolean);
-    } catch {
-      return false;
-    }
-  }
-
-  private async prune(folder: string): Promise<void> {
-    const formats: { file: string; mtime: number }[] = [];
-    for (const entry of await this.fs.readDir(folder).catch(() => [])) {
-      if (!entry.name.endsWith('.fmt')) continue;
-      const file = path.join(folder, entry.name);
-      formats.push({ file, mtime: (await this.fs.stat(file))?.mtimeMs ?? 0 });
-    }
-    formats.sort((a, b) => b.mtime - a.mtime);
-    for (const old of formats.slice(KEPT_FORMATS)) {
-      await this.fs.remove(old.file, { force: true });
-      await this.fs.remove(old.file.replace(/\.fmt$/, '.inputs.json'), { force: true });
-    }
-  }
-}
-
-/** The programs of one compile: shared time limit, cancellation and search paths. */
-class Run {
-  /** Folder of dumped formats, once one is in use. */
-  formats: string | undefined;
-
-  constructor(
-    private readonly workspace: AcadusWorkspace,
-    readonly job: Job,
-    readonly dir: string,
-    private readonly token: CancellationToken,
-    private readonly deadline: number,
-  ) {}
-
-  async process(argv: string[], cwd: string): Promise<ProcessResult> {
-    if (this.token.isCancellationRequested) throw new Cancelled();
-    const { process: runner, resources, env } = this.workspace.platform;
-    const remaining = this.deadline - Date.now();
-    const timeout = new Failed({
-      ok: false,
-      kind: 'failed',
-      problems: [{ message: 'TeX took too long and was stopped.' }],
-    });
-    if (remaining <= 0) throw timeout;
-    const sep = env.pathSeparator;
-    const result = await runner.run({
-      argv,
-      cwd,
-      env: {
-        // The trailing separator keeps TeX's own search path. The last entry holds `acadus.sty`.
-        // TeX wraps its output at 79 characters, which would split file names and messages.
-        max_print_line: '2000',
-        error_line: '254',
-        half_error_line: '238',
-        TEXINPUTS: [this.dir, '.', resources.path('latex'), ''].join(sep),
-        ...(this.formats === undefined ? {} : { TEXFORMATS: `${this.formats}${sep}` }),
-      },
-      timeoutMs: remaining,
-      token: this.token,
-    });
-    if (result.cancelled) throw new Cancelled();
-    if (result.timedOut) throw timeout;
-    // Not permitted to start, as in an untrusted workspace: say that, not that the program is missing.
-    if (result.startError?.code === 'EPERM') {
-      throw new Failed({
-        ok: false,
-        kind: 'failed',
-        problems: [{ message: result.startError.message }],
-      });
-    }
-    return result;
-  }
-}
-
-function noProgram(program: string): Failed {
-  return new Failed({
-    ok: false,
-    kind: 'no-tex',
-    problems: [
-      {
-        message: `${program} was not found. Install a TeX distribution to see the compiled picture.`,
-      },
-    ],
-  });
 }
 
 /** The document TeX compiles: the picture in a box, shipped out at exactly its size. */
@@ -602,40 +381,18 @@ export function texProblems(
   output: string,
   context: Pick<TikzContext, 'ownPreamble' | 'rootFile'>,
 ): TikzPreviewProblem[] {
-  const lines = output.split(/\r?\n/);
-  const problems: TikzPreviewProblem[] = [];
-  const seen = new Set<string>();
-  for (let i = 0; i < lines.length && problems.length < 5; i++) {
-    const located = /^(.*?\.(?:tex|sty|cls|def|cfg|code\.tex|tikz)):(\d+): (.*)$/.exec(
-      lines[i] as string,
-    );
-    const bare = located ? undefined : /^! (.*)$/.exec(lines[i] as string);
-    if (!located && !bare) continue;
-    let message = ((located?.[3] ?? bare?.[1]) as string).trim();
-    if (/^ ?==> Fatal error|^Emergency stop/.test(message) && problems.length > 0) continue;
-    if (message === 'Undefined control sequence.') {
-      const at = lines.slice(i + 1, i + 12).find((l) => /^l\.\d+ /.test(l));
-      const command = at ? /(\\[A-Za-z@]+)\s*$/.exec(at)?.[1] : undefined;
-      if (command) message = `Undefined control sequence ${command}.`;
+  return texErrors(output, (name, line, message) => {
+    if (name === PICTURE || name === DEFINITIONS) return { message, line };
+    if (name === PREAMBLE || name === DUMP) {
+      if (context.ownPreamble) return { message, line };
+      return context.rootFile
+        ? { message: `In the preamble of ${path.basename(context.rootFile)}: ${message}` }
+        : { message };
     }
-    const problem: TikzPreviewProblem = { message };
-    if (located) {
-      const name = path.basename((located[1] as string).replaceAll('\\', '/'));
-      const line = Number(located[2]);
-      if (name === PICTURE || name === DEFINITIONS) problem.line = line;
-      else if (name === PREAMBLE || name === DUMP) {
-        if (context.ownPreamble) problem.line = line;
-        else if (context.rootFile)
-          problem.message = `In the preamble of ${path.basename(context.rootFile)}: ${message}`;
-      } else if (name !== `${JOB}.tex`) problem.message = `In ${name}, line ${line}: ${message}`;
-    }
-    const key = `${problem.line ?? ''} ${problem.message}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      problems.push(problem);
-    }
-  }
-  return problems;
+    return name === `${JOB}.tex`
+      ? { message }
+      : { message: `In ${name}, line ${line}: ${message}` };
+  });
 }
 
 /** A `.tex` file that compiles the picture on its own, with the styles and macros it takes from the paper. */

@@ -1,0 +1,52 @@
+{
+  "berlin": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "boadilla": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "default": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "focus": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "madrid": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "margin": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "metropolis": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "moloch": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "night": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ],
+  "page": [
+    "main.tex",
+    "preview.png",
+    "template.json"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Night",
+  "description": "Dark background with light text and an amber accent, for dim rooms and code. Made with plain Beamer commands.",
+  "packages": [
+    {
+      "file": "beamerthemedefault.sty",
+      "package": "beamer"
+    }
+  ]
+}

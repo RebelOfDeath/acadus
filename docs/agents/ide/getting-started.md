@@ -73,9 +73,9 @@ In a folder without an Acadus project, the Overview asks **What do you want to d
 | Run experiments | **Set Up Experiments** | acadus-exp, which the setup offers to install |
 | Sync with Overleaf | **Connect to Overleaf** | nothing |
 
-Each job sets up only itself. Drawing, checking references, the knowledge base and Overleaf work in a folder that is not an Acadus project. **Set Up Experiments** writes the manifest without a manuscript. Keys and tokens are asked for by the job that uses them: the Overleaf token when you connect, the AI key in the settings.
+Each job sets up only itself. Drawing, slides, checking references, the knowledge base and Overleaf work in a folder that is not an Acadus project. **Set Up Experiments** writes the manifest without a manuscript. Keys and tokens are asked for by the job that uses them: the Overleaf token when you connect, the AI key in the settings.
 
-**Also available** lists the other features with their state: compile and preview the PDF, Zotero, reworded sentences, text rules, venue templates, ideas and plans, and coding agents. In an Acadus project the Overview shows the features in use first, and the list has everything else. The state of a feature is one of:
+**Also available** lists the other features with their state: slides for a talk, compile and preview the PDF, Zotero, reworded sentences, text rules, venue templates, ideas and plans, and coding agents. In an Acadus project the Overview shows the features in use first, and the list has everything else. The state of a feature is one of:
 
 - **Ready**: its link starts it.
 - **Needs** and one thing, for example **Needs a .bib file**. The link gets that thing where Acadus can.

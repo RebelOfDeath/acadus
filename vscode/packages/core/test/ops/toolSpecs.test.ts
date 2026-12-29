@@ -30,8 +30,15 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       'acadus_tikz_render',
       'acadus_tikz_search_icons',
       'acadus_tikz_import_image',
+      'acadus_slides_list',
+      'acadus_slides_inspect',
+      'acadus_slides_edit',
+      'acadus_slides_render',
+      'acadus_slides_create',
+      'acadus_slides_templates',
+      'acadus_slides_export',
     ]);
-    expect(names).toHaveLength(91);
+    expect(names).toHaveLength(98);
     expect(new Set(names).size).toBe(names.length);
     for (const name of names) expect(name.startsWith('acadus_')).toBe(true);
   });
@@ -58,7 +65,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
     }
   });
 
-  it('has exactly one handler for every one of the 91 tools (declared names equal handled names)', () => {
+  it('has exactly one handler for every one of the 98 tools (declared names equal handled names)', () => {
     const declared = TOOL_SPECS.map((s) => s.name).sort();
     expect(Object.keys(TOOL_HANDLERS).sort()).toEqual(declared);
   });
@@ -85,6 +92,7 @@ describe('AcadusMcpToolRegistrationTest: the generated tool table', () => {
       Comments: 3,
       Trajectory: 2,
       Tikz: 6,
+      Slides: 7,
     });
   });
 });

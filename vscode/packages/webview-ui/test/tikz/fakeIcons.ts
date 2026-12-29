@@ -20,7 +20,7 @@ export const ICONS: FoundIcon[] = [
 ];
 
 /** Icon search of a host, without a network. Off until it is turned on. */
-export function fakeIcons(): IconSource & { searches: string[] } {
+export function fakeIcons(found = ICONS): IconSource & { searches: string[] } {
   let online = false;
   const installed = new Set<string>();
   const searches: string[] = [];
@@ -51,7 +51,7 @@ export function fakeIcons(): IconSource & { searches: string[] } {
     status,
     search: (query) => {
       searches.push(query);
-      return Promise.resolve({ icons: query === 'nothing' ? [] : ICONS });
+      return Promise.resolve({ icons: query === 'nothing' ? [] : found });
     },
     setOnline: (on) => {
       online = on;

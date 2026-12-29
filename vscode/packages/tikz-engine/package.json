@@ -15,6 +15,10 @@
     ".": {
       "types": "./types/src/index.d.ts",
       "import": "./src/index.ts"
+    },
+    "./icons": {
+      "types": "./types/src/icons.d.ts",
+      "import": "./src/icons.ts"
     }
   },
   "dependencies": {

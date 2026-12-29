@@ -267,6 +267,29 @@
       "agent": "Ask for the project's git link, then call `acadus_overleaf_connect`. The person stores the git token themselves; never ask for it in the chat."
     },
     {
+      "id": "slides",
+      "group": "more",
+      "title": "Make slides",
+      "summary": "Edit a Beamer talk on the slide itself, with the numbers and figures of the paper, and export it to PowerPoint.",
+      "needs": [],
+      "inUse": [],
+      "topic": "slides",
+      "vscode": {
+        "start": {
+          "label": "New presentation…",
+          "command": "acadus.slides.new"
+        }
+      },
+      "jetbrains": {
+        "start": {
+          "label": "New presentation…",
+          "action": "Acadus.Slides.New"
+        }
+      },
+      "cli": "acadus tool slides_templates",
+      "agent": "Use the `slides` skill."
+    },
+    {
       "id": "pdf",
       "group": "more",
       "title": "Compile and preview the PDF",

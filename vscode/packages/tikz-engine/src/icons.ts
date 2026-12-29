@@ -510,3 +510,22 @@ export function iconPreview(icon: IconShape, color = '#444444'): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" fill="${color}">${body}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
+
+/** An icon as a `tikzpicture` of its own, for a place that takes a picture. As wide and tall as the icon's own frame. */
+export function iconPicture(
+  icon: IconShape,
+  options: Pick<IconTikzOptions, 'size' | 'color' | 'comment'> = {},
+): string {
+  const scope = iconToTikz(icon, { ...options, name: 'icon' }).replace(/^/gm, '  ');
+  return `\\begin{tikzpicture}\n${scope}\n\\end{tikzpicture}`;
+}
+
+/** The icon and the color of a picture that {@link iconPicture} wrote. Undefined for any other picture. */
+export function pictureIcon(source: string): { icon: string; color: string } | undefined {
+  const match =
+    /^\\begin\{tikzpicture\}\s*\\begin\{scope\}\[[^\]\n]*?color=([^\],\n]+)[^\]\n]*\] % Icon ([\w-]+:[\w-]+)[^\n]*\n([\s\S]*)\\end\{scope\}\s*\\end\{tikzpicture\}$/.exec(
+      source.trim(),
+    );
+  if (!match || match[3]!.includes('\\end{scope}')) return undefined;
+  return { icon: match[2]!, color: match[1]! };
+}

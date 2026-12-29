@@ -109,7 +109,7 @@ export function firstBindingOnLine(line: string): BindingSpan | undefined {
   return spans.find((span) => span.kind === 'figure') ?? spans[0];
 }
 
-const INCLUDEGRAPHICS = /\\includegraphics(\[.*?])?\{.*?}/;
+const INCLUDEGRAPHICS = /\\includegraphics(?:<[^<>]*>)?(\[.*?])?\{.*?}/;
 
 /** Whether a line holds `\includegraphics`, the condition of Bind as Figure (MAN-28). */
 export function lineHasIncludegraphics(line: string): boolean {

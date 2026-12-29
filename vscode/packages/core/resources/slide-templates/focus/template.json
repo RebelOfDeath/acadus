@@ -1,0 +1,10 @@
+{
+  "name": "Focus",
+  "description": "Strong title and section slides, plain content slides.",
+  "packages": [
+    {
+      "file": "beamerthemefocus.sty",
+      "package": "beamertheme-focus"
+    }
+  ]
+}

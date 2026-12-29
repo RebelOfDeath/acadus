@@ -67,5 +67,12 @@ export type {
 } from './describe';
 export { checkPicture } from './checks';
 export type { CheckOptions, Finding, FixOperation } from './checks';
-export { UnsupportedIcon, hasOwnColors, iconPreview, iconToTikz } from './icons';
+export {
+  UnsupportedIcon,
+  hasOwnColors,
+  iconPicture,
+  iconPreview,
+  iconToTikz,
+  pictureIcon,
+} from './icons';
 export type { IconShape, IconTikzOptions } from './icons';

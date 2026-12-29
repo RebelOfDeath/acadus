@@ -25,6 +25,7 @@ import {
   registerSetupServices,
   registerSkillServices,
   registerStalenessServices,
+  registerSlidesServices,
   registerTikzServices,
   TikzEngineKey,
   tikzEngineAt,
@@ -93,6 +94,8 @@ export const CORE_REGISTRATIONS: readonly ServiceRegistration[] = [
   registerGroundingServices,
   // The host side of the TikZ diagram editor.
   registerTikzServices,
+  // The host side of the slide editor.
+  registerSlidesServices,
   // The diagram engine of the acadus_tikz tools: the copy the editor page ships with, read on first use.
   (registry) =>
     registry.register(TikzEngineKey, () =>

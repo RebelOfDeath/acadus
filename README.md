@@ -88,6 +88,10 @@ The VS Code extension and the JetBrains plugin have a diagram editor. It shows a
 
 The engine of the editor comes from [TikZ Editor](https://github.com/DominikPeters/tikz-editor) by Dominik Peters, used under the MIT license (see [NOTICE](NOTICE)).
 
+## Make slides
+
+The slide editor shows a Beamer deck as slides. You drag and type on the slide, and the change goes into the LaTeX source. TeX draws every slide, so what you see is the PDF. A deck shows the numbers and figures of the paper and follows them when a run changes them. It has templates, speaker notes, a presentation view in the browser, and an export to PowerPoint in which text stays editable. See [Slides](https://acadus.io/docs/slides.html).
+
 ## The research loop
 
 ```mermaid

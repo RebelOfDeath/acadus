@@ -68,7 +68,7 @@ acadus init
 
 `acadus status` lists stale results, `acadus regenerate` reruns them, and `acadus mcp` starts a server that AI agents can use.
 
-AI agents can also edit TikZ figures when the diagram engine is installed next to the CLI, with `npm install -g @acadus-io/cli @acadus-io/tikz`. The VS Code extension has it built in.
+AI agents can also edit TikZ figures when the diagram engine is installed next to the CLI, with `npm install -g @acadus-io/cli @acadus-io/tikz`. The VS Code extension has it built in. The tools for [slides](slides.md) are part of the CLI and need TeX.
 
 `acadus setup` lists what Acadus can do and what each part needs.
 

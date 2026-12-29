@@ -1,0 +1,118 @@
+% !TEX program = pdflatex
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usecolortheme{default}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usepackage{booktabs}
+\usepackage{listings}
+\definecolor{brand}{HTML}{0A3D62}
+\newcommand{\hl}[1]{\textbf{#1}}
+\newcommand{\pic}[1]{\begin{tikzpicture}\node{#1};\end{tikzpicture}}
+\title[Short]{A small tour of slides}
+\subtitle{What the editor reads}
+\author{Ada Example}
+\institute{Example Institute}
+\date{1 January 2026}
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\section{First part}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+% \begin{frame}{A comment} \end{frame}
+\begin{frame}[<+->]{Lists}{with steps}
+  A first paragraph with 5\% and a \hl{word}.
+
+  \begin{itemize}
+    \item One
+    \item<3-> Two with $x^2$
+      \begin{enumerate}
+        \item Nested
+      \end{enumerate}
+    \item[$\to$] Three
+  \end{itemize}
+\end{frame}
+\note{Say hello.}
+
+\begin{frame}
+  \frametitle{Columns}
+  \framesubtitle{Text and picture}
+  \transfade<2>
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      Left text.
+      \begin{block}{A block}
+        Inside the block.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=3cm]{example-image-a}
+    \end{column}
+  \end{columns}
+  \pause
+  \begin{center}
+    \begin{tikzpicture}
+      \draw[fill=red] (0,0) rectangle (2,0.5);
+    \end{tikzpicture}
+  \end{center}
+  \note[item]{Point at the picture.}
+\end{frame}
+
+\begin{frame}{Placed}
+  \begin{textblock*}{5cm}(1.5cm,3cm)
+    A placed text.
+  \end{textblock*}
+  \uncover<2->{%
+    \begin{textblock*}{4cm}(8cm,3cm)
+      \includegraphics[width=\textwidth]{example-image-b}
+    \end{textblock*}}
+\end{frame}
+
+\begin{frame}{Math and tables}
+  Before the formula
+  \[
+    E = \frac{1}{2} m v^2
+  \]
+  after it.
+  \begin{align}
+    a &= b + c \\
+    d &= e
+  \end{align}
+
+  \begin{tabular}{lr}
+    \toprule
+    Name & Value \\
+    \midrule
+    One & 1.5 \\
+    \multicolumn{2}{c}{Both} \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\section[Two]{Second part}
+
+\begin{frame}[fragile]{Code}
+\begin{verbatim}
+\begin{frame} % not a frame
+\end{verbatim}
+  \only<1>{First}
+  \only<2>{Second}
+\end{frame}
+
+\begin{frame}[plain]
+  \mystery{unknown}[args]
+
+  \begin{unknownenv}
+    \item<4-> x
+  \end{unknownenv}
+\end{frame}
+
+\end{document}

@@ -5,9 +5,9 @@ description: The acadus_* MCP tools that the JetBrains plugin and the VS Code ex
 section: IDE plugins
 ---
 
-The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 85 in both, and 6 [diagram tools](#diagrams) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
+The JetBrains plugin and the VS Code extension expose `acadus_*` tools to AI agents: 85 in both, and 6 [diagram tools](#diagrams) and 7 [slide tools](#slides) in VS Code only. An agent connected to the IDE can do what a person does from the Acadus menus, tabs and settings: inspect provenance, declare artifacts, regenerate stale results, review prose rewrites, compile the manuscript, sync with Overleaf, manage references, run experiments, plan and implement ideas, and change settings. This page is the reference for every tool. [Agent jobs](agents.md) covers the jobs Acadus itself starts, and [Settings](settings.md) covers the settings the tools read and write.
 
-A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 74 of these tools without an IDE, and 80 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
+A third server, the IDE-independent `acadus mcp` of the headless CLI, offers 81 of these tools without an IDE, and 87 with the diagram package `@acadus-io/tikz`. It is described in [Headless CLI](../integrations/headless-cli.md). The knowledge base and experiment runner have their own servers: [acadus-kb MCP](../kb/mcp.md) and [acadus-exp MCP](../exp/mcp.md).
 
 ## How the server starts and how an agent connects
 
@@ -56,7 +56,7 @@ In an untrusted workspace Acadus starts no programs, so tools that run programs 
 
 ## Which tools exist where
 
-85 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 80 of the 91 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
+85 tools exist in both IDEs with the same names, arguments and result fields. The 6 `acadus_tikz_*` tools exist in VS Code and in `acadus mcp` with [`@acadus-io/tikz`](../integrations/headless-cli.md#diagram-editing), and the JetBrains plugin does not have them yet. The 7 `acadus_slides_*` tools exist in VS Code and in `acadus mcp`, and the JetBrains plugin does not have them. The argument schemas of the shared tools come from one source, `vscode/tools/parity/mcp-tools.json`, which `vscode/tools/parity/extract-mcp-tools.mjs` generates from the Kotlin toolsets. The diagram and slide tools are declared by hand in `vscode/tools/parity/mcp-tools-vscode.json`. `acadus mcp` serves 87 of the 98 and leaves out 11 that need an IDE ([Headless CLI](../integrations/headless-cli.md#mcp-defaults)). These points differ.
 
 | Aspect | PyCharm | VS Code |
 |---|---|---|
@@ -696,6 +696,131 @@ Behavior: read only. Downloaded packs are searched first. When online icons are 
 | `name` | string | no |  | File name to store it under. |
 
 Copies the image into the figures folder of the project and returns `includePath`, `file`, `naturalWidthCm` and `naturalHeightCm`. An SVG becomes a PDF, which needs `rsvg-convert` or `inkscape`. A file from outside the project needs a confirmation, unless brave mode is on.
+
+### Slides
+
+These tools read, edit, draw and export Beamer decks. They are in VS Code and in `acadus mcp`. The JetBrains plugin does not have them. Slides are counted from 0. Lengths are in cm from the top left corner of the slide, with y pointing down, and come from TeX. An element has an id such as `3/0`, or `3/1.0` inside columns or a block. Ids belong to one state of the file, so inspect again after an edit. Measuring, drawing and exporting need TeX, and the last two also `pdftocairo` or Ghostscript, except for a PDF export. The `slides` skill of the `acadus` plugin teaches how to make a talk with these tools, and [Decks in LaTeX](../slides/decks.md) says what an element is and what is written.
+
+#### `acadus_slides_list`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | no |  | The slides of this deck. Without it, the decks of the project. |
+
+Result: `decks`, each with `file`, `title`, `slides` (how many) and `partOfAnotherFile` for a file without a preamble. With `file`: `hash`, `title`, `widthCm`, `heightCm`, `theme` and `slides`, each with `slide`, `title`, `section`, `steps`, `lines`, `elements` (their kinds) and `hasNotes`.
+
+#### `acadus_slides_inspect`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The `.tex` file of the deck. |
+| `slide` | integer | no |  | Which slide. Without it, only the findings of all slides. |
+
+Result for one slide: `hash`, `lines`, `title`, `subtitle`, `section`, `options`, `steps`, `transition`, `notes`, `values` (id, value and `stale`), `elements`, `findings` and `errors` of TeX. An element has `id`, `kind`, `line`, `x`, `y`, `width`, `height`, `placed` (true when it has a fixed place), `steps`, `text` or `items`, `fontSizePt`, and what its kind has: `style`, `title`, `columnWidth`, `image`, `figure` (the id of a generated figure, with `stale` when it is out of date), `picture` (the number for `acadus_tikz_*`) or `children`.
+
+| Check | What it reports |
+|---|---|
+| `overflow` | The content is taller than the slide. Slides with a title page are not checked. |
+| `outside` | An element goes more than 1 mm beyond an edge. |
+| `overlap` | Two elements that show on the same step cover each other by more than 1.5 mm, and at least one has a fixed place. |
+| `small-text` | Text below 7.5 pt, also in a TikZ picture. |
+| `unknown-value` | An `\acadusvalue` id without a value. |
+| `empty-section` | A section without a slide. Only without `slide`, and in the answer of an edit. |
+| `placeholder` | Example text, an example table, diagram or image of a built-in template or layout that is still as it came. |
+
+The text inside images is not measured, so look at the rendered slide for that. The sizes in a TikZ picture come from the diagram engine. Without the engine (in the CLI that is the package `@acadus-io/tikz`), and in decks with a class size of 8, 9, 14, 17 or 20 pt, they are not measured either.
+
+#### `acadus_slides_edit`
+
+Applies operations in order as one change, which is one undo step in an open editor. When an operation is refused, nothing is written, and the error names the operation and the reason. Ids and slide numbers in all operations are those before the call.
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The deck. |
+| `operations` | array | yes |  | Objects with `op` and its arguments, at most 100. |
+| `dryRun` | boolean | no | false | Report the changes and write nothing. |
+| `expectedHash` | string | no |  | Refuse when the file no longer has this hash. |
+
+| `op` | Arguments | Effect |
+|---|---|---|
+| `addSlide` | `at`, `layout`, `title`, `body` or `source` | A new slide from a layout, from the LaTeX inside the frame, or from a whole frame. |
+| `duplicateSlide`, `deleteSlides`, `moveSlides` | `slide`; `slides`, `emptySections`; `slides` and `at` | Copy, delete and move slides with their notes. With `emptySections`, sections that lose their last slide go too. |
+| `setTitle`, `setSubtitle`, `setNotes` | `slide`, `text` | An empty text removes them. |
+| `setSlideOption`, `setTransition` | `slide`, `option` and `on`; `slide`, `transition` | A frame option, and a Beamer transition. |
+| `addSection` | `slide`, `title` | A section that starts before the slide. |
+| `renameSection`, `deleteSection`, `moveSection` | `section` and `title`; `section`; `section` and `at` or `slide` | `deleteSection` keeps the slides. `moveSection` moves the section with its slides to the number `at`, or only its start to before `slide`. |
+| `insertElement` | `slide`, `content`, `into`, `after`, or `x`, `y` and `width` | A text, list, image, table, math, code, block, columns, tikz, component, icon or source element. With `x`, `y` and `width` it gets a fixed place. |
+| `deleteElements`, `duplicateElements`, `reorderElement` | `elements`; `elements`; `element` and `to` | `to` is `front`, `back`, `forward` or `backward`. |
+| `setText`, `formatText`, `insertValue` | `element`, `part`, and `text`; `bold`, `italic`, `color`, `size`; `id` | `part` is an item, a paragraph or a cell. |
+| `setSource` | `element`, `source` | The LaTeX of an element. |
+| `addItem`, `removeItem`, `indentItem`, `outdentItem`, `moveItem` | `element`, and `text`, `afterItem`, `nested`; `item`; `item` and `to` | The items of a list. |
+| `setSteps`, `setOneByOne` | `element`, `item`, `steps`; `element`, `on` | When an element or an item shows. |
+| `insertRow`, `deleteRow`, `moveRow` | `element` and `row`, `cells`; `row`; `row` and `at` | The rows of a table. Rows and columns count from 0, in the table as the operations before left it. |
+| `insertColumn`, `deleteColumn`, `moveColumn`, `alignColumn` | `element` and `column`, `cells`, `align`; `column`; `column` and `at`; `column` and `align` | The columns of a table. `align` is `left`, `center` or `right`. |
+| `setIcon` | `element`, `icon`, `width`, `color` | Puts an icon of `acadus_tikz_search_icons` in the place of a picture. |
+| `setBlock`, `setImage`, `setColumnWidth` | `element` and `title`, `style`; `name`, `options`; `columnWidth` | Parts of single kinds. |
+| `moveElements`, `placeElement`, `placeSlide`, `resizeElement`, `flowElements` | `elements` and `by`; `element`, `x`, `y`, `width`; `slide`; `element`, `width`, `height`; `elements` | Fixed places. `flowElements` lets TeX arrange elements again. |
+| `takeOut` | `element` | Replaces the columns around the element by what is in them, each part placed where it is. |
+| `alignElements`, `distributeElements` | `elements`, `edge`, `to`; `elements`, `axis` | Lines up elements with each other or the slide, or makes the gaps equal. |
+| `setMetadata`, `setTheme`, `setAspectRatio` | `field`, `text`; `theme`, `colorTheme`, `fontTheme`; `ratio` | The deck. |
+| `addTikzLibraries` | `libraries` | Adds a `\usetikzlibrary` line for those that are missing. |
+
+Result: `changed`, `hash`, `slides`, `changedSlides`, `preambleChanged`, `changes` (line, removed and added), `newFindings`, `remainingFindings` (on the slides that were checked) and `errors` of TeX. The changed slides are compiled, or the whole deck when the preamble changed. Without TeX the edit is made and `notChecked` says why nothing was compiled. Operations on places are refused then when they need the position of an element.
+
+An edit that brings a TeX error is written all the same. Read `errors`, or pass `dryRun` first.
+
+Behavior: changes the project. No confirmation.
+
+Errors:
+- Operation `<n>` (`<op>`) was refused: `<reason>` Nothing was changed.
+- `<file>` changed since you read it (its hash is now `<hash>`). Inspect it again. Nothing was changed.
+- At most 100 operations in one call.
+
+The [common reasons](../slides/decks.md#what-is-refused) are listed with what to do.
+
+#### `acadus_slides_render`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The deck. |
+| `slide` | integer | yes |  | Which slide. |
+| `step` | integer | no | the last | Which step, from 1. |
+| `widthPx` | integer | no | 1280 | 200 to 4000. |
+
+Result: `ok`, `step`, `steps`, `png`, `errors` with their lines, and the image as MCP image content when it is at most 2 MB. A slide with an error is still drawn when TeX made a page.
+
+#### `acadus_slides_create`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The new `.tex` file. |
+| `template` | string | no | `default` | A template id. |
+| `title`, `author` | string | no |  | LaTeX for the title page. |
+
+Result: that of `acadus_slides_list` for the new deck, with `copied` and `warnings` such as a missing package. No file is overwritten.
+
+#### `acadus_slides_templates`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `action` | string | no | `list` | `list`, `apply` or `add`. |
+| `template`, `file`, `dryRun` | string, string, boolean | for `apply` |  | Gives the deck the look of the template. |
+| `from`, `name`, `description`, `to` | string | `from` for `add` | `to`: `project` | Saves a folder or a `.tex` file as a template of the project or, with `personal`, of the user. |
+
+Behavior: `add` asks for a confirmation before it reads from outside the project and before it writes a personal template, unless brave mode is on. What a template is and what is replaced is in [Slide editor](../slides/overview.md#templates).
+
+#### `acadus_slides_export`
+
+| Argument | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `file` | string | yes |  | The deck. |
+| `format` | string | no | `pptx` | `pptx` or `pdf`. |
+| `output` | string | no | beside the deck | The file to write. |
+| `pictures` | boolean | no | false | `pptx`: one picture for each step. |
+| `handout` | boolean | no | false | `pdf`: one page for each slide. |
+| `overwrite` | boolean | no | false | Replace a file that exists. |
+
+Result: `ok`, `output`, `bytes`, and for `pptx` `slides`, `pictures` (slide, element and reason) and `warnings` ([what stays editable](../slides/overview.md#powerpoint-export)). A page that the theme adds, such as one before a section, counts in `slides`. TeX errors give `ok: false` with `errors`, and nothing is written. Writing outside the project, also through a symbolic link, needs a confirmation, unless brave mode is on.
 
 ### Settings and environment
 

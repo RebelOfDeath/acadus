@@ -73,6 +73,9 @@ class IdeTikzWorkspace(private val project: Project) : TikzWorkspace {
         return emptyMap<String, String>() to ""
     }
 
+    override fun valuesFiles(rootDir: Path): List<Path> =
+        listOf(root.resolve(AcadusProjectSettings.getInstance(project).generatedValuesPath()).normalize()) + super.valuesFiles(rootDir)
+
     override fun unicodeEngine(): String? = when (AcadusSettings.getInstance().state.latexEngine) {
         LaTeXEngine.LUALATEX -> "lualatex"
         LaTeXEngine.XELATEX -> "xelatex"

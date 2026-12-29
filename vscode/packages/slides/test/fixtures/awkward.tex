@@ -1,0 +1,139 @@
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Madrid}
+\usepackage{listings}
+\usepackage{fancyvrb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\title{Awkward slides}
+\author{Ada Example\inst{1} \and Ben Example\inst{2}}
+\institute{\inst{1} One \and \inst{2} Two}
+\date{\today}
+\newcommand{\vertical}{\par\bigskip\hrule\bigskip}
+\begin{document}
+\maketitle
+
+\begin{frame}[t]{Long text that wraps over the end of the line and goes on for so long that it needs a second one}
+  A paragraph that is long enough to wrap over several lines, so that hyphenation and the breaking of lines have
+  something to do, ends with a formula in the text $a^2 + b^2 = c^2$ and
+  \[ \begin{cases} x & y \\ z & w \end{cases} \]
+  goes on after it, with an \emph{emphasis}. \\[4pt]
+  Another line of the same paragraph.\\
+
+  \centering
+  Centered text that also wraps over the end of the line because it has many words in it, and then some more words.
+
+  \raggedright\small
+  {\Large Large} and small text.
+  \begin{equation*}
+    \sum_{i=1}^{n} i = \frac{n(n+1)}{2}
+  \end{equation*}
+\end{frame}
+
+\begin{frame}{Lists}
+  \begin{description}[Longest]
+    \item[Short] The first, with text that is long enough to wrap over the end of the line and to go on in the next line.
+    \item[Longest] \textbf{Bold} start.
+      \[ x = y \]
+    \item
+      \begin{itemize}
+        \item Nested at once \\ after a break
+        \item \begin{tikzpicture}\fill (0,0) circle (0.1);\end{tikzpicture} a dot
+      \end{itemize}
+  \end{description}
+  \begin{enumerate}[<+->][(a)]
+    \item One\only<2>{, on two}
+    \uncover<4->{\item Two}
+    \item $x$
+      \begin{align*} a &= b \\ c &= d \end{align*}
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}[t]{Columns at the top}
+  \begin{columns}[t,onlytextwidth]
+    \column{0.3\textwidth}
+    \begin{itemize}
+      \item First
+      \item Second
+    \end{itemize}
+    \column{0.3\textwidth}
+    \begin{alertblock}{Alert}
+      \begin{itemize}
+        \item In a block
+      \end{itemize}
+    \end{alertblock}
+    \column{0.3\textwidth}
+    \begin{tabular}{@{}p{2cm}|c@{}}
+      \hline
+      Wrapped text in a cell & b \\[2pt]
+      \cline{1-2}
+      & \textbf{d} \\
+      \hline
+    \end{tabular}
+  \end{columns}
+  \begin{columns}[T]
+    \begin{column}{.5\textwidth}
+      \begin{gather*} a = b \\ c = d + e + f \end{gather*}
+    \end{column}
+    \begin{column}{.5\textwidth}
+      \begin{figure}
+        \resizebox{3cm}{!}{\begin{tikzpicture}\draw (0,0) rectangle (4,1);\end{tikzpicture}}
+        \caption{A caption}
+      \end{figure}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Theorems}
+  \begin{theorem}[Pythagoras]
+    $a^2 + b^2 = c^2$
+  \end{theorem}
+  \begin{proof}
+    Obvious. \pause Or not.
+  \end{proof}
+  \begin{example}
+    \begin{equation} \label{eq:one} E = mc^2 \end{equation}
+  \end{example}
+  \vertical
+  \begin{center}
+    \scalebox{0.7}{\begin{tabular}{ll} a & b \end{tabular}}%
+    \hspace{1cm}%
+    \begin{tabular}[t]{rl} a & b \\ \multicolumn{2}{c}{c} \end{tabular}
+  \end{center}
+\end{frame}
+
+\begin{frame}[fragile]{Code}
+  Before.
+  \begin{lstlisting}[language=C]
+int main() { return 0; } // \pause
+  \end{lstlisting}
+  \begin{Verbatim}[fontsize=\small]
+ text % { $
+  \end{Verbatim}
+  \begin{columns}[t]
+    \begin{column}{.4\textwidth}
+\begin{verbatim}
+left
+\end{verbatim}
+    \end{column}
+    \begin{column}{.4\textwidth}
+      right
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{Breaks}
+  \begin{itemize}
+    \item a \item b \item c \item d \item e \item f \item g \item h \item i \item j
+    \item a \item b \item c \item d \item e \item f \item g \item h \item i \item j
+  \end{itemize}
+\end{frame}
+
+\frame{\frametitle{As a command}
+  \onslide<2->
+  Later.
+
+  \onslide
+  \includegraphics[height=1em]{example-image} with a picture in the text.\hfill
+  \begin{minipage}[t]{3cm} left \end{minipage}\hfill\begin{minipage}[t]{3cm} right \end{minipage}
+}
+\end{document}

@@ -46,6 +46,15 @@ enum class AcadusSkill(
         sourceUrl = null,
         license = null
     ),
+    SLIDES(
+        id = "slides",
+        displayName = "Slides",
+        summary = "Makes and improves a talk as a Beamer deck with the values and figures of the paper, using the " +
+            "Acadus slide tools of the VS Code extension and the acadus command line.",
+        sourceName = null,
+        sourceUrl = null,
+        license = null
+    ),
 
     PLAIN_WRITING(
         id = "plain-writing",

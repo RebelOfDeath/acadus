@@ -86,6 +86,9 @@
   "tikz-diagrams": [
     "SKILL.md"
   ],
+  "slides": [
+    "SKILL.md"
+  ],
   "plain-writing": [
     "SKILL.md"
   ],

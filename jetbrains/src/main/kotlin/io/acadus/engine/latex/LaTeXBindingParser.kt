@@ -31,9 +31,9 @@ class LaTeXBindingParser(private val project: Project) : BindingParser {
     companion object {
         private val FIGURE_COMMENT = Regex("""%\s*acadus:figure\s+id=([A-Za-z0-9_]+)""")
         private val INCLUDEGRAPHICS_WITH_OPTS =
-            Regex("""\\includegraphics\s*\[([^\]]*)\]\s*\{([^}]+)\}""")
+            Regex("""\\includegraphics\s*(?:<[^<>]*>\s*)?\[([^\]]*)\]\s*\{([^}]+)\}""")
         private val INCLUDEGRAPHICS_NO_OPTS =
-            Regex("""\\includegraphics\s*\{([^}]+)\}""")
+            Regex("""\\includegraphics\s*(?:<[^<>]*>\s*)?\{([^}]+)\}""")
         private val ACADUS_OPT_KEY = Regex("""acadus\s*=\s*([A-Za-z0-9_]+)""")
         private val VALUE_MACRO = Regex("""\\acadusvalue\s*\{([A-Za-z0-9_]+)\}""")
         private val VERBATIM_ENV = Regex("""\\begin\{(verbatim|lstlisting|minted)\}.*?\\end\{\1\}""", RegexOption.DOT_MATCHES_ALL)

@@ -66,7 +66,8 @@ function testEntries(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return entry.name === 'unit' ? [] : testEntries(full);
-    return entry.name.endsWith('.ts') ? [full] : [];
+    // Vitest runs the integration tests by itself.
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.integration.test.ts') ? [full] : [];
   });
 }
 

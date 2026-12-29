@@ -162,6 +162,7 @@ describe('buildOverviewState', () => {
     ]);
     expect(state.inUse.map((feature) => feature.title)).toEqual(['Ask my papers']);
     expect(state.available.map((feature) => feature.id)).toEqual([
+      'slides',
       'pdf',
       'zotero',
       'rewrites',

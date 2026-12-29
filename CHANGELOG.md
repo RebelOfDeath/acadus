@@ -15,6 +15,14 @@ to the repository as a whole.
 Releases before 3.0.0 were tagged per package (`kb-v*`, `exp-v*`, `vscode-v*`, `jetbrains-v*`). Those
 tags stay in the history.
 
+## Unreleased
+
+### Added
+
+- A slide editor for Beamer decks in VS Code and the JetBrains IDEs. You drag and type on the slide, and the change is written into the `.tex` file. It has ten templates and your own, animation steps, speaker notes, values and figures of the paper, a presentation in the browser, and an export to PowerPoint and PDF.
+- Seven tools `acadus_slides_*` with which agents make, edit, render and export a deck, in VS Code and in `acadus mcp`.
+- The skill `slides` in the `acadus` plugin for Claude Code and Codex.
+
 ## 3.3.0 (2026-12-27)
 
 ### Added

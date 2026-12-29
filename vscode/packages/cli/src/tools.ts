@@ -65,6 +65,9 @@ const GRAPH_TOOLSETS = new Set([
   'TextRules',
 ]);
 
+/** Tools of other toolsets that read it. The rest of those toolsets would only become slower. */
+const GRAPH_TOOLS = new Set(['acadus_slides_inspect']);
+
 /**
  * The handlers with a first step for those that read the graph: bring it up to date with the files on disk,
  * because nothing watches them here.
@@ -73,7 +76,8 @@ export function preparingHandlers(handlers: ToolHandlers): ToolHandlers {
   const wrapped: Record<string, ToolHandler> = { ...handlers };
   for (const spec of TOOL_SPECS) {
     const handler = handlers[spec.name];
-    if (!handler || !GRAPH_TOOLSETS.has(spec.toolset)) continue;
+    if (!handler) continue;
+    if (!GRAPH_TOOLSETS.has(spec.toolset) && !GRAPH_TOOLS.has(spec.name)) continue;
     wrapped[spec.name] = async (context, args) => {
       await prepareWorkspace(context.workspace);
       return await handler(context, args);

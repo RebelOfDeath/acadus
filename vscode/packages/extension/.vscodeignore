@@ -7,7 +7,13 @@
 !LICENSE
 !CHANGELOG.md
 !dist/extension.js
-!media/**/*.{js,mjs,css,html,svg,png,jpg,gif,woff,woff2,ttf,wasm,json,md}
+!media/*.{svg,png}
+!media/!(webview)/**/*.{js,mjs,css,html,svg,png,jpg,gif,woff,woff2,ttf,wasm,json,md}
+!media/webview/*.{js,css,ttf}
+!media/webview/!(slides)/**/*.{js,mjs,css,html,svg,png,jpg,gif,woff,woff2,ttf,wasm,json,md}
+# The slide editor reads the pdf.js worker and decoders from media/webview/pdf, so its copies stay out.
+!media/webview/slides/{editor.js,editor.css,LICENSE-pdfjs.md}
+!media/webview/slides/*.ttf
 # The license notices of the diagram engine are partly plain text.
 !media/webview/tikz/engine/notices/**
 !dist/resources/**

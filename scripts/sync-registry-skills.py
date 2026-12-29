@@ -24,7 +24,7 @@ TARGETS = [
 ]
 # The registry entries that come from the plugin, by id. The entries themselves are in `SkillRegistry.kt` and
 # `SkillRegistry.ts`.
-SKILLS = ["figure-options", "tikz-diagrams", "plain-writing", "style-counts", "citations"]
+SKILLS = ["figure-options", "tikz-diagrams", "slides", "plain-writing", "style-counts", "citations"]
 # Files of the skills that are not copied: only SKILL.md goes into a project.
 OWN = {"latex-advice": ["SKILL.md"]}
 

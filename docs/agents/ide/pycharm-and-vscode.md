@@ -216,6 +216,20 @@ Both IDEs show the same page with the same engine, blocks and protocol (see [Dia
 | Agent tools | None | The six `acadus_tikz_*` tools |
 | Submission check report | A window beside the editor; marks on `.tex` lines need TeXiFy | A panel beside the editor; findings in the Problems panel, `.bib` lines too |
 
+## Slide editor
+
+Both IDEs show the same page with the same engine, templates and protocol (see [Slide editor](../slides/overview.md)). They differ in the host.
+
+| Topic | PyCharm | VS Code |
+|---|---|---|
+| Opening | Gutter icon at `\begin{frame}` and the actions **Edit Slides**, **New Presentation...** | CodeLens **Edit slides** and the commands **Acadus: Edit Slides**, **Acadus: New Presentation** |
+| Where | An editor tab in a split next to the source | A panel beside the source, restored after a reload, or a custom editor for `.tex` files |
+| Requirement | An IDE with JCEF | None |
+| Settings | Snap, grid and notes for the whole IDE, changed in the editor | `acadus.slides.*`, also in the Settings editor |
+| Export and presenting | From the editor | From the editor, and as commands. **Acadus: Export Slides to PDF** also makes a handout |
+| Presenting on a remote machine | The IDE opens the file in the browser | A forwarded port, so the browser at home shows it |
+| Agent tools | None | The seven `acadus_slides_*` tools |
+
 ## Using both IDEs on one project
 
 Both read and write the shared files and keep their own settings. Two cautions apply. Do not start the same producer from both IDEs at once. Enter the tokens in each IDE separately.

@@ -1,0 +1,10 @@
+{
+  "name": "Berlin",
+  "description": "A header that lists the sections with a dot for each slide. Suits long talks with many sections.",
+  "packages": [
+    {
+      "file": "beamerthemeBerlin.sty",
+      "package": "beamer"
+    }
+  ]
+}

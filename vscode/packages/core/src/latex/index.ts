@@ -23,3 +23,4 @@ export * from './SyncTeXFile';
 export * from './SyncTeXService';
 export * from './TexFiles';
 export * from './ManuscriptOps';
+export * from './TexRun';

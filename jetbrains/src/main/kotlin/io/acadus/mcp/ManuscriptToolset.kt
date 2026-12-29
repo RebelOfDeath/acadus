@@ -130,7 +130,7 @@ internal class ManuscriptOps(private val project: Project) {
     }
 
     private companion object {
-        val INCLUDEGRAPHICS = Regex("""\\includegraphics(\[.*?])?\{.*?}""")
+        val INCLUDEGRAPHICS = Regex("""\\includegraphics(?:<[^<>]*>)?(\[.*?])?\{.*?}""")
         val FIGURE_COMMENT = Regex("""%\s*acadus:figure\s+id=""")
     }
 }

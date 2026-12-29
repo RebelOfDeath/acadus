@@ -49,6 +49,7 @@ const FEATURE_ICONS: Readonly<Record<string, string>> = {
   numbers: 'graph',
   references: 'library',
   figures: 'symbol-ruler',
+  slides: 'preview',
   papers: 'book',
   experiments: 'beaker',
   overleaf: 'cloud-upload',

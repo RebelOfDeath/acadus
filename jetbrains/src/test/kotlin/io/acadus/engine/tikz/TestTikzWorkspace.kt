@@ -12,13 +12,19 @@ class TestTikzWorkspace(override val root: Path = Files.createTempDirectory("tik
     /** What a program does: by default nothing is installed. */
     var program: (argv: List<String>, cwd: Path, cancel: TikzCancel) -> TikzProcessResult = { _, _, _ -> TikzProcessResult(-1, startError = true) }
 
+    /** The same with the environment, for a test that runs real programs. Stands in for [program] when set. */
+    var run: ((argv: List<String>, cwd: Path, env: Map<String, String>, cancel: TikzCancel) -> TikzProcessResult)? = null
+
     var values: Map<String, String> = emptyMap()
+
+    /** The text of the values file, when it is not [values] as they print. */
+    var valuesText: String? = null
 
     override val cacheDir: Path = Files.createTempDirectory("tikz-cache-")
 
-    override val processes = TikzProcessRunner { argv, cwd, _, _, cancel ->
+    override val processes = TikzProcessRunner { argv, cwd, env, _, cancel ->
         synchronized(commands) { commands.add(argv) }
-        program(argv, cwd, cancel)
+        run?.invoke(argv, cwd, env, cancel) ?: program(argv, cwd, cancel)
     }
 
     fun write(name: String, text: String): Path = write(name, text.toByteArray())
@@ -43,7 +49,7 @@ class TestTikzWorkspace(override val root: Path = Files.createTempDirectory("tik
         Regex("""\\input\{([^}]+)\}""").findAll(readText(rootFile).orEmpty())
             .map { rootFile.resolveSibling(it.groupValues[1]) }.filter { Files.isRegularFile(it) }
 
-    override fun values(rootDir: Path): Pair<Map<String, String>, String> = values to values.toString()
+    override fun values(rootDir: Path): Pair<Map<String, String>, String> = values to (valuesText ?: values.toString())
 
     override fun unicodeEngine(): String? = null
 
