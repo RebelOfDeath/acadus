@@ -4,6 +4,12 @@
 
 - Building the index takes much less time in a large knowledge base: 0.6 seconds in place of 9 with 1,000 papers and 3,000 references.
 
+### The Claude CLI on the org server
+
+- The org server can run jobs and Ask through Claude Code with `provider.kind = "claude-cli"` in `server.toml`, signed in with a Claude subscription (a token from `claude setup-token`) or an API key. A subscription works in `auth.mode = "token"` and only for `auth.token_user`. `provider.claude_bin` names the binary.
+- The server's Docker image takes `--build-arg WITH_CLAUDE_CLI=1` to include Claude Code.
+- `docker/Dockerfile` builds again. It needs the agent skill as a second build context, `--build-context skills=../claude/acadus-kb/skills`.
+
 ### The web UI on a phone
 
 - Up to 820 px wide, the web UI and the org server's own pages have a layout of their own: a top bar with Back and search, tabs at the bottom for Today, Papers, Concepts and Ask, and a menu for the other views, the knowledge bases, the account and the theme. The desktop layout is unchanged.

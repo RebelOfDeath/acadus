@@ -36,9 +36,14 @@ class ClaudeCLI(Provider):
         self.max_turns = int(config.get("provider.max_turns") or 2)
         self.timeout = int(config.get("provider.timeout_s") or 600)
         self.backoff = float(config.get("provider.retry_backoff_s", 2.0))
+        self.cli_env = getattr(config, "cli_env", None)
         self._version = None
 
     # Environment ----------------------------------------------------------------
+    def env(self) -> dict:
+        """What `claude` runs with: the org server's own small set when it gave one, else this process's."""
+        return dict(os.environ if self.cli_env is None else self.cli_env)
+
     def binary(self) -> str | None:
         return shutil.which(self.bin) or (self.bin if os.path.isfile(self.bin) else None)
 
@@ -48,7 +53,7 @@ class ClaudeCLI(Provider):
             if not exe:
                 return None
             try:
-                out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30)
+                out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30, env=self.env())
                 self._version = out.stdout.strip() or out.stderr.strip()
             except (OSError, subprocess.TimeoutExpired):
                 self._version = ""
@@ -59,14 +64,14 @@ class ClaudeCLI(Provider):
         credentials), else safe-mode so a subscription login works."""
         if self.isolation_setting in ("bare", "safe-mode"):
             return self.isolation_setting
-        return "bare" if os.environ.get("ANTHROPIC_API_KEY") else "safe-mode"
+        return "bare" if self.env().get("ANTHROPIC_API_KEY") else "safe-mode"
 
     def auth_status(self) -> dict:
         exe = self.binary()
         if not exe:
             return {"loggedIn": False, "error": "claude binary not found"}
         try:
-            out = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=30)
+            out = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=30, env=self.env())
             return json.loads(out.stdout)
         except (OSError, ValueError, subprocess.TimeoutExpired) as e:
             return {"loggedIn": None, "error": str(e)}
@@ -105,7 +110,7 @@ class ClaudeCLI(Provider):
                 started = time.time()
                 try:
                     proc = subprocess.run(args, input=user_text, capture_output=True, text=True, cwd=workdir,
-                                          timeout=self.timeout, env=os.environ.copy())
+                                          timeout=self.timeout, env=self.env())
                 except subprocess.TimeoutExpired:
                     attempts.append({"attempt": attempt, "error": f"timeout after {self.timeout}s"})
                     time.sleep(min(self.backoff * 2 ** (attempt - 1), 30))

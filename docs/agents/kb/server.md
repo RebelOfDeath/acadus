@@ -148,6 +148,7 @@ kind = "anthropic-sdk"
 base_url = ""
 base_url_env = ""
 api_key_env = "ANTHROPIC_API_KEY"
+claude_bin = "claude"
 model_card = "claude-sonnet-5-5"
 model_light = "claude-sonnet-5-5"
 model_synth = "claude-sonnet-5-5"
@@ -208,9 +209,10 @@ allowed_remote_prefixes = ["https://github.com/your-org/"]
 | `jobs.max_concurrent_asks` | `4` | Ask questions answered at once across the server; more get 429 |
 | `cache.max_record_kb` | `256` | The largest record `POST /api/cache/records` accepts, from 1 to 4096; a larger one is a 400. Server-run jobs apply the same limit when they publish |
 | `cache.retention_days` | `0` | The age `acadus-kb server cache prune` uses when no `--older-than` is given. `0` keeps every record; nothing prunes by itself |
-| `provider.kind` | `anthropic-sdk` | The provider for every job and every Ask: `anthropic-sdk` or `openai-compatible` (the server runs no Claude CLI) |
-| `provider.base_url`, `provider.base_url_env` | empty | The endpoint, or a variable that holds it (when the URL carries a secret). `openai-compatible` needs one of them |
-| `provider.api_key_env` | `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` for `openai-compatible` | The name a job reads the key under |
+| `provider.kind` | `anthropic-sdk` | The provider for every job and every Ask: `anthropic-sdk`, `openai-compatible`, or `claude-cli` ([below](#the-claude-cli-on-the-server)) |
+| `provider.base_url`, `provider.base_url_env` | empty | The endpoint, or a variable that holds it (when the URL carries a secret). `openai-compatible` needs one of them, and `claude-cli` takes neither |
+| `provider.api_key_env` | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` for `openai-compatible`, or `CLAUDE_CODE_OAUTH_TOKEN` for `claude-cli` | The name a job reads the key under. With `claude-cli` it is `CLAUDE_CODE_OAUTH_TOKEN` (a subscription) or `ANTHROPIC_API_KEY` |
+| `provider.claude_bin` | `claude` | `claude-cli`: the path or name of the Claude Code binary on the server. It replaces the KB's own |
 | `provider.model_card`, `model_light`, `model_synth`, `model_ask` | `claude-sonnet-5-5` (three), `claude-opus-5-5` | The models jobs and Ask use |
 | `provider.extra_headers` | `{}` | Headers sent with every model request. The table replaces the KB's own `provider.extra_headers`, empty or not, so a KB cannot add a header to the server's endpoint. The values sit in this file and are removed from job output; put a secret in `provider.base_url_env` instead |
 | `limits.ask_max_turns`, `limits.ask_budget_usd`, `limits.ask_timeout_s` | unset | Ceilings for Ask on hosted KBs. The effective value is the smaller of the ceiling and the KB's `web.ask_max_turns`, `web.ask_budget_usd`, or `web.ask_timeout_s` (the KB's default when it sets none). Unset means no ceiling. Each must be positive |
@@ -840,6 +842,52 @@ and the database URL. No other variable of the server's reaches it. The key
 and every server secret are removed from the output before it is written to
 the log. The cost each job reports is stored on its row; `budget_usd` caps
 it as on the CLI.
+
+### The Claude CLI on the server
+
+With `provider.kind = "claude-cli"`, jobs and Ask run `claude -p` on the
+server. It signs in with the value of `$ACADUS_MODEL_KEY`, which is one of two
+things:
+
+- **A Claude subscription** (the default, `provider.api_key_env =
+  "CLAUDE_CODE_OAUTH_TOKEN"`). Run `claude setup-token` on a machine with a
+  browser and store the token it prints as `ACADUS_MODEL_KEY`. The calls count
+  against the plan's usage limits, and the costs Acadus shows are what the API
+  would have charged.
+- **An API key** (`provider.api_key_env = "ANTHROPIC_API_KEY"`), billed per
+  token.
+
+```toml
+[auth]
+mode = "token"
+token_user = "you@example.org"
+
+[provider]
+kind = "claude-cli"
+model_card = "claude-sonnet-5-5"
+model_ask = "claude-haiku-5-5"
+```
+
+A subscription is for its owner's own use, so the server accepts one only with
+`auth.mode = "token"` and uses it only for `auth.token_user`. Anyone else gets
+an error for Ask and for every job that can call a model. `dedupe`, `reindex`,
+`validate`, and `hygiene` with `no_model` still run for them. An API key serves
+everyone and works in every mode.
+
+`claude` gets the same small environment as a job (`PATH`, `HOME`, `LANG`,
+`TZ`, `jobs.pass_env`, and the login) and a settings folder of its own,
+`<data_dir>/claude`, so the settings and login of the account the server runs
+as are not used. With a subscription, `jobs.pass_env` may not name a variable
+that starts with `ANTHROPIC_` or `CLAUDE_CODE_`.
+
+Ask attaches an MCP server (`python -m acadus_kb.server.mcprun`) that opens the
+hosted KB with the asker's role, reading state, and notes, the upstreams they
+may read, and only Ask's own read tools. Ask uses `provider.model_ask` at the
+KB's `provider.effort_ask`, and a run longer than `web.ask_timeout_s` is stopped.
+
+The server's image has no Claude Code unless it is built with
+`--build-arg WITH_CLAUDE_CLI=1` ([deployment.md](deployment.md#in-a-container)).
+The server warns at startup when it cannot find the binary.
 
 ### A database role for jobs
 

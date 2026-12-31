@@ -112,9 +112,13 @@ def test_doctor_command_with_smoke(kb, server, run):
 
 
 def test_dockerfile_makes_the_claude_cli_a_build_argument_that_defaults_on():
-    text = (Path(__file__).parent.parent / "docker" / "Dockerfile").read_text()
-    assert "ARG WITH_CLAUDE_CLI=1" in text and 'if [ "$WITH_CLAUDE_CLI" = "1" ]' in text
-    assert text.index("npm install -g") > text.index('if [ "$WITH_CLAUDE_CLI"')
+    docker = Path(__file__).parent.parent / "docker"
+    text = (docker / "Dockerfile").read_text()
+    server, local = text.split("FROM base AS server")[1].split("FROM base AS local")
+    install = 'RUN if [ "$WITH_CLAUDE_CLI" = "1" ]; then install-claude-cli "$CLAUDE_CODE_VERSION"; fi'
+    assert "ARG WITH_CLAUDE_CLI=1" in local and install in local
+    assert "ARG WITH_CLAUDE_CLI=0" in server and install in server      # the org server's image leaves it out
+    assert "npm install -g" in (docker / "install-claude-cli.sh").read_text() and "npm install" not in text
 
 
 def test_doctor_reports_the_ask_engine(kb, server):

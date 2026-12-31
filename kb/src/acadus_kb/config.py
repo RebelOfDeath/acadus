@@ -127,6 +127,10 @@ def _merge(base: dict, over: dict) -> dict:
 
 
 class Config:
+    # The environment a CLI provider's subprocess gets, set by the org server (`server/config.cli_env`). It holds a
+    # login, so it is an attribute and never a key of `data`. None: the environment of this process.
+    cli_env: dict | None = None
+
     def __init__(self, data: dict):
         self.data = _merge(DEFAULTS, data)
         given = data.get("provider") if isinstance(data.get("provider"), dict) else {}

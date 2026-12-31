@@ -95,16 +95,23 @@ SERVED_BY_APP = {("POST", "/api/jobs")}
 
 def server_display(cfg, slug: str) -> dict:
     p = cfg.provider
-    return {"root": f"{cfg.public_base_url}/kb/{slug}/", "provider": p.kind, "model": p.model_card, "claude": "none"}
+    return {"root": f"{cfg.public_base_url}/kb/{slug}/", "provider": p.kind, "model": p.model_card,
+            "claude": "code" if p.kind == "claude-cli" else "none"}
 
 
-def force_provider(cfg, kb) -> None:
+def force_provider(cfg, kb, kb_row: dict | None = None) -> None:
     """The server's `[provider]` in place of the KB's own (headers included),
     with the key read in this process from `jobs.model_key_env`, and the
-    KB's Ask limits held to the server's `[limits]` ceilings."""
+    KB's Ask limits held to the server's `[limits]` ceilings. With the
+    `claude-cli` kind, `claude` gets the environment `cfg.cli_env` builds, and
+    Ask's MCP server is `mcprun`, which opens the hosted KB of `kb_row`."""
     for key, value in cfg.provider.overrides(key_env=cfg.model_key_env).items():
         kb.config.set(key, value)
-    kb.config.set("web.ask_engine", "harness")
+    kb.config.set("web.ask_engine", "claude-cli" if cfg.provider.kind == "claude-cli" else "harness")
+    kb.config.cli_env = cfg.cli_env()
+    if kb_row is not None and cfg.provider.kind == "claude-cli":
+        from .mcprun import launcher
+        kb.mcp_launcher = launcher(cfg, kb, kb_row)
     for key, value in cfg.capped_ask_limits(kb).items():
         kb.config.set(key, value)
     mark_forced(kb, cfg.limit_ask_budget_usd)
@@ -119,24 +126,23 @@ def mark_forced(kb, budget_ceiling) -> None:
         kb.config.set("server.ask_budget_ceiling", float(budget_ceiling))
 
 
-def claim_run_slot(srv):
+def claim_run_slot(srv, email: str | None = None):
     """What every paid run an extension starts on the server goes through, a streamed route and an MCP tool alike:
-    the server's model key must be set and a slot of `jobs.max_concurrent_asks` must be free. Returns the function
+    `email` must be someone the server's model key may serve, the key must be set, and a slot of `jobs.max_concurrent_asks` must be free. Returns the function
     that gives the slot back; raises a `KBError` (an `OpError` 429 when the slots are taken) otherwise."""
-    if not srv.cfg.secret(srv.cfg.model_key_env):
-        raise KBError(f"this needs the server's model key in ${srv.cfg.model_key_env} (jobs.model_key_env)")
+    srv.cfg.check_model(email)
     if not srv.ask_slots.acquire(blocking=False):
         raise OpError(429, "the server is answering as many questions as jobs.max_concurrent_asks allows; try again shortly")
     return srv.ask_slots.release
 
 
-def paid_gate(srv):
+def paid_gate(srv, email: str | None = None):
     """The `paid_gate` of a hosted MCP server: a context manager that holds a slot for the length of one call."""
     import contextlib
 
     @contextlib.contextmanager
     def gate():
-        release = claim_run_slot(srv)
+        release = claim_run_slot(srv, email)
         try:
             yield
         finally:
@@ -155,7 +161,7 @@ class HostedEnv:
         self.email = ctx.ident.email
         self.role = ctx.role
         self.kb = hosting.open_kb(srv.cfg, srv.db, kb_row, user=self.email, kb_scope=ctx.ident.kb_scope)
-        force_provider(srv.cfg, self.kb)
+        force_provider(srv.cfg, self.kb, kb_row)
 
     def who(self, request):
         return self.email
@@ -260,8 +266,7 @@ class HostedEnv:
         question = (question or "").strip()
         if not question:
             raise KBError("empty question")
-        if not self.cfg.secret(self.cfg.model_key_env):
-            raise KBError(f"Ask needs the server's model key in ${self.cfg.model_key_env} (jobs.model_key_env)")
+        self.cfg.check_model(self.email, "Ask")
         plan = ask_mod.prepare(self.kb)
         layers = tuple(select_layers(self.kb, layer).names) if layer else ()
         srv = self.srv
@@ -299,7 +304,7 @@ class HostedEnv:
         """What an extension's route uses to stream a model run, as Ask is streamed: a slot of
         `jobs.max_concurrent_asks`, the server's model key required, and a stream only this person can read."""
         web.check_meta(meta)
-        release = claim_run_slot(self.srv)
+        release = claim_run_slot(self.srv, self.email)
         try:
             _prune(self.srv.hub)
             item = self.srv.hub.new(kind, owner=self.email, kb_id=self.kb_row["id"], at=time.time(), **meta)
@@ -759,11 +764,11 @@ class HostedMCP:
 
         def build():
             kb = hosting.open_kb(srv.cfg, srv.db, kb_row, user=ident.email, kb_scope=ident.kb_scope)
-            force_provider(srv.cfg, kb)       # the server's provider and ceilings, as on every other hosted path
+            force_provider(srv.cfg, kb, kb_row)       # the server's provider and ceilings, as on every other hosted path
             # The extension tools of this KB follow the core's; `names` was chosen before the KB was open.
             offered = names + [t.name for t in T.select(role=role, writes=not ident.read_only, kb=kb) if t.name not in T.REGISTRY]
             server = build_server(kb, user=ident.email, role=role, tools=offered, layers=layers, source=ident.email,
-                                  explain_errors=True, paid_gate=paid_gate(srv))
+                                  explain_errors=True, paid_gate=paid_gate(srv, ident.email))
             return kb, getattr(server, "_lowlevel_server", None) or getattr(server, "_mcp_server")
 
         def cached():

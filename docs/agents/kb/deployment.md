@@ -31,18 +31,22 @@ a launchd agent, or use the container below.
 `docker/Dockerfile` has two targets. The default, `local`, is the image
 described here: acadus-kb and a pinned Claude Code CLI, running as root. The
 `server` target (`--target server`) is the org server's image: a non-root
-user, the `server` and `sdk` extras, and no Node.js or Claude CLI. Both
+user, the `server` and `sdk` extras, and no Node.js or Claude CLI unless
+`--build-arg WITH_CLAUDE_CLI=1` adds them (for `provider.kind = "claude-cli"`,
+see [server.md](server.md#the-claude-cli-on-the-server)). Both
 install the `server` extra, so `acadus-kb server ...` works in either. For the
 `local` target, the build argument `WITH_CLAUDE_CLI` (default `1`) controls the CLI:
 `--build-arg WITH_CLAUDE_CLI=0` leaves out Node.js and the CLI, which a
 knowledge base that uses the `openai-compatible` provider does not need.
+The agent skill lives outside `kb/`, so each build takes it as a second context
+named `skills`.
 The knowledge base is a volume at `/kb`; the container runs the web UI on
 port 8421, and every other command runs through `docker exec`.
 
 ```sh
-docker build -f docker/Dockerfile -t acadus-kb:local .
+docker build -f docker/Dockerfile --build-context skills=../claude/acadus-kb/skills -t acadus-kb:local .
 # without the Claude CLI (for provider.kind = "openai-compatible"):
-# docker build -f docker/Dockerfile --build-arg WITH_CLAUDE_CLI=0 -t acadus-kb:local .
+# docker build -f docker/Dockerfile --build-context skills=../claude/acadus-kb/skills --build-arg WITH_CLAUDE_CLI=0 -t acadus-kb:local .
 cp docker-compose.example.yml ~/research/my-kb/docker-compose.yml   # then edit the paths
 cd ~/research/my-kb
 docker compose up -d --build
@@ -291,13 +295,13 @@ component match nothing and are skipped.
 ### Step 1: Build and push the image
 
 ```sh
-docker build -f docker/Dockerfile --target server -t <registry>/hall/acadus-kb:2.1.0 .
+docker build -f docker/Dockerfile --build-context skills=../claude/acadus-kb/skills --target server -t <registry>/hall/acadus-kb:2.1.0 .
 docker push <registry>/hall/acadus-kb:2.1.0
 ```
 
 Set `<registry>/hall/acadus-kb` and the tag in the `images:` entry of
 `deploy/k8s/overlays/hall/kustomization.yaml`. The image has no Claude CLI and no
-Node.js.
+Node.js unless it is built with `--build-arg WITH_CLAUDE_CLI=1`.
 
 ### Step 2: The one manual step, a Google OAuth client
 
@@ -420,7 +424,7 @@ account appears at first sign-in, and the `example.org` domain check and the
 
 ```sh
 git pull
-docker build -f docker/Dockerfile --target server -t <registry>/hall/acadus-kb:<new tag> .
+docker build -f docker/Dockerfile --build-context skills=../claude/acadus-kb/skills --target server -t <registry>/hall/acadus-kb:<new tag> .
 docker push <registry>/hall/acadus-kb:<new tag>
 # set the new tag in deploy/k8s/overlays/hall/kustomization.yaml, then
 kubectl apply -k deploy/k8s/overlays/hall

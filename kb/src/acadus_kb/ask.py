@@ -14,11 +14,11 @@ and `acadus-kb ask`. Three engines produce the same events:
 `provider.kind` says); `harness` forces the loop and is an error with a CLI
 provider, which has no chat. The harness and `codex exec` use
 `provider.model_ask` and `provider.effort_ask`; `claude -p` keeps
-`provider.model_synth` and `provider.effort`, as before."""
+`provider.model_synth` and `provider.effort`, as before, except on an org
+server, whose `[provider]` table names a `model_ask`."""
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -54,8 +54,9 @@ def engine_for(kb) -> str:
 def ask_model(kb, engine: str) -> tuple[str, str]:
     """(model, effort) for an engine. The harness and `codex exec` use
     `model_ask` and `effort_ask`. `claude -p` keeps what it has always used, `model_synth`
-    and `effort`, so a local KB's Ask costs what it did before."""
-    if engine == "claude-cli":
+    and `effort`, so a local KB's Ask costs what it did before; on an org server it uses `model_ask` too."""
+    from .extensions import server_forced
+    if engine == "claude-cli" and not server_forced(kb):
         return kb.config.get("provider.model_synth"), kb.config.get("provider.effort") or "medium"
     from .llm import stage_effort
     return kb.config.get("provider.model_ask"), stage_effort(kb, "effort_ask")
@@ -131,7 +132,7 @@ def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layer
     upstreams answers from all of them by default). Returns
     {answer, tools, result} for a finished run, or None when the run failed
     (an `error` event was emitted). `role` is the asker's role on a hosted
-    KB, which limits the tools the harness offers. `system` and `tools`
+    KB, which limits the tools the model is offered. `system` and `tools`
     override the plan's (and Ask's own) prompt text and tool names. `report`,
     when given, is filled in (Ask passes none): `cost_usd` spent so far, even by
     a run that failed (the harness knows it; a CLI that died reports none), and
@@ -163,7 +164,7 @@ def run(kb, plan: Plan, question: str, user=None, emit=lambda event: None, layer
         return _record(out["answer"], events, out["result"])
     if plan.engine == "codex-cli":
         return _run_codex_cli(kb, plan, question, user, tap, events, layers, system, tools, anonymous)
-    return _run_claude_cli(kb, plan, question, user, tap, events, layers, system, tools, anonymous)
+    return _run_claude_cli(kb, plan, question, user, tap, events, layers, system, tools, anonymous, role)
 
 
 def merge_calls(events: list[dict]) -> list[dict]:
@@ -213,14 +214,19 @@ def _mcp_command(kb, user, layers, anonymous: bool = False) -> tuple[str, list[s
 
 def ask_args(kb, question: str, workdir: str, user=None, layers=(), system: str | None = None, tools=None,
              model: str | None = None, effort: str | None = None, budget_usd: float | None = None,
-             anonymous: bool = False) -> list[str]:
+             anonymous: bool = False, role: str | None = None) -> list[str]:
     """The `claude -p` command line. `system`, `tools`, `model`, `effort`, and `budget_usd` are an extension's
     overrides; left out, the arguments are Ask's own."""
     from .providers.claude_cli import ClaudeCLI
     cli = ClaudeCLI(kb.config)
-    command, args = _mcp_command(kb, user, layers, anonymous)
-    mcp = {"mcpServers": {"acadus-kb": {"command": command, "args": args}}}
-    cfg = Path(workdir) / "mcp.json"
+    offered = list(ask_tools_for(kb) if tools is None else tools)
+    if kb.mcp_launcher is not None:
+        server = kb.mcp_launcher(user=user, role=role, layers=tuple(layers or ()), tools=offered)
+    else:
+        command, args = _mcp_command(kb, user, layers, anonymous)
+        server = {"command": command, "args": args}
+    mcp = {"mcpServers": {"acadus-kb": server}}
+    cfg = Path(workdir) / "mcp.json"       # in a folder only this user can read (mkdtemp): a hosted server's env is in it
     cfg.write_text(json.dumps(mcp), encoding="utf-8")
     prompt = Path(workdir) / "ask.md"
     prompt.write_text(system if system is not None else kb.load_prompt("ask"), encoding="utf-8")
@@ -236,7 +242,7 @@ def ask_args(kb, question: str, workdir: str, user=None, layers=(), system: str 
             "--model", model, "--effort", effort,
             "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--mcp-config", str(cfg), "--strict-mcp-config", "--tools", "",
-            "--allowedTools", ",".join(f"mcp__acadus-kb__{t}" for t in (ask_tools_for(kb) if tools is None else tools)),
+            "--allowedTools", ",".join(f"mcp__acadus-kb__{t}" for t in offered),
             "--system-prompt-file", str(prompt), "--max-turns", str(max_turns),
             "--max-budget-usd", f"{budget:.2f}", "--no-session-persistence",
             question]
@@ -250,15 +256,28 @@ def _tool_summary(block: dict) -> str:
 
 
 def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, layers=(), system=None,
-                    offered=None, anonymous: bool = False) -> dict | None:
+                    offered=None, anonymous: bool = False, role: str | None = None) -> dict | None:
+    from .extensions import server_forced
+    from .providers.claude_cli import ClaudeCLI
     workdir = tempfile.mkdtemp(prefix="acadus-kb-ask-")
     tools: dict[str, dict] = {}
     text, final, result = "", None, None
+    timer, timed_out = None, threading.Event()
     try:
         proc = subprocess.Popen(ask_args(kb, question, workdir, user, layers, system, offered, plan.model, plan.effort,
-                                                 plan.budget_usd, anonymous),
+                                                 plan.budget_usd, anonymous, role),
+                                stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=workdir,
-                                env=os.environ.copy())
+                                env=ClaudeCLI(kb.config).env())
+        if server_forced(kb):       # a hosted question holds one of the server's slots, so it must end
+            seconds = float(kb.config.get("web.ask_timeout_s") or 600)
+
+            def stop():
+                timed_out.set()
+                proc.kill()
+            timer = threading.Timer(seconds, stop)
+            timer.daemon = True
+            timer.start()
         for line in proc.stdout:
             try:
                 ev = json.loads(line)
@@ -289,7 +308,7 @@ def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, lay
                           "is_error": ev.get("is_error"), "subtype": ev.get("subtype"), "engine": "claude -p"}
         proc.wait()
         if result is None:
-            err = (proc.stderr.read() or "")[-500:]
+            err = f"timed out after {seconds:g}s (web.ask_timeout_s)" if timed_out.is_set() else (proc.stderr.read() or "")[-500:]
             emit({"type": "error", "text": f"claude -p exited {proc.returncode}: {err}"})
             return None
         if final and final.strip():
@@ -301,6 +320,8 @@ def _run_claude_cli(kb, plan: Plan, question: str, user, emit, events: list, lay
         emit({"type": "error", "text": str(e)})
         return None
     finally:
+        if timer is not None:
+            timer.cancel()
         shutil.rmtree(workdir, ignore_errors=True)
 
 

@@ -57,6 +57,9 @@ class KB:
         # under .acadus-kb/upstreams/. Set before backend_factory runs, which
         # may set it (the server's job runner does).
         self.upstream_resolver = None
+        # What starts the MCP server a CLI Ask attaches, set by the org server: a function
+        # (user, role, layers, tools) -> {"command", "args", "env"}. None: `acadus-kb serve mcp` on this folder.
+        self.mcp_launcher = None
         # A server sets this to its own store for personal state (an
         # `OverlayBackend`); None means the SQLite file under overlay/.
         self.personal_backend = KB.backend_factory(self) if KB.backend_factory else None

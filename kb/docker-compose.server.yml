@@ -21,6 +21,10 @@ x-server-image: &server-image
     context: .
     dockerfile: docker/Dockerfile
     target: server
+    additional_contexts:
+      skills: ../claude/acadus-kb/skills
+    args:
+      WITH_CLAUDE_CLI: ${WITH_CLAUDE_CLI:-0}   # 1 adds the Claude Code CLI, for provider.kind = "claude-cli"
   image: acadus-kb:server
 
 x-server-runtime: &server-runtime

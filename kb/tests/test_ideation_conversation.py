@@ -772,8 +772,8 @@ def test_a_server_forced_kb_ignores_extension_model_keys_and_holds_budgets_to_th
                                     'turn_budget_usd = 5.0\nrecheck_budget_usd = 5.0\n')
     own = {"stage": converse.converse_model(kb, "harness"), "budget": converse.settings(kb)["budget"]}
     assert own == {"stage": ("my-reply", "low"), "budget": 5.0}
-    cfg = SimpleNamespace(provider=SimpleNamespace(overrides=lambda key_env=None: {"provider.model_light": "forced-light"}),
-                          model_key_env=None, capped_ask_limits=lambda k: {"web.ask_budget_usd": 0.2}, limit_ask_budget_usd=0.2)
+    cfg = SimpleNamespace(provider=SimpleNamespace(kind="anthropic-sdk", overrides=lambda key_env=None: {"provider.model_light": "forced-light"}),
+                          cli_env=lambda: None, model_key_env=None, capped_ask_limits=lambda k: {"web.ask_budget_usd": 0.2}, limit_ask_budget_usd=0.2)
     kbweb.force_provider(cfg, kb)
     ext = extensions.installed()["ideation"]
     assert extensions.server_forced(kb) and extensions.stage_model(kb, ext, "extract") == "forced-light"

@@ -10,6 +10,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import re
+import shutil
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -73,10 +74,13 @@ retention_days = 0                     # `acadus-kb server cache prune` removes 
 
 # Every server-run job and every Ask uses these, whatever a KB's own acadus-kb.toml says.
 [provider]
-kind = "anthropic-sdk"                 # anthropic-sdk | openai-compatible
+kind = "anthropic-sdk"                 # anthropic-sdk | openai-compatible | claude-cli
 base_url = ""
 base_url_env = ""                      # a variable holding the URL, when the URL carries a secret
-api_key_env = "ANTHROPIC_API_KEY"      # the name jobs read the key under
+api_key_env = "ANTHROPIC_API_KEY"      # the name jobs read the key under. With claude-cli, "CLAUDE_CODE_OAUTH_TOKEN"
+#                                        # uses a Claude subscription (from `claude setup-token`), in auth.mode = "token"
+#                                        # and for auth.token_user only
+claude_bin = "claude"                  # claude-cli: the Claude Code binary on this server
 model_card = "claude-sonnet-5-5"
 model_light = "claude-sonnet-5-5"
 model_synth = "claude-sonnet-5-5"
@@ -114,7 +118,10 @@ class OIDCConfig:
     domain_claim: str = ""
 
 
-PROVIDER_KINDS = ("anthropic-sdk", "openai-compatible")
+PROVIDER_KINDS = ("anthropic-sdk", "openai-compatible", "claude-cli")
+SUBSCRIPTION_ENV = "CLAUDE_CODE_OAUTH_TOKEN"      # where Claude Code reads the login `claude setup-token` prints
+CLI_KEY_ENVS = (SUBSCRIPTION_ENV, "ANTHROPIC_API_KEY")
+BASE_ENV = ("PATH", "HOME", "LANG", "TZ")         # what a job or a CLI sees of the server's environment by default
 PROVIDER_MODELS = ("model_card", "model_light", "model_synth", "model_ask")
 
 
@@ -132,9 +139,16 @@ class ProviderConfig:
     model_synth: str = "claude-sonnet-5-5"
     model_ask: str = "claude-opus-5-5"
     extra_headers: dict = field(default_factory=dict)
+    claude_bin: str = "claude"
 
     def key_env(self) -> str:
-        return self.api_key_env or ("OPENAI_API_KEY" if self.kind == "openai-compatible" else "ANTHROPIC_API_KEY")
+        return self.api_key_env or {"openai-compatible": "OPENAI_API_KEY", "claude-cli": SUBSCRIPTION_ENV}.get(
+            self.kind, "ANTHROPIC_API_KEY")
+
+    @property
+    def subscription(self) -> bool:
+        """True when the model calls use one person's Claude subscription."""
+        return self.kind == "claude-cli" and self.key_env() == SUBSCRIPTION_ENV
 
     def overrides(self, key_env: str | None = None) -> dict:
         """The KB config keys this table forces, as dotted keys."""
@@ -143,6 +157,9 @@ class ProviderConfig:
         out.update({f"provider.{m}": getattr(self, m) for m in PROVIDER_MODELS})
         # Forced even when empty, so a KB's own headers never reach the server's endpoint.
         out["provider.extra_headers"] = dict(self.extra_headers)
+        # Which program runs and how it signs in are the server's to choose as well.
+        out["provider.claude_bin"] = self.claude_bin
+        out["provider.isolation"] = "auto"
         return out
 
 
@@ -264,6 +281,41 @@ class ServerConfig:
                  self.database_url_env, self.job_database_url_env, self.export_token_env, self.model_key_env]
         return [n for n in names if n]
 
+    def base_env(self) -> dict:
+        """The part of the server's environment a subprocess may see: `BASE_ENV` and `jobs.pass_env`, never a secret."""
+        withheld = set(self.secret_env_names())
+        return {k: os.environ[k] for k in (*BASE_ENV, *self.job_pass_env) if k in os.environ and k not in withheld}
+
+    def cli_env(self) -> dict | None:
+        """The environment `claude` runs with under `provider.kind = "claude-cli"` (None for the other kinds): the
+        base set, the login, and a config folder of its own in the data dir, so neither the settings nor the login of
+        the account the server runs as are used."""
+        if self.provider.kind != "claude-cli":
+            return None
+        folder = self.data_dir / "claude"
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        env = {**self.base_env(), "CLAUDE_CONFIG_DIR": str(folder), "DISABLE_AUTOUPDATER": "1"}
+        key = self.secret(self.model_key_env)
+        if key:
+            env[self.provider.key_env()] = key
+        return env
+
+    def check_payer(self, email: str | None) -> None:
+        """Refuses a model call for anyone but the owner of the subscription the server uses. A Claude subscription
+        is for its owner's own use, so it never answers another person's request."""
+        if self.provider.subscription and (email or "").strip().lower() != self.token_user.strip().lower():
+            raise KBError("this server calls Claude through one person's subscription, which only that person may use; "
+                          "an API key (provider.api_key_env = \"ANTHROPIC_API_KEY\") serves everyone")
+
+    def check_model(self, email: str | None, what: str = "this") -> None:
+        """Everything a model call for `email` needs, as a clear error before any work starts."""
+        self.check_payer(email)
+        if not self.secret(self.model_key_env):
+            raise KBError(f"{what} needs the server's model key in ${self.model_key_env} (jobs.model_key_env)")
+        if self.provider.kind == "claude-cli" and shutil.which(self.provider.claude_bin) is None:
+            raise KBError(f"{what} needs Claude Code on the server, and {self.provider.claude_bin!r} was not found "
+                          "(provider.claude_bin in server.toml)")
+
     def is_admin_email(self, email: str) -> bool:
         return email.lower() in {a.lower() for a in self.admins}
 
@@ -374,6 +426,7 @@ def from_dict(data: dict, base: Path | None = None, path: Path | None = None) ->
             base_url_env=str(prov.get("base_url_env") or ""),
             api_key_env=str(prov.get("api_key_env") or ""),
             extra_headers={str(k): str(v) for k, v in headers.items()},
+            claude_bin=str(prov.get("claude_bin") or "claude"),
             **{m: str(prov.get(m) or getattr(ProviderConfig, m)) for m in PROVIDER_MODELS},
         ),
         limit_ask_max_turns=int(limits["ask_max_turns"]) if limits.get("ask_max_turns") is not None else None,
@@ -431,8 +484,23 @@ def validate(cfg: ServerConfig) -> None:
         raise KBError("cache.max_record_kb must be from 1 to 4096 and cache.retention_days must not be negative")
     p = cfg.provider
     if p.kind not in PROVIDER_KINDS:
-        raise KBError(f"provider.kind in server.toml must be one of {', '.join(PROVIDER_KINDS)}, not {p.kind!r} "
-                      "(the server runs no Claude CLI)")
+        raise KBError(f"provider.kind in server.toml must be one of {', '.join(PROVIDER_KINDS)}, not {p.kind!r}")
+    if p.kind == "claude-cli":
+        if p.key_env() not in CLI_KEY_ENVS:
+            raise KBError(f"provider.kind = \"claude-cli\" in server.toml needs provider.api_key_env to be "
+                          f"{' or '.join(CLI_KEY_ENVS)}, not {p.key_env()!r}")
+        if p.base_url or p.base_url_env or p.extra_headers:
+            raise KBError("provider.kind = \"claude-cli\" in server.toml takes no provider.base_url, base_url_env, or extra_headers")
+        if not cfg.model_key_env:
+            raise KBError("provider.kind = \"claude-cli\" needs jobs.model_key_env")
+    if p.subscription:
+        if cfg.mode != "token":
+            raise KBError(f"a Claude subscription ({SUBSCRIPTION_ENV}) needs auth.mode = \"token\", because only its owner may "
+                          "use it; set provider.api_key_env = \"ANTHROPIC_API_KEY\" to use an API key")
+        clash = [n for n in cfg.job_pass_env if n.startswith(("ANTHROPIC_", "CLAUDE_CODE_"))]
+        if clash:
+            raise KBError(f"jobs.pass_env names {', '.join(clash)}, which would replace the Claude subscription "
+                          "the server uses; remove it")
     if p.kind == "openai-compatible" and not (p.base_url or p.base_url_env):
         raise KBError("provider.kind = \"openai-compatible\" in server.toml needs provider.base_url or provider.base_url_env")
     for key, value in (("ask_max_turns", cfg.limit_ask_max_turns), ("ask_budget_usd", cfg.limit_ask_budget_usd),
@@ -467,6 +535,9 @@ def check_secrets(cfg: ServerConfig) -> list[str]:
                         "and end when the server restarts")
     elif len(secret) < 16:
         raise KBError(f"${cfg.session_secret_env} is too short; use at least 16 characters")
+    if cfg.provider.kind == "claude-cli" and shutil.which(cfg.provider.claude_bin) is None:
+        warnings.append(f"Claude Code ({cfg.provider.claude_bin!r}, provider.claude_bin) was not found: "
+                        "jobs and Ask that call a model will fail")
     return warnings
 
 

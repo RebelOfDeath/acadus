@@ -7,8 +7,10 @@ name: my-kb
 services:
   kb:
     build:
-      context: /path/to/acadus-kb        # a checkout of this repository
+      context: /path/to/acadus/kb        # the kb folder of a checkout of this repository
       dockerfile: docker/Dockerfile
+      additional_contexts:
+        skills: /path/to/acadus/claude/acadus-kb/skills
     image: acadus-kb:local
     container_name: my-kb
     restart: unless-stopped

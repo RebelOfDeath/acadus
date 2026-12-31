@@ -45,8 +45,8 @@ from . import db as D, export, hosting
 
 ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,199}")
 ACTIVE = ("queued", "running")
-BASE_ENV = ("PATH", "HOME", "LANG", "TZ")
 CONTRIBUTOR_KINDS = ("add", "copy")
+FREE_KINDS = ("dedupe", "reindex", "validate")   # these never call a model
 REF_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}:[A-Za-z0-9][A-Za-z0-9._:-]{0,199}")
 # What `add` accepts: a staged inbox file, a DOI, an arXiv id, or a web address. Anything else could
 # name a file on the server, which `add` would read.
@@ -293,6 +293,8 @@ class Worker:
             raise KBError("the server is shutting down")
         kb = hosting.open_kb(self.cfg, self.db, kb_row)
         argv = build_argv(kind, args, kb)
+        if kind not in FREE_KINDS and not (kind == "hygiene" and "--no-model" in argv):
+            self.cfg.check_payer(actor)
         if kind == "add":
             # Staged files go in as absolute paths, as `serve web` passes them, so the
             # duplicate decisions the Drop page made (keyed by that path) still match.
@@ -347,8 +349,7 @@ class Worker:
         """(the job's environment, values to remove from its output). Built
         from an allowlist: nothing else from the server's environment
         reaches the job."""
-        withheld = set(self.cfg.secret_env_names())
-        env = {k: os.environ[k] for k in (*BASE_ENV, *self.cfg.job_pass_env) if k in os.environ and k not in withheld}
+        env = {**self.cfg.base_env(), **(self.cfg.cli_env() or {})}
         prov = self.cfg.provider
         env.update({"ACADUS_PROGRESS": "1", "ACADUS_SERVER_KB_ID": str(kb_row["id"]), "ACADUS_SERVER_KB_ROOT": str(kb.root),
                     "ACADUS_SERVER_KB_SLUG": kb_row["slug"], "ACADUS_SERVER_ACTOR": actor or "",
