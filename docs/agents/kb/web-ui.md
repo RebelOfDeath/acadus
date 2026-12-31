@@ -41,6 +41,24 @@ dark at the bottom of the rail.
 
 ![A paper record](../../images/kb/paper.png)
 
+## On a phone
+
+Up to 820 px wide the same views have a phone layout, on the org server too. `phone.js` draws it after `app.js` or
+`server.js` renders a page, and `phone.css` is loaded only at that width.
+
+- The top bar has the name of the knowledge base or view, Back on a record, and search.
+- The tabs at the bottom are Today, Papers, Concepts and Ask. Menu holds every other view, extension pages included, and on
+  the org server the knowledge bases, tokens, ledger and admin pages. The number beside Menu counts open proposals.
+- A section with `data-fold="open"` or `data-fold="closed"` folds under its heading. What you open or close is kept until
+  the page is reloaded. Filters fold the same way, and the line beside their heading says what is applied.
+- Tables become cards with the column name before each value. Traverse shows the last step only, with the relation and quote
+  that led to it, and the path above it leads back.
+- File paths and record ids are left out. Hover cards need a mouse.
+
+`manifest.webmanifest` and the icons let a phone add the page to its home screen, where it opens without the browser's bars.
+In Safari use Share, then Add to Home Screen. The app opens the page it was added from. Nothing works offline: there is no
+service worker, and the server has to be reachable from the phone.
+
 ## Layers
 
 A knowledge base that subscribes to upstreams ([federation.md](federation.md))

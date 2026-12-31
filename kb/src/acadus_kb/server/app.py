@@ -842,13 +842,14 @@ def build_app(cfg, db: D.DB | None = None, worker_command: list[str] | None = No
 TOKEN_FORM = """<p>This server runs in token mode. Paste the bootstrap token (its environment variable is named
 in <code>server.toml</code>, <code>auth.token_env</code>).</p>
 <form method="post" action="/auth/login"><input type="hidden" name="next" value="{next}">
-<input name="token" type="password" autofocus placeholder="token" style="font:15px ui-monospace,monospace;padding:8px;width:22em">
-<button>Sign in</button></form>"""
+<input name="token" type="password" autofocus autocomplete="current-password" placeholder="token" aria-label="Token"
+style="font:16px ui-monospace,monospace;padding:12px;width:100%;box-sizing:border-box;border:2px solid #121211;border-radius:0;background:transparent;color:#121211">
+<button style="font:700 16px system-ui;padding:14px 22px;margin-top:12px;border:0;background:#121211;color:#f2efe7">Sign in</button></form>"""
 
 
 def _page(title: str, body: str) -> str:
-    return (f"<!doctype html><meta charset=\"utf-8\"><title>{html.escape(title)}</title>"
-            "<body style=\"font:16px/1.5 system-ui;padding:48px;max-width:720px;background:#f2efe7;color:#121211\">"
+    return (f"<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{html.escape(title)}</title>"
+            "<body style=\"font:16px/1.5 system-ui;padding:clamp(22px,6vw,48px);max-width:560px;background:#f2efe7;color:#121211\">"
             "<h1 style=\"font:900 40px/1 system-ui;letter-spacing:-.02em;margin:0 0 18px\">ACADUS"
             "<span style=\"color:#f2431b\">.</span></h1>" + body + "</body>")
 

@@ -2,6 +2,7 @@
 // the audit log). Hash routes under /, the same stylesheet as the KB pages. Every change sends the CSRF token from /api/me.
 (() => {
   "use strict";
+  const phone = window.AcadusPhone;     // phone.js, the layout for small screens
   const main = document.getElementById("main");
   const rail = document.getElementById("rail");
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -38,6 +39,14 @@
   const NAV = [["", "Knowledge bases"], ["tokens", "My tokens"], ["ledger", "Ledger"]];
   const ADMIN_NAV = [["admin/users", "Users"], ["admin/groups", "Groups"], ["admin/kbs", "Hosted KBs"], ["admin/grants", "Grants"],
     ["admin/audit", "Audit log"]];
+  const NOTES = { "admin/users": "Who can sign in", "admin/groups": "Teams and their members", "admin/kbs": "Create and export", "admin/grants": "Who may open what", "admin/audit": "Every change" };
+  function phoneShell(cur, theme) {
+    const item = ([p, label]) => ({ href: `/#/${p}`, label, note: NOTES[p], current: cur === p });
+    const out = me.via === "session" ? `<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="${esc(me.csrf_token)}"><button class="ph-row ph-link">Sign out</button></form>` : "";
+    return { name: "", back: null, tabs: NAV.map(([p], i) => ({ href: `/#/${p}`, label: ["Home", "Tokens", "Ledger"][i], icon: ["papers", "key", "ledger"][i], current: cur === p })),
+      groups: [...(me.admin ? [{ title: "Admin", open: true, items: ADMIN_NAV.map(item) }] : []),
+        { html: `<button class="ph-row ph-link" data-action="theme"><span>Theme</span><span>${esc(theme)}</span></button>${out}<p>${esc(me.email)}</p>` }] };
+  }
   function renderRail(cur) {
     const nav = [...NAV, ...(me.admin ? ADMIN_NAV : [])];
     const theme = localStorage.getItem("acadus-theme") || "auto";
@@ -51,6 +60,7 @@
         ${me.via === "session" ? `<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="${esc(me.csrf_token)}"><button>sign out</button></form>` : ""}
         <div><button data-action="theme">theme: ${theme}</button></div>
       </div>`;
+    phone?.shell(phoneShell(cur, theme));
   }
 
   // Knowledge bases ----------------------------------------------------------
@@ -348,6 +358,8 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
       html = `<div class="eyebrow"><b>Error</b></div><h1 class="title">${esc(err.message)}</h1><a class="btn" href="/">Back</a>`;
     }
     main.innerHTML = `<div class="page">${html}</div>`;
+    phone?.layout(main);
+    phone?.restore();
   }
   function applyTheme() {
     const t = localStorage.getItem("acadus-theme") || "auto";
@@ -357,5 +369,6 @@ bearer_token_env_var = "ACADUS_PAT"</pre></div>
 
   applyTheme();
   window.addEventListener("hashchange", route);
+  phone?.onChange(() => me && route());
   j("/api/me").then((m) => { me = m; route(); }).catch((e) => toast(e.message));
 })();

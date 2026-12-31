@@ -36,12 +36,12 @@ def _web_dir():
     return resources.files("acadus_kb").joinpath("assets/web")
 
 
-LOGIN_PAGE = """<!doctype html><meta charset="utf-8"><title>acadus-kb</title>
-<body style="font:16px/1.5 system-ui;padding:48px;max-width:560px;background:#f2efe7;color:#121211">
+LOGIN_PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>acadus-kb</title>
+<body style="font:16px/1.5 system-ui;padding:clamp(22px,6vw,48px);max-width:560px;background:#f2efe7;color:#121211">
 <h1 style="font:900 44px/1 system-ui;letter-spacing:-.02em;margin:0 0 18px">ACADUS<span style="color:#f2431b">.</span></h1>
 <p>This browser has no access token yet. Paste it once; a cookie keeps you signed in for a year.</p>
 <form method="get" action="/" style="display:flex;gap:8px;margin:18px 0">
-<input name="token" autofocus placeholder="access token" style="flex:1;font:15px ui-monospace,monospace;padding:10px;border:2px solid #121211;background:transparent">
+<input name="token" autofocus placeholder="access token" style="flex:1;min-width:0;font:16px ui-monospace,monospace;padding:10px;border:2px solid #121211;background:transparent">
 <button style="font:700 14px system-ui;padding:10px 16px;border:0;background:#121211;color:#f2efe7">OPEN</button></form>
 <p style="color:#4d4b46;font-size:14px">The token is <code>ACADUS_WEB_TOKEN</code> in the knowledge base's <code>.env</code>,
 or the URL that <code>acadus-kb serve web</code> printed at start (<code>docker logs</code> for a container).</p></body>"""
@@ -876,7 +876,7 @@ def index_html(exts) -> str:
 def read_asset(name: str):
     """A static asset of the web UI by file name, or None. Names are checked
     against a pattern, so nothing a request sends becomes a path."""
-    if not re.fullmatch(r"[a-z0-9_.-]+\.(js|css|woff2|svg|png)", name):
+    if not re.fullmatch(r"[a-z0-9_.-]+\.(js|css|woff2|svg|png|webmanifest)", name):
         return None
     f = _web_dir().joinpath(name)
     return f if f.is_file() else None

@@ -666,8 +666,10 @@ def server_asset(name: str):
 def error_page(status: int, message: str) -> str:
     import html
     title = {404: "Not found", 403: "Not allowed", 401: "Sign in"}.get(status, "Error")
-    return (f"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{title}</title>"
-            "<link rel=\"stylesheet\" href=\"/assets/fonts.css\"><link rel=\"stylesheet\" href=\"/assets/app.css\"></head>"
+    return (f"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+            f"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title>"
+            "<link rel=\"stylesheet\" href=\"/assets/fonts.css\"><link rel=\"stylesheet\" href=\"/assets/app.css\">"
+            "<link rel=\"stylesheet\" href=\"/assets/phone.css\" media=\"(max-width: 820px)\"></head>"
             "<body class=\"server\"><main><div class=\"page\"><div class=\"eyebrow\"><b>acadus-kb</b>"
             f"<span>{status}</span></div><h1 class=\"title\">{title}</h1><p class=\"lede\">{html.escape(message)}</p>"
             "<a class=\"btn\" href=\"/\">All knowledge bases</a></div></main></body></html>")

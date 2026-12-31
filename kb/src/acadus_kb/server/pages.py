@@ -59,9 +59,17 @@ def switcher(ident, kbs: list[dict]) -> str:
 
 def landing_page(ident, kbs: list[dict]) -> str:
     return ('<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n'
-            '  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>acadus-kb</title>\n'
-            '  <link rel="stylesheet" href="/assets/fonts.css">\n  <link rel="stylesheet" href="/assets/app.css">\n</head>\n'
+            '  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n  <title>acadus-kb</title>\n'
+            '  <meta name="theme-color" content="#f2efe7">\n'
+            '  <meta name="mobile-web-app-capable" content="yes">\n'
+            '  <meta name="apple-mobile-web-app-capable" content="yes">\n'
+            '  <meta name="apple-mobile-web-app-title" content="Acadus">\n'
+            '  <link rel="manifest" href="/assets/manifest.webmanifest">\n'
+            '  <link rel="icon" type="image/png" href="/assets/icon-192.png">\n'
+            '  <link rel="apple-touch-icon" href="/assets/icon-180.png">\n'
+            '  <link rel="stylesheet" href="/assets/fonts.css">\n  <link rel="stylesheet" href="/assets/app.css">\n'
+            '  <link rel="stylesheet" href="/assets/phone.css" media="(max-width: 820px)">\n</head>\n'
             f'<body class="server">\n  <nav class="rail" id="rail">{rail(ident)}</nav>\n'
             f'  <main id="main" tabindex="-1"><div class="page">{switcher(ident, kbs)}</div></main>\n'
             '  <div id="overlay"></div>\n  <div id="toast" role="status" aria-live="polite"></div>\n'
-            '  <script src="/assets/server.js"></script>\n</body>\n</html>\n')
+            '  <script src="/assets/phone.js"></script>\n  <script src="/assets/server.js"></script>\n</body>\n</html>\n')

@@ -23,6 +23,8 @@ const ctx = {
     activeElement: null, createElement: el, head: el(),
   },
 };
+const shells = [];
+if (process.argv[3] === "phone") ctx.AcadusPhone = { is: () => true, onChange() {}, layout() {}, restore() {}, shell: (s) => shells.push(s) };
 ctx.window = ctx;
 ctx.addEventListener = (t, f) => { (listeners[t] ||= []).push(f); };
 ctx.scrollTo = () => {};
@@ -102,6 +104,7 @@ async function visit(hash) {
   await tick();
   out.sameObject = ctx.AcadusExt === stubObject && typeof ctx.AcadusExt.ui.esc === "function" && ctx.AcadusExt.pending.length === 0;
   out.rail = els.rail.innerHTML;
+  out.shell = shells.at(-1);
   out.throwing = await visit("#/x/bad/p");
   out.nullView = await visit("#/x/bad/q");
   out.mountThrows = await visit("#/x/bad/s");
@@ -142,6 +145,7 @@ async function visit(hash) {
   }
   out.claimPage = await visit(out.claimHref);
   out.claimEl = els["claim-c3"] ? { classes: els["claim-c3"].classes, scrolled: els["claim-c3"].scrolled } : null;
+  out.recordShell = shells.at(-1);
   out.core = await visit("#/papers");
   out.coreRailAfter = els.rail.innerHTML.includes("Today") && els.rail.innerHTML.includes("Papers");
   out.before = await visit("#/x/late/p");

@@ -4,6 +4,12 @@
 
 - Building the index takes much less time in a large knowledge base: 0.6 seconds in place of 9 with 1,000 papers and 3,000 references.
 
+### The web UI on a phone
+
+- Up to 820 px wide, the web UI and the org server's own pages have a layout of their own: a top bar with Back and search, tabs at the bottom for Today, Papers, Concepts and Ask, and a menu for the other views, the knowledge bases, the account and the theme. The desktop layout is unchanged.
+- Sections, filters and the concept tree fold, tables are shown as cards, Today starts with what waits for you, and Traverse shows one step at a time with the quote that led there. Going back returns to where a list was scrolled.
+- The pages carry a web app manifest and icons, so a phone can add them to its home screen. The sign-in pages fit a phone.
+
 ## 3.3.0 (2026-12-27)
 
 ### Faster start of an import

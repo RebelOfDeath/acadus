@@ -27,7 +27,7 @@ acadus-kb serve web --open
 
 - `add` takes DOIs, arXiv ids, URLs, `.bib` files, or PDFs. You can also drop PDFs in the `inbox/` folder.
 - `sync --plan` shows what will run and the estimated cost. Reading a paper uses an AI model, and a paper costs about 25 cents. `--budget-usd 5` stops spending at five dollars.
-- `serve web` opens a local web page with search, open challenges, disagreements between papers and a list of what to read next.
+- `serve web` opens a local web page with search, open challenges, disagreements between papers and a list of what to read next. It also works on a phone, where you can add it to the home screen.
 
 Models are called through the Claude Code CLI by default. Zotero libraries can feed the sync automatically.
 

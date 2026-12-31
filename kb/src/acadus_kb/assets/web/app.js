@@ -3,6 +3,7 @@
 (() => {
   "use strict";
   const api = window.api;
+  const phone = window.AcadusPhone;     // phone.js, the layout for small screens
   const main = document.getElementById("main");
   const rail = document.getElementById("rail");
   const overlay = document.getElementById("overlay");
@@ -243,6 +244,7 @@
   const sectionHead = (title, count = "", thin = false) =>
     `<div class="section-head${thin ? " thin" : ""}"><h2>${esc(title)}</h2><span class="count">${count}</span></div>`;
 
+  const tech = (path) => `<span class="desk-only">${esc(path)}</span>`;     // where a file lives, left out on a phone
   function ego(rootId, nb) {
     const W = 440, H = 290, cx = W / 2, cy = H / 2, r = 92;
     const others = nb.nodes.filter((n) => n.id !== rootId && n.depth === 1)
@@ -358,6 +360,29 @@
         <div>${esc(ov?.kb.root || "")}</div>
         <div><button data-action="theme">theme: ${theme}</button></div>
       </div>`;
+    phone?.shell(phoneShell(items, cur, { proposals: c.proposals, busy, theme, name: ov?.kb.name || "" }));
+  }
+  // The same entries on a phone: four tabs, the rest in the menu with a line on what each is for.
+  const PHONE_NOTES = { challenges: "What the papers leave open", contradictions: "Claims that disagree", traverse: "Follow the links between records",
+    drop: "PDFs, DOIs, arXiv ids or links", review: "Changes that wait for your decision" };
+  const PARENTS = { paper: ["papers", "Papers"], concept: ["concepts", "Concepts"], challenge: ["challenges", "Challenges"], traverse: ["traverse", "Traverse"] };
+  function phoneShell(items, cur, { proposals, busy, theme, name }) {
+    const tabs = [["", "Today", "today"], ["papers", "Papers", "papers"], ["concepts", "Concepts", "concepts"], ["ask", "Ask", "ask"]];
+    const [top, sub] = (S.path || "").split(/\/(.*)/s);
+    const parent = sub && (top === "x" ? ["", "Today"] : PARENTS[top]);
+    const entry = ([path, label]) => ({ href: `#/${path}`, label: path === "drop" ? "Add papers" : label, note: PHONE_NOTES[path], current: cur === path,
+      count: path === "review" ? proposals : path === "drop" && busy ? "running" : "" });
+    const rest = items.filter(([p]) => !tabs.some(([t]) => t === p) && (p !== "drop" || can("contributor")));
+    const kbs = S.me?.kbs || [];
+    const groups = [{ items: rest.map(entry) }];
+    if (HOSTED) {
+      groups.push({ title: "Knowledge bases", items: [...kbs.map((k) => ({ href: `/kb/${enc(k.slug)}/`, label: k.name, note: k.role, current: k.slug === HOSTED })), { href: "/", label: "All knowledge bases" }] });
+      groups.push({ title: "Account", items: [{ href: "/#/tokens", label: "My tokens" }, { href: `/#/ledger${can("maintainer") ? `?kb=${enc(HOSTED)}` : ""}`, label: "Ledger" },
+        ...(S.me?.admin ? [{ href: "/#/admin/users", label: "Admin" }] : [])], html: `<p>${esc(S.me?.email || "")}, ${esc(S.info?.role || "")}</p>` });
+    }
+    groups.push({ html: `<button class="ph-row ph-link" data-action="theme"><span>Theme</span><span>${esc(theme)}</span></button>` });
+    return { name: rest.find(([p]) => p === cur)?.[1].replace(/^Drop$/, "Add papers") || name, search: true, back: parent ? { href: `#/${parent[0]}`, label: "Back" } : null, badge: busy ? "running" : proposals || "",
+      tabs: tabs.map(([p, label, icon]) => ({ href: `#/${p}`, label, icon, current: cur === p })), groups };
   }
   function hostedRail() {
     const kbs = S.me?.kbs || [];
@@ -393,7 +418,7 @@
     const moving = [...chs].filter((x) => x.last_moved_by).sort((a, b) => b.last_moved_by.date.localeCompare(a.last_moved_by.date)).slice(0, 5);
     return `
       <header class="masthead">
-        <div class="eyebrow"><b>acadus-kb ${esc(ov.kb.version)}</b><span>${esc(ov.kb.root)}</span><span>last sync ${last ? ago(last.at) : "never"}</span></div>
+        <div class="eyebrow"><b class="tech">acadus-kb ${esc(ov.kb.version)}</b><span class="tech">${esc(ov.kb.root)}</span><span>last sync ${last ? ago(last.at) : "never"}</span></div>
         <h1 class="mega">${esc(ov.kb.name)}</h1>
       </header>
       <div class="stats">
@@ -404,7 +429,7 @@
         ${stat("#/review", c.proposals, "To review", "proposals", c.proposals > 0)}
       </div>
       <div class="grid">
-        <section class="section c-7">
+        <section class="section c-7" data-part="next">
           ${sectionHead("Read next", `<a class="link-arrow" href="#/papers?status=unread">all unread</a>`)}
           ${queue.map((q, i) => `
             <div class="queue-item${q.in_kb ? "" : " ext"}">
@@ -418,19 +443,19 @@
             </div>`).join("")}
         </section>
         <div class="c-5">
-          <section class="section">
+          <section class="section" data-part="desk">
             ${sectionHead("On your desk", plural(reading.length, "paper"))}
             ${reading.map((p) => `<div class="move"><div class="d">${rd("reading")} since<br>${fmtDate(p.reading.added_at)}</div>
               <div><a class="t" href="${href(p.id, "paper", p.layer)}">${esc(p.title)}</a><div class="by">${layerTag(p.layer)} ${esc(authorsShort(p.authors))}, ${esc(p.venue)}</div></div></div>`).join("")
               || `<p class="empty">Nothing marked as reading.</p>`}
           </section>
-          <section class="section">
+          <section class="section" data-part="moving" data-fold="closed">
             ${sectionHead("Challenges moving", `<a class="link-arrow" href="#/challenges">board</a>`)}
             ${moving.map((x) => `<div class="move"><div class="d">${fmtDate(x.last_moved_by.date)}</div>
               <div><a class="t" href="${href(x.slug, "challenge")}">${esc(x.label)}</a>
               <div class="by">${statusTag(x.status)} ${esc(human(x.last_moved_by.stance))} by ${link(x.last_moved_by.paper_id, paperShort(x.last_moved_by.paper_id))}</div></div></div>`).join("")}
           </section>
-          <section class="section">
+          <section class="section" data-part="needs">
             ${sectionHead("Needs you", `<a class="link-arrow" href="#/review">review</a>`)}
             ${c.attention ? `<div class="move"><div class="d">text</div><div><a class="t" href="#/papers?text=attention">${plural(c.attention, "paper")} without full text</a>
               <div class="by">retry them, or give each a PDF, a DOI, or its text</div></div></div>` : ""}
@@ -442,10 +467,10 @@
         </div>
       </div>
       <div class="dropstrip">
-        <div><div class="big">Drop PDFs anywhere</div><div class="loc" style="margin-top:10px">or press <kbd>/</kbd> to search, <kbd>2</kbd> for the drop page</div></div>
+        <div class="desk-only"><div class="big">Drop PDFs anywhere</div><div class="loc" style="margin-top:10px">or press <kbd>/</kbd> to search, <kbd>2</kbd> for the drop page</div></div>
         <a class="btn primary" href="#/drop">Add papers</a>
       </div>
-      ${contra.length ? `<section class="section">${sectionHead("Latest disagreement", `<a class="link-arrow" href="#/contradictions">all ${contra.length}</a>`)}${vsHtml(contra[contra.length - 1])}</section>` : ""}`;
+      ${contra.length ? `<section class="section" data-part="contra" data-fold="closed">${sectionHead("Latest disagreement", `<a class="link-arrow" href="#/contradictions">all ${contra.length}</a>`)}${vsHtml(contra[contra.length - 1])}</section>` : ""}`;
   }
 
   // Papers -------------------------------------------------------------------
@@ -474,6 +499,7 @@
         <a class="opt" href="${q({ layer: "" })}" aria-pressed="${!layer}">All <span class="mono">${every.length}</span></a>
         ${["local", ...ups.map((u) => u.name)].map((n) => `<a class="opt" href="${q({ layer: n })}" aria-pressed="${layer === n}">${esc(n)} <span class="mono">${nIn(n)}</span></a>`).join("")}
       </div>` : ""}
+      <div data-fold="closed"><div class="ph-head phone-only"><h2>Filter and sort<small>${esc([plural(rows.length, "paper"), status, text, layer].filter(Boolean).join(", "))}, by ${esc(sort === "added" ? "date added" : sort)}</small></h2></div>
       <div class="filters">
         ${[null, ...READING].map((s) => `<a class="opt" href="${q({ status: s || "" })}" aria-pressed="${status === s}">${s || "All"} <span class="mono">${count(s)}</span></a>`).join("")}
         <span class="sep"></span>
@@ -484,7 +510,7 @@
         <span class="label muted">Text</span>
         ${[null, "full", "abstract-only", "failed", "pending"].filter((t) => !t || tcount(t)).map((t) => `<a class="opt" href="${q({ text: t || "" })}" aria-pressed="${text === t || (!t && !text)}">${t || "All"} <span class="mono">${tcount(t)}</span></a>`).join("")}
         ${nThin ? `<a class="opt" href="${q({ text: "attention" })}" aria-pressed="${text === "attention"}">needs attention <span class="mono">${nThin}</span></a>` : ""}
-      </div>
+      </div></div>
       ${nThin && ["attention", "abstract-only", "failed"].includes(text) ? `<div class="banner"><p><b>${plural(nThin, "paper")} without full text.</b>
         Retrying runs the acquire ladder again for all of them; each paper that gains text is carded again, about ${usd(ov.kb.card_usd)} each
         (up to ${usd(nThin * ov.kb.card_usd)}). Or open a paper to give it a PDF, a DOI, or its text.</p>
@@ -495,7 +521,7 @@
             ${rd(p.reading.status)}
             <span class="yr">${esc(p.year)}</span>
             <div><a class="t" href="${href(p.id, "paper", p.layer || null)}">${esc(p.title)}</a>
-              <div class="a">${[layerTag(p.layer), esc(p.authors.join(", ")), p.venue ? `<em>${esc(p.venue)}</em>` : ""].filter(Boolean).join(" ")}
+              <div class="a">${[layerTag(p.layer), `<span class="desk-only">${esc(p.authors.join(", "))}</span><span class="phone-only">${esc([authorsShort(p.authors), p.year].filter(Boolean).join(", "))}</span>`, p.venue ? `<em>${esc(p.venue)}</em>` : ""].filter(Boolean).join(" ")}
               ${p.extraction.status !== "full" ? ` <span class="tag ${thin(p) ? "signal" : "ghost"}">${esc(p.extraction.status)}</span>` : ""}
               ${p.extraction.source && !["abstract-only", "none"].includes(p.extraction.source) ? ` <span class="loc">via ${esc(p.extraction.source)}</span>` : ""}
               ${alsoIn(p)}</div></div>
@@ -542,7 +568,7 @@
       html: `
       <header class="record-head">
         <div class="eyebrow"><b>Paper</b>${layerTag(rec.layer)}<button class="copy" data-action="copy" data-text="${esc(id)}" title="Copy id">${esc(id)}</button>
-          <span>${esc(ext.text_source && ext.text_source !== "none" ? ext.text_source : "")}</span>${ext.status && ext.status !== "full" ? `<span class="tag signal">${esc(ext.status)}</span>` : ""}
+          <span class="tech">${esc(ext.text_source && ext.text_source !== "none" ? ext.text_source : "")}</span>${ext.status && ext.status !== "full" ? `<span class="tag signal">${esc(ext.status)}</span>` : ""}
           ${fm.human_reviewed ? `<span class="tag fill">human reviewed</span>` : ""}</div>
         <h1 class="title wide">${esc(fm.title)}</h1>
         <div class="byline">${esc(fm.authors.join(", "))}</div>
@@ -564,10 +590,10 @@
           ${near ? nearPanel(near, id) : ""}
           ${fm.delta ? deltaHtml(fm.delta) : ""}
           <div class="prose-block"><h3>Summary</h3><div class="lede">${prose(s.Summary)}</div></div>
-          <div class="prose-block prose"><h3>Method</h3>${prose(s.Method)}</div>
-          <div class="prose-block prose"><h3>Limitations, as stated by the authors</h3>${prose(s["Limitations (as stated by the authors)"])}</div>
-          <div class="prose-block prose"><h3>Conclusions</h3>${prose(s.Conclusions)}</div>
-          <section class="section">
+          <div class="prose-block prose" data-fold="closed"><h3>Method</h3>${prose(s.Method)}</div>
+          <div class="prose-block prose" data-fold="closed"><h3>Limitations, as stated by the authors</h3>${prose(s["Limitations (as stated by the authors)"])}</div>
+          <div class="prose-block prose" data-fold="closed"><h3>Conclusions</h3>${prose(s.Conclusions)}</div>
+          <section class="section" data-fold="open">
             ${sectionHead("Claims", `${fm.claims.length}, each with its quote`)}
             ${fm.claims.map((c, i) => {
               const links = claimNb[i].edges;
@@ -596,21 +622,21 @@
           </section>` : ""}`}
         </div>
         <aside class="side">
-          ${(rec.also_in || []).length ? `<section class="section">${sectionHead("Also in", rec.also_in.length, true)}
+          ${(rec.also_in || []).length ? `<section class="section" data-fold="closed">${sectionHead("Also in", rec.also_in.length, true)}
             ${rec.also_in.map((a) => `<div class="edge"><span class="rel">${layerTag(a.layer)}</span><a class="l" href="${href(a.id, "paper", a.layer)}">${esc(a.id)}</a></div>`).join("")}
             <p class="empty small">The same work, matched by DOI or arXiv id.</p></section>` : ""}
-          <section class="section">${sectionHead("Concepts", fm.concepts.length, true)}
+          <section class="section" data-fold="closed">${sectionHead("Concepts", fm.concepts.length, true)}
             ${fm.concepts.map((c) => edgeRow(c.relation, c.slug, c.evidence, c.location)).join("") || `<p class="empty">None linked.</p>`}</section>
-          <section class="section">${sectionHead("Challenges", fm.challenges.length, true)}
+          <section class="section" data-fold="closed">${sectionHead("Challenges", fm.challenges.length, true)}
             ${fm.challenges.map((c) => edgeRow(c.stance, c.slug, c.evidence, c.location, ` ${statusTag(S.nodes.get(c.slug)?.status || "")}`)).join("") || `<p class="empty">None linked.</p>`}</section>
-          <section class="section">${sectionHead("Related in this kb", fm.related_work.length + typedIn.length, true)}
+          <section class="section" data-fold="closed">${sectionHead("Related in this kb", fm.related_work.length + typedIn.length, true)}
             ${fm.related_work.map((r) => edgeRow(`${r.relation} →`, r.paper_id, r.evidence, r.location)).join("")}
             ${typedIn.map((e) => edgeRow(`← ${e.relation}`, e.src, e.evidence, e.location)).join("")}
             ${fm.related_work.length + typedIn.length ? "" : `<p class="empty">No typed links yet.</p>`}
             ${fm.cites.length ? `<div class="edge"><span class="rel">cites</span>${fm.cites.map((p) => link(p, paperShort(p))).join(", ")}</div>` : ""}
             ${citedBy.length ? `<div class="edge"><span class="rel">cited by</span>${citedBy.map((e) => link(e.src, paperShort(e.src))).join(", ")}</div>` : ""}
           </section>
-          <section class="section">${sectionHead("Neighbourhood", `<a class="link-arrow" href="#/traverse/${enc(id)}">traverse</a>`, true)}${ego(id, nb)}</section>
+          <section class="section" data-fold="closed">${sectionHead("Neighbourhood", `<a class="link-arrow" href="#/traverse/${enc(id)}">traverse</a>`, true)}${ego(id, nb)}</section>
         </aside>
       </div>`,
       mount() {
@@ -816,17 +842,17 @@
     const walk = (c, depth, seen) => {
       if (seen.has(c.slug)) return;
       const sub = (kids.get(c.slug) || []).sort((a, b) => b.paper_count - a.paper_count);
-      rows.push(`<div class="tnode${depth ? "" : " root"}" style="padding-left:${depth * 28}px">
+      rows.push(`<div class="tnode${depth ? "" : " root"}" style="--d:${depth}">
         <div><a class="l" href="${href(c.slug, "concept")}">${esc(c.label)}</a>${c.aliases.length && depth ? `<span class="al">also ${esc(c.aliases.join(", "))}</span>` : ""}
         ${depth && c.parents.length > 1 ? `<span class="al">also under ${esc(c.parents.filter((p) => p !== seen.parent).map(labelOf).join(", "))}</span>` : ""}</div>
         ${depth || c.paper_count ? `<div class="bar"><i style="width:${(c.paper_count / max) * 100}%"></i></div><span class="n">${c.paper_count}</span>` : "<span></span><span></span>"}</div>`);
       for (const k of sub) walk(k, depth + 1, Object.assign(new Set([...seen, c.slug]), { parent: c.slug }));
     };
-    concepts.filter((c) => !c.parents.length).forEach((r) => walk(r, 0, new Set()));
+    concepts.filter((c) => !c.parents.length).forEach((r) => { rows.push(`<div class="tgroup" data-fold="closed">`); walk(r, 0, new Set()); rows.push("</div>"); });
     return `
       <div class="eyebrow"><b>Concepts</b><span>registry/concepts.json</span><span>${plural(concepts.length, "concept")}, ${pending.length} pending</span></div>
       <h1 class="title">The vocabulary</h1>
-      <p class="lede">Every concept a paper links to, arranged by <em>parent of</em>. Bars count distinct papers.</p>
+      <p class="lede">Every concept a paper links to, arranged by <em>parent of</em>. <span class="desk-only">Bars count distinct papers.</span></p>
       <div class="section tree">${rows.join("")}</div>
       ${pendingHtml(pending, minPapers)}`;
   }
@@ -842,7 +868,7 @@
       : canComplete(p) ? `<button class="btn small" data-action="promote" data-kind="${esc(p.kind)}" data-key="${esc(p.key)}" data-label="${esc(p.label)}">${p.tried ? "Try again" : "Complete and promote"}</button>` : "";
     const blockerTags = (p) => p.blockers.filter((b) => !/ of \d+ papers$/.test(b)).map((b) => `<span class="tag ${b.startsWith("only addressing") ? "signal" : "ghost"}">${esc(b)}</span>`).join(" ");
     return `
-      <section class="section">
+      <section class="section" data-fold="closed">
         ${sectionHead("Ready, but blocked", `${plural(ready.length, "candidate")} with ${minPapers} or more papers`)}
         ${ready.length ? `<div class="row-meta" style="justify-content:space-between;margin-bottom:12px">
             <p class="muted" style="margin:0;max-width:70ch">A card names a definition and a parent only when it thinks a concept is new, so well-known terms
@@ -856,7 +882,7 @@
             <td>${blockerTags(p)}</td><td>${action(p)}</td></tr>`).join("")}
           </tbody></table>` : `<p class="empty">Nothing at the threshold is blocked.</p>`}
       </section>
-      <section class="section">
+      <section class="section" data-fold="closed">
         ${sectionHead("Below the threshold", `${plural(below.length, "candidate")} with fewer than ${minPapers} papers`)}
         <table class="table"><thead><tr><th>Candidate</th><th>Kind</th><th>Papers</th><th>Closest in registry</th><th></th></tr></thead><tbody>
         ${below.slice(0, BELOW_SHOWN).map((p) => `<tr><td class="t">${esc(p.label)}</td><td><span class="tag ghost">${esc(p.kind)}</span></td>
@@ -893,13 +919,13 @@
       <div class="two">
         <div>
           <div class="prose-block"><h3>What it is</h3><div class="lede">${md(rec.sections["What it is"])}</div></div>
-          <section class="section">
+          <section class="section" data-fold="open">
             ${sectionHead("State of the concept", "synthesized from linked papers")}
             ${st.banner ? `<div class="banner"><p><b>Stale synthesis:</b> ${esc(st.banner.replace(/ Run `.*`.*$/, ""))}</p>
               <button class="btn small signal" data-action="synth" data-slug="${esc(slug)}">Regenerate</button></div>` : ""}
             ${st.raw !== null ? `<div class="prose">${md(st.raw)}</div>` : `<div class="state3">${col("Established")}${col("Contested", "contested")}${col("Recent shifts")}</div>`}
           </section>
-          <section class="section">
+          <section class="section" data-fold="open">
             ${sectionHead("Papers", plural(new Set(papers.map((e) => e.src)).size, "paper"))}
             <table class="table"><thead><tr><th>Paper</th><th>Year</th><th>Relation</th><th>Evidence</th></tr></thead><tbody>
             ${papers.map((e) => `<tr><td class="t">${link(e.src)}</td><td class="mono">${esc(S.nodes.get(e.src)?.year || "")}</td>
@@ -908,15 +934,15 @@
           </section>
         </div>
         <aside class="side">
-          <section class="section">${sectionHead("Hierarchy", "", true)}
+          <section class="section" data-fold="closed">${sectionHead("Hierarchy", "", true)}
             ${fm.parents.map((p) => `<div class="edge"><span class="rel">broader</span>${link(p, undefined, "l")}</div>`).join("")}
             ${children.map((c) => `<div class="edge"><span class="rel">narrower</span>${link(c.slug, undefined, "l")} <span class="loc">${c.paper_count}</span></div>`).join("")}
             ${fm.related.map((p) => `<div class="edge"><span class="rel">related</span>${link(p, undefined, "l")}</div>`).join("")}
             ${fm.parents.length + children.length + fm.related.length ? "" : `<p class="empty">A root with no children.</p>`}</section>
           ${mappingsSection(rec)}
-          <section class="section">${sectionHead("Challenges scoped here", chs.length, true)}
+          <section class="section" data-fold="closed">${sectionHead("Challenges scoped here", chs.length, true)}
             ${chs.map((c) => `<div class="edge"><span class="rel">${c.raised_by_count} raised, ${c.addressed_by_count} addressing</span>${link(c.slug, c.label, "l")} ${statusTag(c.status)}</div>`).join("") || `<p class="empty">None.</p>`}</section>
-          <section class="section">${sectionHead("Neighbourhood", `<a class="link-arrow" href="#/traverse/${enc(slug)}">traverse</a>`, true)}${ego(slug, nb)}</section>
+          <section class="section" data-fold="closed">${sectionHead("Neighbourhood", `<a class="link-arrow" href="#/traverse/${enc(slug)}">traverse</a>`, true)}${ego(slug, nb)}</section>
         </aside>
       </div>`;
   }
@@ -930,7 +956,7 @@
       <div class="section board">
         ${STATUSES.map((st) => {
           const items = chs.filter((c) => c.status === st);
-          return `<div class="lane ${st}"><div class="lane-head"><span class="num">${items.length}</span><span class="nm">${st}</span></div>
+          return `<div class="lane ${st}" data-fold="${items.length && ["open", "active"].includes(st) ? "open" : "closed"}"><div class="lane-head"><span class="num">${items.length}</span><span class="nm">${st}</span></div>
             ${items.map((c) => `<a class="card" href="${href(c.slug, "challenge")}"><span class="t">${esc(c.label)}</span>
               <div class="counts"><b>${c.raised_by_count}</b> raised <b>${c.addressed_by_count}</b> addressing</div>
               ${c.last_moved_by ? `<div class="counts">last moved ${fmtDate(c.last_moved_by.date)} by ${esc(paperShort(c.last_moved_by.paper_id))}</div>` : ""}
@@ -959,8 +985,8 @@
       <div class="two">
         <div>
           <div class="prose-block"><h3>Statement</h3><div class="lede">${md(rec.sections.Statement)}</div></div>
-          <section class="section">${sectionHead("Status narrative")}<div class="prose">${md(rec.sections["Status narrative"])}</div></section>
-          <section class="section">${sectionHead("Timeline", plural(tl.length, "event"))}
+          <section class="section" data-fold="closed">${sectionHead("Status narrative")}<div class="prose">${md(rec.sections["Status narrative"])}</div></section>
+          <section class="section" data-fold="open">${sectionHead("Timeline", plural(tl.length, "event"))}
             <div class="tl">${tl.map((e) => e.proposal
               ? `<div class="tl-item proposal"><span class="d">${fmtDate(e.date)}</span><span class="t">${esc(e.evidence)}</span><span class="tag fill">approved ${esc(human(e.relation))}</span></div>`
               : `<div class="tl-item ${esc(e.relation)}"><span class="d">${fmtDate(e.date)}</span><span class="tag${e.relation === "raises" ? " signal" : ""}" style="margin-left:10px">${esc(human(e.relation))}</span>
@@ -968,14 +994,14 @@
           </section>
         </div>
         <aside class="side">
-          <section class="section">${sectionHead("Counts", "", true)}
+          <section class="section" data-fold="closed">${sectionHead("Counts", "", true)}
             <div class="stats" style="grid-template-columns:1fr 1fr;border:0">
               <div class="stat"><span class="num">${fm.raised_by_count}</span><span class="what">raised by</span></div>
               <div class="stat"><span class="num">${fm.addressed_by_count}</span><span class="what">addressing</span></div></div></section>
           ${mappingsSection(rec)}
           ${open.length ? `<section class="section">${sectionHead("Proposed", "", true)}${open.map((p) => `<div class="edge"><span class="rel">${esc(human(p.kind))}</span>
             <a class="l" href="#/review">${esc(p.summary)}</a></div>`).join("")}</section>` : ""}
-          <section class="section">${sectionHead("Discussion", "human-owned", true)}
+          <section class="section" data-fold="closed">${sectionHead("Discussion", "human-owned", true)}
             ${rec.sections.Discussion?.trim() ? `<div class="notes">${md(rec.sections.Discussion)}</div>` : `<p class="empty">Nothing yet. Write under <code>## Discussion</code> in <code>${esc(rec.path)}</code>.</p>`}</section>
         </aside>
       </div>`;
@@ -1002,10 +1028,11 @@
     return `
       <div class="eyebrow"><b>Contradictions</b><span>claim pairs joined by a contradicts edge, both quotes checked against the text</span></div>
       <h1 class="title">Where your papers disagree</h1>
+      <div data-fold="closed"><div class="ph-head phone-only"><h2>Filter by concept<small>${about ? esc(labelOf(about)) : "All concepts"}</small></h2></div>
       <div class="filters">
         <a class="opt" href="#/contradictions" aria-pressed="${!about}">All</a>
         ${scopes.map((c) => `<a class="opt" href="#/contradictions?about=${enc(c.slug)}" aria-pressed="${about === c.slug}">${esc(c.label)}</a>`).join("")}
-      </div>
+      </div></div>
       <div class="section">${rows.map(vsHtml).join("") || `<p class="empty">No contradictions in this scope.</p>`}</div>`;
   }
 
@@ -1032,6 +1059,11 @@
   const groupLabel = (g) => g.rel === "claims" ? "Claims" : g.rel === "in paper" ? "Paper" : g.dir === "out" ? `${human(g.rel)} →` : `← ${human(g.rel)}`;
   const traverseHref = (path) => `#/traverse/${path.map(enc).join("/")}`;
 
+  // On a phone only the last column shows, so it repeats how the step before led to it.
+  const viaHtml = (g, id) => {
+    const it = g?.items.find((x) => x.id === id);
+    return it ? `<div class="col-via phone-only">${esc(groupLabel(g))}${it.evidence ? `: ${quote(it.evidence, it.location)}` : ""}</div>` : "";
+  };
   async function viewTraverse([raw]) {
     const path = (raw || "").split("/").filter(Boolean).map(decodeURIComponent);
     if (!path.length) return traverseStart();
@@ -1054,7 +1086,7 @@
       <div class="cols" id="cols">
         ${cols.map((c, i) => `<div class="col">
           <div class="col-head"><span class="k"><span>${esc(c.kind)}</span><a href="${href(c.id)}">open</a></span>
-            <span class="l${c.kind === "claim" ? " is-claim" : ""}">${esc(c.kind === "claim" ? labelOf(c.id) : labelOf(c.id))}</span></div>
+            <span class="l${c.kind === "claim" ? " is-claim" : ""}">${esc(c.kind === "claim" ? labelOf(c.id) : labelOf(c.id))}</span>${i ? viaHtml(hop(i - 1), c.id) : ""}</div>
           ${c.groups.map((g) => `<div class="grp"><div class="grp-h"><span>${esc(groupLabel(g))}</span><span>${g.items.length}</span></div>
             ${g.items.map((it) => {
               const k = kindOf(it.id);
@@ -1153,7 +1185,7 @@
     const p = S.plan;
     return `
       <label class="dropzone${S.staged.length ? " compact" : ""}" id="dz"><input type="file" multiple accept=".pdf,.bib" id="dz-file" aria-label="Choose PDFs or .bib files">
-        <div><div class="mega">Drop<br>papers</div><p>PDFs or .bib files, anywhere on the page, or click to choose.</p></div></label>
+        <div><div class="mega"><span class="desk-only">Drop<br>papers</span><span class="phone-only">Choose files</span></div><p>PDFs or .bib files<span class="desk-only">, anywhere on the page, or click to choose</span>.</p></div></label>
       <div class="paste"><textarea id="paste" rows="1" placeholder="or paste DOIs, arXiv ids, or URLs, one per line"></textarea><button class="btn primary" data-action="paste-add">Add</button></div>
       ${S.staged.length ? `${gridHtml(S.staged, null, null, true)}
         ${p?.duplicates?.length ? dupHtml(p.duplicates) : ""}
@@ -1236,8 +1268,8 @@
       <div class="eyebrow"><b>Drop</b><span>files land in inbox/, then acadus-kb add runs the pipeline on them</span></div>
       <h1 class="title">Add papers</h1>
       <div id="drop-live"></div>
-      <section class="section">
-        ${sectionHead("Past runs", ".acadus-kb/runs/", true)}
+      <section class="section" data-fold="closed">
+        ${sectionHead("Past runs", tech(".acadus-kb/runs/"), true)}
         <table class="table"><thead><tr><th>When</th><th>Command</th><th>Papers</th><th>Calls</th><th>Cost</th><th>Quotes rejected</th><th>Notes</th></tr></thead><tbody>
           ${ov.runs.map((r) => `<tr><td class="mono">${fmtDate(r.at)}</td><td class="mono">${esc(r.command)}</td><td>${r.papers}</td><td>${r.calls}</td>
             <td class="mono">$${r.cost_usd.toFixed(2)}</td><td>${r.rejected_items}</td><td class="ev">${esc(r.notes.join("; "))}</td></tr>`).join("")}
@@ -1267,7 +1299,7 @@
         <h2 class="q">${esc(t.q)}</h2>
         ${t.about ? `<div class="scope" style="margin:-8px 0 16px">scope <span class="tag ghost">${esc(labelOf(t.about))}</span></div>` : ""}
         ${t.notice ? `<div class="notice">${esc(t.notice)}</div>` : ""}
-        <div class="answer${t.result ? "" : " streaming"}">${html || `<p class="empty">Reading the knowledge base. Tool calls appear on the right.</p>`}</div>
+        <div class="answer${t.result ? "" : " streaming"}">${html || `<p class="empty">Reading the knowledge base. The trace lists each tool call.</p>`}</div>
         ${cites.length ? `<div class="sources">${cites.map((id, n) => {
           const k = kindOf(id), pid = k === "claim" ? id.split("#")[0] : id;
           return `<div class="src"><span class="n">${n + 1}</span><div>${link(pid, labelOf(pid), "t")}
@@ -1277,7 +1309,7 @@
           <span>${plural(t.result.turns, "turn")}</span><span>${(t.result.duration_ms / 1000).toFixed(1)} s</span><span>$${t.result.cost_usd.toFixed(3)}</span>
           <button class="copy" data-action="copy" data-text="${esc(`## ${t.q}\n\n${t.text}`)}">copy as markdown</button></div>` : ""}
       </div>
-      <aside class="trace"><span class="label">Trace</span>
+      <aside class="trace" data-fold="closed"><span class="label">Trace</span>
         ${t.tools.map((x) => `<div class="tcall${x.pending ? " pending" : ""}"><div class="nm">${esc(x.name)}</div>
           <div class="in">${esc(Object.entries(x.input).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", "))}</div>
           <div class="out">${x.pending ? "running" : `${esc(x.summary)}, ${x.ms} ms`}</div></div>`).join("") || `<div class="tcall pending"><div class="out">starting</div></div>`}
@@ -1287,6 +1319,7 @@
   function paintTurn(i) {
     const el = document.getElementById(`turn-${i}`);
     if (el) el.outerHTML = turnHtml(S.thread[i], i);
+    phone?.layout($("#thread"));
   }
   function ask(q, about) {
     q = q.trim();
@@ -1295,7 +1328,7 @@
     S.thread.push(t);
     const i = S.thread.length - 1;
     const th = $("#thread");
-    if (th) { th.insertAdjacentHTML("afterbegin", turnHtml(t, i)); $(".suggest")?.remove(); }
+    if (th) { th.insertAdjacentHTML("afterbegin", turnHtml(t, i)); $(".suggest")?.remove(); phone?.layout(th); }
     api.ask(q, { about, layer: S.askLayer || null }, (ev) => {
       if (ev.type === "notice") t.notice = ev.text;
       else if (ev.type === "tool_use") t.tools.push({ name: ev.name, input: ev.input, pending: true });
@@ -1317,7 +1350,7 @@
     return {
       html: `
       <div class="eyebrow"><b>Ask</b><span>answered with the acadus-kb tools, read-only</span></div>
-      <form class="askbox" id="askf"><textarea id="askq" rows="1" placeholder="Ask your papers anything." aria-label="Question">${esc(q)}</textarea>
+      <form class="askbox" id="askf"><textarea id="askq" rows="1" enterkeyhint="send" placeholder="Ask your papers anything." aria-label="Question">${esc(q)}</textarea>
         <button class="btn signal" type="submit">Ask</button></form>
       <div class="scope">Scope <span class="tag fill">${about ? esc(labelOf(about)) : "whole knowledge base"}</span>${about ? `<a class="copy" href="#/ask">clear</a>` : ""}
         <span>every citation links to a claim and its quote</span></div>
@@ -1326,7 +1359,7 @@
       </div>` : ""}
       ${S.thread.length ? "" : `<div class="suggest">${sugg.map((s) => `<button data-action="ask-suggest" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}
       <div class="thread" id="thread">${S.thread.map(turnHtml).reverse().join("")}</div>
-      <section class="history">${sectionHead("Earlier", ".acadus-kb/asks/", true)}
+      <section class="history">${sectionHead("Earlier", tech(".acadus-kb/asks/"), true)}
         ${hist.map((h, i) => `<a href="#/ask" data-action="${h.answer ? "ask-saved" : "ask-suggest"}" data-i="${i}" data-q="${esc(h.question)}">${esc(h.question)}<span>${fmtDate(h.asked_at)}, $${(h.result.cost_usd || 0).toFixed(2)}</span></a>`).join("") || `<p class="empty">Nothing asked yet.</p>`}</section>`,
       mount() {
         const ta = $("#askq");
@@ -1335,7 +1368,7 @@
         ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#askf").requestSubmit(); } });
         $("#askf").addEventListener("submit", (e) => { e.preventDefault(); ask(ta.value, about); ta.value = ""; fit(); });
         fit();
-        if (!q) ta.focus();
+        if (!q && !phone?.is()) ta.focus();     // on a phone the keyboard would cover the page
       },
     };
   }
@@ -1371,7 +1404,7 @@
         </article>`).join("") || `<p class="empty">The pipeline files merges, aliases, reparenting, and status changes here for you to decide.</p>`}
       </div>
       ${myContributions(mine?.contributions)}
-      <section class="section">${sectionHead("Decided", "proposals/resolved/", true)}
+      <section class="section" data-fold="closed">${sectionHead("Decided", tech("proposals/resolved/"), true)}
         ${resolved.map((p) => `<div class="resolved-row"><span class="d">${fmtDate(p.decision.at)}</span>
           <span class="tag ${p.decision.outcome === "approved" ? "fill" : "ghost"}">${esc(p.decision.outcome)}</span>
           <span>${esc(p.summary)}${p.decision.note ? ` <span class="muted">${esc(p.decision.note)}</span>` : ""}</span></div>`).join("")}
@@ -1382,7 +1415,7 @@
   function openPalette(mode = "open") {
     S.palette = { mode, results: [], sel: 0 };
     overlay.innerHTML = `<div class="palette" role="dialog" aria-label="Search">
-      <input class="in" id="pin" placeholder="${mode === "traverse" ? "Start traversing from…" : "Search papers, concepts, claims"}" autocomplete="off" spellcheck="false">
+      <div class="bar"><input class="in" id="pin" placeholder="${mode === "traverse" ? "Start traversing from…" : "Search papers, concepts, claims"}" autocomplete="off" spellcheck="false" enterkeyhint="search"><button class="phone-only" data-action="palette-close">Cancel</button></div>
       <div class="hint"><span>${mode === "traverse" ? "enter starts a traversal" : "enter opens, alt+enter traverses"}</span><span>esc closes</span></div>
       <div class="res" id="pres"><p class="empty">Try “calibrated trust”, “newcomers”, or “oversight”. Registry aliases expand automatically.</p></div></div>`;
     const input = $("#pin");
@@ -1434,6 +1467,7 @@
   // Actions -----------------------------------------------------------------
   const actions = {
     palette: (el) => openPalette(el.dataset.mode),
+    "palette-close": () => closePalette(),
     theme: () => {
       const order = ["auto", "light", "dark"];
       const next = order[(order.indexOf(localStorage.getItem("acadus-theme") || "auto") + 1) % 3];
@@ -1656,7 +1690,9 @@
     const { html, mount } = typeof out === "string" ? { html: out } : out;
     main.innerHTML = `<div class="page">${html}</div>`;
     if (!samePage || !path.startsWith("traverse")) window.scrollTo(0, 0);
+    phone?.layout(main);
     mount?.();
+    phone?.restore();
   }
 
   function applyTheme() {
@@ -1675,5 +1711,6 @@
 
   applyTheme();
   window.addEventListener("hashchange", route);
+  phone?.onChange(route);
   (HOSTED ? hostedInit() : Promise.resolve()).then(refreshMeta).then(route).then(() => { ready = true; });
 })();
