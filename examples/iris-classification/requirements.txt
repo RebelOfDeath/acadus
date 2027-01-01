@@ -1,1 +1,3 @@
 acadus-exp
+matplotlib
+numpy

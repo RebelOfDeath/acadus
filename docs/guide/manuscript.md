@@ -49,7 +49,7 @@ You can also use the editor action **Bind as Figure** on an `\includegraphics` l
 
 ## Regenerate
 
-- Everything stale: **Regenerate All Stale Artifacts**, or `acadus regenerate` in a terminal.
+- Everything stale: **Regenerate All Stale Artifacts**, or `acadus regenerate --all-stale` in a terminal.
 - One result: put the cursor on the binding and choose **Regenerate and Propagate**.
 
 ## Approve rewrites

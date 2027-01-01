@@ -55,7 +55,7 @@ The plugin installs in IntelliJ-based IDEs from 2025.3 to 2026.3. It is checked 
 
 Open **Settings > Plugins > Marketplace**, search for **Acadus** and click **Install**, then restart the IDE. The listing is [Acadus on JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37586-acadus).
 
-To install a specific version without the Marketplace, download `Acadus-<version>.zip` from the [releases page](https://github.com/RebelOfDeath/acadus/releases), open **Settings > Plugins**, click the gear icon, choose **Install Plugin from Disk** and pick the ZIP.
+A new version can appear on the Marketplace later than on the releases page. To install a specific version without the Marketplace, download `Acadus-<version>.zip` from the [releases page](https://github.com/RebelOfDeath/acadus/releases), open **Settings > Plugins**, click the gear icon, choose **Install Plugin from Disk** and pick the ZIP.
 
 Open the **Acadus** tool window on the right. Its first tab asks what you want to do.
 
@@ -66,7 +66,7 @@ npm install -g @acadus-io/cli
 acadus init
 ```
 
-`acadus status` lists stale results, `acadus regenerate` reruns them, and `acadus mcp` starts a server that AI agents can use.
+`acadus status` lists stale results, `acadus regenerate --all-stale` reruns them, and `acadus mcp` starts a server that AI agents can use.
 
 AI agents can also edit TikZ figures when the diagram engine is installed next to the CLI, with `npm install -g @acadus-io/cli @acadus-io/tikz`. The VS Code extension has it built in. The tools for [slides](slides.md) are part of the CLI and need TeX.
 

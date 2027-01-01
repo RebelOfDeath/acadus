@@ -11,11 +11,22 @@ This page follows one job of the first screen, **Keep the numbers in my paper cu
 
 In about ten minutes you will change a script, watch a number in a paper go stale, and let Acadus fix it. You use the iris example, a small paper about classifying flowers.
 
-You need Acadus installed in your editor ([Install](install.md)) and `numpy` and `matplotlib` in your Python environment.
+You need Acadus installed in your editor ([Install](install.md)), git and Python 3.12 or later.
 
 ## 1. Open the example
 
-Open the folder `examples/iris-classification/` from the Acadus repository as a project in VS Code or PyCharm.
+The example is in the Acadus repository. Get a copy of it, and install what its scripts need in a virtual environment inside the example:
+
+```
+git clone https://github.com/RebelOfDeath/acadus.git
+cd acadus/examples/iris-classification
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+On Windows, the last line is `.venv\Scripts\pip install -r requirements.txt`. Acadus runs the scripts with the `.venv` in the project folder. In PyCharm, choose it as the project's interpreter.
+
+Open this folder, `acadus/examples/iris-classification/`, as a project in VS Code or PyCharm.
 
 The folder has a script `scripts/train.py`, a paper `paper/main.tex`, and the file `.acadus/manifest.yaml` that links them.
 
@@ -58,7 +69,7 @@ Click **Compile now** in the notification. The PDF now shows the new accuracy an
 
 ```
 acadus status
-acadus regenerate
+acadus regenerate --all-stale
 ```
 
 In Claude Code, `/acadus:status` and `/acadus:regenerate` do the same.
