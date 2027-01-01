@@ -59,7 +59,7 @@ opens it, and F1 in the Acadus tool window opens the page for what you are looki
 ./gradlew runIde         # PyCharm Professional with the plugin, in a sandbox
 ./gradlew check          # all tests and checks
 ./gradlew buildPlugin    # the plugin ZIP in build/distributions/
-./gradlew verifyPlugin   # compatibility with IntelliJ IDEA, PyCharm, CLion and RustRover
+./gradlew verifyPlugin   # compatibility with IntelliJ IDEA (2025.3 and 2026.3), PyCharm, CLion and RustRover
 ./gradlew testWithoutPython   # tests that run in IntelliJ IDEA, which has no Python plugin
 ```
 

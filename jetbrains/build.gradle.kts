@@ -55,13 +55,15 @@ intellijPlatform {
     pluginVerification {
         // The plugin installs in any IntelliJ-based IDE, and the Python plugin is optional. The
         // Python-free IDEs (IntelliJ IDEA Community, CLion, RustRover) check that nothing outside
-        // acadus-python.xml reaches com.jetbrains.python. All are on the 2025.3 branch the plugin
-        // is built against.
+        // acadus-python.xml reaches com.jetbrains.python. These are on the 2025.3 branch the plugin
+        // is built against. IntelliJ IDEA 2026.3 is the newest branch the plugin supports: JetBrains
+        // Marketplace verifies against it too, and refuses a plugin that misses a method added there.
         ides {
             create(IntelliJPlatformType.IntellijIdea, "2025.3.6")
             create(IntelliJPlatformType.PyCharm, "2025.3.6")
             create(IntelliJPlatformType.CLion, "2025.3.6")
             create(IntelliJPlatformType.RustRover, "2025.3.6")
+            create(IntelliJPlatformType.IntellijIdea, "2026.3.2")
         }
     }
 }
