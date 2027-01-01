@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.4.0 (2027-01-01)
 
 - Building the index takes much less time in a large knowledge base: 0.6 seconds in place of 9 with 1,000 papers and 3,000 references.
 

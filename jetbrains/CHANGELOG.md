@@ -1,6 +1,6 @@
 # Acadus Changelog
 
-## [Unreleased]
+## [3.4.0] - 2027-01-01
 
 ### Added
 

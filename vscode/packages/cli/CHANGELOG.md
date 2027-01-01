@@ -4,7 +4,7 @@ All notable changes to `@acadus-io/cli`, the `acadus` command, are listed here. 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.4.0] - 2027-01-01
 
 ### Added
 

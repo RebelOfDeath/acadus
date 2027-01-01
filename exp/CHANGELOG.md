@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.4.0 (2027-01-01)
 
 - Manifests, targets and experiment files are read with the C parser of PyYAML when it is installed. A run in a project with 200 producers starts 0.13 seconds sooner. What is valid, and every message, stays the same.
 

@@ -19,7 +19,7 @@ CHANGELOGS = [
     ("acadus-kb", "kb/CHANGELOG.md"),
     ("acadus-exp", "exp/CHANGELOG.md"),
     ("VS Code extension", "vscode/CHANGELOG.md"),
-    ("PyCharm plugin", "jetbrains/CHANGELOG.md"),
+    ("JetBrains plugin", "jetbrains/CHANGELOG.md"),
     ("@acadus-io/cli (npm)", "vscode/packages/cli/CHANGELOG.md"),
 ]
 
