@@ -42,7 +42,7 @@
   "devDependencies": {
     "@acadus/core": "*",
     "@acadus/test-fixtures": "*",
-    "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@modelcontextprotocol/sdk": "^1.32.3"
   }
 }
